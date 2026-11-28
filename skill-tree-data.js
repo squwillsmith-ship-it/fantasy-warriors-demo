@@ -221,7 +221,7 @@ window.FW_SKILL_DATA={
       "name": "Forbidden Knowledge",
       "cost": 210,
       "prerequisites": "T4-ROOT",
-      "effect": "+1 ordinary Renown per 15 qualifying scheduled-wave enemy kills."
+      "effect": "+5 ordinary Renown per 15 qualifying scheduled-wave enemy kills."
     },
     {
       "id": "O-4-G5",
@@ -2442,7 +2442,7 @@ window.FW_SKILL_DATA={
       "name": "Prepared Notes",
       "cost": 2,
       "prerequisites": "R-E02",
-      "effect": "Economy | Begin each new voluntary prestige run with 2 ordinary Renown, once after reset; not every attempt."
+      "effect": "Economy | Begin each new voluntary prestige run with 10 ordinary Renown, once after reset; not every attempt."
     },
     {
       "id": "R-E04",
@@ -2463,21 +2463,21 @@ window.FW_SKILL_DATA={
       "name": "Victory Journal",
       "cost": 4,
       "prerequisites": "R-E03",
-      "effect": "Economy | +1 ordinary Renown on first clear of each main stage in current prestige run; once per stage."
+      "effect": "Economy | +5 ordinary Renown on first clear of each main stage in current prestige run; once per stage."
     },
     {
       "id": "R-E07",
       "name": "Class Scholarship",
       "cost": 4,
       "prerequisites": "R-E03",
-      "effect": "Economy | +1 ordinary Renown on each newly completed class kill gate in current run; normal +2 coin-cap reward unchanged."
+      "effect": "Economy | +5 ordinary Renown on each newly completed class kill gate in current run; normal +2 coin-cap reward unchanged."
     },
     {
       "id": "R-E08",
       "name": "Strategic Reserve",
       "cost": 7,
       "prerequisites": "R-E05",
-      "effect": "Economy | Before Enter Battle snapshot unspent ordinary Renown after purchases. On outcome with at least six qualifying scheduled kills, award 10% of snapshot rounded down, maximum 2 Renown; once per attempt, no interest on same-attempt earnings or Shards."
+      "effect": "Economy | Before Enter Battle snapshot unspent ordinary Renown after purchases. On outcome with at least six qualifying scheduled kills, award 10% of snapshot rounded down, maximum 10 Renown; once per attempt, no interest on same-attempt earnings or Shards."
     },
     {
       "id": "R-E09",
@@ -2491,14 +2491,14 @@ window.FW_SKILL_DATA={
       "name": "Legion Ledger",
       "cost": 8,
       "prerequisites": "R-E06",
-      "effect": "Economy | +1 ordinary Renown per legitimate faction boss defeated, in addition to its separately configured reward; no Shard multiplier or class credit."
+      "effect": "Economy | +5 ordinary Renown per legitimate faction boss defeated, in addition to its separately configured reward; no Shard multiplier or class credit."
     },
     {
       "id": "R-E11",
       "name": "Frugal Victory",
       "cost": 10,
       "prerequisites": "R-E09",
-      "effect": "Economy | On main-stage victory, award 1 ordinary Renown per two unused preparation coins, maximum 2 Renown. Snapshot remaining coins at combat start; no coin carry, no reward on failure."
+      "effect": "Economy | On main-stage victory, award 5 ordinary Renown per two unused preparation coins, maximum 10 Renown. Snapshot remaining coins at combat start; no coin carry, no reward on failure."
     },
     {
       "id": "R-T01",
