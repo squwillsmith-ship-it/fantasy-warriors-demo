@@ -32,7 +32,7 @@ function updateWaveTracker(){
  refs.waveStats.textContent=w.dead+' / '+w.total+' '+encounter().minion+' defeated · '+w.live+' alive';
  refs.waveMeter.style.width=(Math.min(1,Math.max(0,w.progress))*100).toFixed(1)+'%';
  refs.waveNext.textContent=w.next;
- refs.waveUP.textContent='UP earned: '+Number(w.up.toFixed(2))+' · Shards: '+(state.shardsEarned||0);
+ refs.waveUP.textContent='Renown earned: '+Number(w.up.toFixed(2))+' · Shards: '+(state.shardsEarned||0);
  refs.waveBoss.hidden=!w.boss;
  if(w.boss){refs.waveBossName.textContent=w.boss.name||encounter().boss;refs.waveBossHP.textContent=Math.max(0,Number(w.boss.hp.toFixed(1)))+' / '+w.boss.maxHp+' HP';refs.waveBossMeter.style.width=(Math.max(0,Math.min(1,w.boss.hp/w.boss.maxHp))*100).toFixed(1)+'%';}
 }
@@ -43,8 +43,8 @@ function battleSummary(){
 }
 function showBattleReport(){
  const data=battleSummary();state.lastReport=data;
- const rows=[['Time',data.time],['Defeated',data.kills+' / '+data.total],['UP earned',data.test?'TEST':String(data.up)],['Shards earned',data.test?'TEST':String(data.shards)],['Hero survivors',data.heroesAlive+' / '+data.heroesStarted],['Special casts',String(data.casts)],['Tower HP',String(data.towerHp)]];
- if(!data.test&&data.minimumTopup>0)rows.splice(3,0,['Progress guarantee (included)','+'+data.minimumTopup+' UP']);
+ const rows=[['Time',data.time],['Defeated',data.kills+' / '+data.total],['Renown earned',data.test?'TEST':String(data.up)],['Shards earned',data.test?'TEST':String(data.shards)],['Hero survivors',data.heroesAlive+' / '+data.heroesStarted],['Special casts',String(data.casts)],['Tower HP',String(data.towerHp)]];
+ if(!data.test&&data.minimumTopup>0)rows.splice(3,0,['Progress guarantee (included)','+'+data.minimumTopup+' Renown']);
  refs.battleReport.replaceChildren(...rows.map(([name,value])=>{const div=document.createElement('div'),small=document.createElement('span'),strong=document.createElement('b');small.textContent=name;strong.textContent=value;div.append(small,strong);return div;}));
  refs.battleReport.hidden=false;
 }
