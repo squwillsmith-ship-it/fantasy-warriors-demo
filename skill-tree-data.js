@@ -77,10 +77,10 @@ window.FW_SKILL_DATA={
       7
     ],
     "up": [
-      10,
-      18,
-      26,
-      36
+      40,
+      120,
+      300,
+      600
     ],
     "freePrestige": [
       1,
@@ -93,1596 +93,1596 @@ window.FW_SKILL_DATA={
     {
       "id": "O-1-G1",
       "name": "Shop Expansion I",
-      "cost": 2,
+      "cost": 5,
       "prerequisites": "T1-ROOT",
       "effect": "+1 shop slot."
     },
     {
       "id": "O-1-G2",
       "name": "Shop Expansion II",
-      "cost": 2,
+      "cost": 10,
       "prerequisites": "T1-ROOT",
       "effect": "+1 shop slot."
     },
     {
       "id": "O-1-G3",
       "name": "Reinforcements",
-      "cost": 4,
+      "cost": 15,
       "prerequisites": "T1-ROOT",
       "effect": "+2 max coins."
     },
     {
       "id": "O-1-G4",
       "name": "Expanded Counter",
-      "cost": 3,
+      "cost": 20,
       "prerequisites": "T1-ROOT",
       "effect": "+1 shop slot."
     },
     {
       "id": "O-1-G5",
       "name": "Battle Readiness",
-      "cost": 3,
+      "cost": 15,
       "prerequisites": "T1-ROOT",
       "effect": "Timed hero abilities start with 20 percentage points of charge."
     },
     {
       "id": "O-2-G1",
       "name": "Combat Rhythm",
-      "cost": 3,
+      "cost": 30,
       "prerequisites": "T2-ROOT",
       "effect": "+25% all hero basic attack rate."
     },
     {
       "id": "O-2-G2",
       "name": "Swift Footwork",
-      "cost": 3,
+      "cost": 30,
       "prerequisites": "T2-ROOT",
       "effect": "+25% all hero movement speed."
     },
     {
       "id": "O-2-G3",
       "name": "First Blood",
-      "cost": 4,
+      "cost": 40,
       "prerequisites": "T2-ROOT",
       "effect": "Each hero's first basic attack deals +50% damage."
     },
     {
       "id": "O-2-G4",
       "name": "Spoils of Battle",
-      "cost": 5,
+      "cost": 50,
       "prerequisites": "T2-ROOT",
       "effect": "Every five personal qualifying kills restore 5% max HP."
     },
     {
       "id": "O-2-G5",
       "name": "Bargain Hunter",
-      "cost": 5,
+      "cost": 50,
       "prerequisites": "T2-ROOT",
       "effect": "First purchased standard pack costs one fewer coin, minimum one; discounts nonstacking."
     },
     {
       "id": "O-3-G1",
       "name": "Fortitude",
-      "cost": 4,
+      "cost": 80,
       "prerequisites": "T3-ROOT",
       "effect": "+25% additional all hero max HP."
     },
     {
       "id": "O-3-G2",
       "name": "Healing Grace",
-      "cost": 4,
+      "cost": 80,
       "prerequisites": "T3-ROOT",
       "effect": "+25% healing received by heroes."
     },
     {
       "id": "O-3-G3",
       "name": "Divine Protection",
-      "cost": 5,
+      "cost": 100,
       "prerequisites": "T3-ROOT",
       "effect": "All heroes begin combat with shield equal to 15% max HP."
     },
     {
       "id": "O-3-G4",
       "name": "Battle Prayer",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "T3-ROOT",
       "effect": "+25% timed hero ability charge rate."
     },
     {
       "id": "O-3-G5",
       "name": "Royal Funding",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "T3-ROOT",
       "effect": "+2 max coins."
     },
     {
       "id": "O-4-G1",
       "name": "Arcane Power",
-      "cost": 5,
+      "cost": 150,
       "prerequisites": "T4-ROOT",
       "effect": "+25% additional all hero basic damage."
     },
     {
       "id": "O-4-G2",
       "name": "Lingering Magic",
-      "cost": 5,
+      "cost": 150,
       "prerequisites": "T4-ROOT",
       "effect": "+25% duration of hero-inflicted damaging status effects."
     },
     {
       "id": "O-4-G3",
       "name": "Arcane Echo",
-      "cost": 7,
+      "cost": 210,
       "prerequisites": "T4-ROOT",
       "effect": "Every fifth damaging timed hero special per hero deals +50% damage; no extra cast."
     },
     {
       "id": "O-4-G4",
       "name": "Forbidden Knowledge",
-      "cost": 7,
+      "cost": 210,
       "prerequisites": "T4-ROOT",
-      "effect": "+1 ordinary UP per 15 qualifying scheduled-wave enemy kills."
+      "effect": "+1 ordinary Renown per 15 qualifying scheduled-wave enemy kills."
     },
     {
       "id": "O-4-G5",
       "name": "Soul Recovery",
-      "cost": 8,
+      "cost": 240,
       "prerequisites": "T4-ROOT",
       "effect": "Every tenth personal qualifying kill gives 15 percentage points timed special charge."
     },
     {
       "id": "O-5-G1",
       "name": "Ancient Constitution",
-      "cost": 7,
+      "cost": 350,
       "prerequisites": "T5-ROOT",
       "effect": "+50% additional all hero max HP."
     },
     {
       "id": "O-5-G2",
       "name": "Bossbreakers",
-      "cost": 7,
+      "cost": 350,
       "prerequisites": "T5-ROOT",
       "effect": "+25% hero damage to bosses."
     },
     {
       "id": "O-5-G3",
       "name": "Army of Legends",
-      "cost": 8,
+      "cost": 400,
       "prerequisites": "T5-ROOT",
       "effect": "+50% allied summoned combat unit HP and damage."
     },
     {
       "id": "O-5-G4",
       "name": "Final Resolve",
-      "cost": 9,
+      "cost": 450,
       "prerequisites": "T5-ROOT",
       "effect": "First time surviving below 25% HP, 25% damage reduction for 5s, once per battle."
     },
     {
       "id": "O-5-G5",
       "name": "Legendary Awakening",
-      "cost": 10,
+      "cost": 500,
       "prerequisites": "T5-ROOT",
       "effect": "Timed hero specials start fully charged."
     },
     {
       "id": "O-1-K-A1",
       "name": "Plate Harness",
-      "cost": 2,
+      "cost": 10,
       "prerequisites": "T1-K-GATE",
       "effect": "+50% max HP."
     },
     {
       "id": "O-1-K-A2",
       "name": "Shield Training",
-      "cost": 2,
+      "cost": 10,
       "prerequisites": "O-1-K-A1",
       "effect": "25% chance to block half incoming damage."
     },
     {
       "id": "O-1-K-A3",
       "name": "Counterstrike",
-      "cost": 3,
+      "cost": 15,
       "prerequisites": "O-1-K-A2",
       "effect": "Successful blocks retaliate against the attacker for 50% normal Sword Strike damage; at most once per second."
     },
     {
       "id": "O-1-K-A4",
       "name": "Reinforced Shield",
-      "cost": 3,
+      "cost": 15,
       "prerequisites": "O-1-K-A3",
       "effect": "Block chance rises from 25% to 40%."
     },
     {
       "id": "O-1-K-A5",
       "name": "Indomitable",
-      "cost": 5,
+      "cost": 25,
       "prerequisites": "O-1-K-A4",
       "effect": "Successful blocks grant 10 percentage points Shield Bash charge; at most once per 2s."
     },
     {
       "id": "O-1-K-B1",
       "name": "Weighty Blade",
-      "cost": 2,
+      "cost": 10,
       "prerequisites": "T1-K-GATE",
       "effect": "+40% basic damage."
     },
     {
       "id": "O-1-K-B2",
       "name": "Veteran Footwork",
-      "cost": 2,
+      "cost": 10,
       "prerequisites": "O-1-K-B1",
       "effect": "+25% basic attack rate."
     },
     {
       "id": "O-1-K-B3",
       "name": "Crushing Bash",
-      "cost": 3,
+      "cost": 15,
       "prerequisites": "O-1-K-B2",
       "effect": "Shield Bash deals 50% of normal Sword Strike damage to affected enemies."
     },
     {
       "id": "O-1-K-B4",
       "name": "Stunning Impact",
-      "cost": 3,
+      "cost": 15,
       "prerequisites": "O-1-K-B3",
       "effect": "+40% Shield Bash stun duration."
     },
     {
       "id": "O-1-K-B5",
       "name": "Concussive Strike",
-      "cost": 5,
+      "cost": 25,
       "prerequisites": "O-1-K-B4",
       "effect": "After Shield Bash next two sword strikes gain +50% damage; refresh, no bank."
     },
     {
       "id": "O-1-A-A1",
       "name": "Heavy Draw",
-      "cost": 2,
+      "cost": 10,
       "prerequisites": "T1-A-GATE",
       "effect": "+50% basic damage."
     },
     {
       "id": "O-1-A-A2",
       "name": "Critical Precision",
-      "cost": 2,
+      "cost": 10,
       "prerequisites": "O-1-A-A1",
       "effect": "20% basic attack crit chance; double damage."
     },
     {
       "id": "O-1-A-A3",
       "name": "Quick Nock",
-      "cost": 3,
+      "cost": 15,
       "prerequisites": "O-1-A-A2",
       "effect": "+25% basic attack rate."
     },
     {
       "id": "O-1-A-A4",
       "name": "Deadly Precision",
-      "cost": 3,
+      "cost": 15,
       "prerequisites": "O-1-A-A3",
       "effect": "Critical chance increases to 35%."
     },
     {
       "id": "O-1-A-A5",
       "name": "Perfect Shot",
-      "cost": 5,
+      "cost": 25,
       "prerequisites": "O-1-A-A4",
       "effect": "Basic attack critical hits grant 10 percentage points Volley charge; Volley crits do not trigger this."
     },
     {
       "id": "O-1-A-B1",
       "name": "Reinforced Leather",
-      "cost": 2,
+      "cost": 10,
       "prerequisites": "T1-A-GATE",
       "effect": "+40% max HP."
     },
     {
       "id": "O-1-A-B2",
       "name": "Wide Rain",
-      "cost": 2,
+      "cost": 10,
       "prerequisites": "O-1-A-B1",
       "effect": "+40% Volley radius."
     },
     {
       "id": "O-1-A-B3",
       "name": "Quiver Discipline",
-      "cost": 3,
+      "cost": 15,
       "prerequisites": "O-1-A-B2",
       "effect": "+35% Volley charge rate."
     },
     {
       "id": "O-1-A-B4",
       "name": "Barbed Rain",
-      "cost": 3,
+      "cost": 15,
       "prerequisites": "O-1-A-B3",
       "effect": "Volley inflicts additional 50% of its damage as bleed over 3s."
     },
     {
       "id": "O-1-A-B5",
       "name": "Rain of Death",
-      "cost": 5,
+      "cost": 25,
       "prerequisites": "O-1-A-B4 + O-1-A-A2",
       "effect": "Volley may crit using Archer's existing crit chance and multiplier; needs Critical Precision for nonzero chance."
     },
     {
       "id": "O-1-MG-A1",
       "name": "Flame Focus",
-      "cost": 2,
+      "cost": 10,
       "prerequisites": "T1-MG-GATE",
       "effect": "+50% Fireball damage."
     },
     {
       "id": "O-1-MG-A2",
       "name": "Ignition",
-      "cost": 2,
+      "cost": 10,
       "prerequisites": "O-1-MG-A1",
       "effect": "Fireball applies burning equal to 25% of its damage over 3s; same source refreshes."
     },
     {
       "id": "O-1-MG-A3",
       "name": "Expanded Burst",
-      "cost": 3,
+      "cost": 15,
       "prerequisites": "O-1-MG-A2",
       "effect": "+40% Fireball explosion radius."
     },
     {
       "id": "O-1-MG-A4",
       "name": "Combustion",
-      "cost": 3,
+      "cost": 15,
       "prerequisites": "O-1-MG-A3",
       "effect": "Fireball deals +50% direct damage against already burning enemies."
     },
     {
       "id": "O-1-MG-A5",
       "name": "Inferno",
-      "cost": 5,
+      "cost": 25,
       "prerequisites": "O-1-MG-A4",
       "effect": "Enemies carrying Mage's burn explode on death for 50% normal Fireball damage to surrounding enemies; explosions do not apply burn or trigger further explosions."
     },
     {
       "id": "O-1-MG-B1",
       "name": "Arcane Ward",
-      "cost": 2,
+      "cost": 10,
       "prerequisites": "T1-MG-GATE",
       "effect": "+40% max HP."
     },
     {
       "id": "O-1-MG-B2",
       "name": "Static Power",
-      "cost": 2,
+      "cost": 10,
       "prerequisites": "O-1-MG-B1",
       "effect": "+50% Chain Bolt damage."
     },
     {
       "id": "O-1-MG-B3",
       "name": "Storm Conduit",
-      "cost": 3,
+      "cost": 15,
       "prerequisites": "O-1-MG-B2",
       "effect": "+35% Chain Bolt charge rate."
     },
     {
       "id": "O-1-MG-B4",
       "name": "Overcharge",
-      "cost": 3,
+      "cost": 15,
       "prerequisites": "O-1-MG-B3",
       "effect": "Every third Chain Bolt activation deals double damage."
     },
     {
       "id": "O-1-MG-B5",
       "name": "Elemental Fusion",
-      "cost": 5,
+      "cost": 25,
       "prerequisites": "O-1-MG-B4",
       "effect": "Chain Bolt deals +50% damage against burning enemies."
     },
     {
       "id": "O-2-H-A1",
       "name": "Barbed Fletching",
-      "cost": 3,
+      "cost": 30,
       "prerequisites": "T2-H-GATE",
       "effect": "+45% basic damage."
     },
     {
       "id": "O-2-H-A2",
       "name": "Deep Cuts",
-      "cost": 3,
+      "cost": 30,
       "prerequisites": "O-2-H-A1",
       "effect": "+50% bleed damage per tick."
     },
     {
       "id": "O-2-H-A3",
       "name": "Open Wounds",
-      "cost": 4,
+      "cost": 40,
       "prerequisites": "O-2-H-A2",
       "effect": "Up to 3 simultaneous bleed stacks per Hunter per enemy."
     },
     {
       "id": "O-2-H-A4",
       "name": "Haemorrhage",
-      "cost": 5,
+      "cost": 50,
       "prerequisites": "O-2-H-A3",
       "effect": "At three own stacks, enemies take +25% bleed damage from that Hunter."
     },
     {
       "id": "O-2-H-A5",
       "name": "Blood Harvest",
-      "cost": 6,
+      "cost": 60,
       "prerequisites": "O-2-H-A4",
       "effect": "Own bleeding final blows restore 5% max HP."
     },
     {
       "id": "O-2-H-B1",
       "name": "Hardened Leather",
-      "cost": 3,
+      "cost": 30,
       "prerequisites": "T2-H-GATE",
       "effect": "+40% max HP."
     },
     {
       "id": "O-2-H-B2",
       "name": "Improved Snare",
-      "cost": 3,
+      "cost": 30,
       "prerequisites": "O-2-H-B1",
       "effect": "+40% Tripwire duration."
     },
     {
       "id": "O-2-H-B3",
       "name": "Barbed Trap",
-      "cost": 4,
+      "cost": 40,
       "prerequisites": "O-2-H-B2",
       "effect": "Enemies affected by Tripwire receive one bleed stack; once per enemy per trap."
     },
     {
       "id": "O-2-H-B4",
       "name": "Trap Mastery",
-      "cost": 5,
+      "cost": 50,
       "prerequisites": "O-2-H-B3",
       "effect": "+35% Tripwire charge rate."
     },
     {
       "id": "O-2-H-B5",
       "name": "Deadly Combination",
-      "cost": 6,
+      "cost": 60,
       "prerequisites": "O-2-H-B4",
       "effect": "Bleeding enemies affected by Tripwire take +50% Hunter bleed damage."
     },
     {
       "id": "O-2-B-A1",
       "name": "Heavy Axe",
-      "cost": 3,
+      "cost": 30,
       "prerequisites": "T2-B-GATE",
       "effect": "+50% basic damage."
     },
     {
       "id": "O-2-B-A2",
       "name": "Brutal Rhythm",
-      "cost": 3,
+      "cost": 30,
       "prerequisites": "O-2-B-A1",
       "effect": "+25% basic attack rate."
     },
     {
       "id": "O-2-B-A3",
       "name": "Bloodthirst",
-      "cost": 4,
+      "cost": 40,
       "prerequisites": "O-2-B-A2",
       "effect": "Heal 10% of actual basic damage dealt."
     },
     {
       "id": "O-2-B-A4",
       "name": "Devastating Cleave",
-      "cost": 5,
+      "cost": 50,
       "prerequisites": "O-2-B-A3",
       "effect": "Every third cleave deals double damage."
     },
     {
       "id": "O-2-B-A5",
       "name": "Executioner's Axe",
-      "cost": 6,
+      "cost": 60,
       "prerequisites": "O-2-B-A4",
       "effect": "+50% basic damage against enemies below 25% HP."
     },
     {
       "id": "O-2-B-B1",
       "name": "Iron Constitution",
-      "cost": 3,
+      "cost": 30,
       "prerequisites": "T2-B-GATE",
       "effect": "+50% max HP."
     },
     {
       "id": "O-2-B-B2",
       "name": "Deeper Frenzy",
-      "cost": 3,
+      "cost": 30,
       "prerequisites": "O-2-B-B1",
       "effect": "+35% of configured base Frenzy attack-speed bonus."
     },
     {
       "id": "O-2-B-B3",
       "name": "Blood Rage",
-      "cost": 4,
+      "cost": 40,
       "prerequisites": "O-2-B-B2",
       "effect": "Each own kill during Frenzy adds 0.5s, max 3 extra seconds per activation."
     },
     {
       "id": "O-2-B-B4",
       "name": "Unstoppable",
-      "cost": 5,
+      "cost": 50,
       "prerequisites": "O-2-B-B3",
       "effect": "25% less incoming damage during Frenzy."
     },
     {
       "id": "O-2-B-B5",
       "name": "Endless Fury",
-      "cost": 6,
+      "cost": 60,
       "prerequisites": "O-2-B-B4 + O-2-B-A3",
       "effect": "Bloodthirst healing doubles during Frenzy; also requires first branch third node."
     },
     {
       "id": "O-2-R-A1",
       "name": "Razor Daggers",
-      "cost": 3,
+      "cost": 30,
       "prerequisites": "T2-R-GATE",
       "effect": "+60% basic damage."
     },
     {
       "id": "O-2-R-A2",
       "name": "Poisoned Steel",
-      "cost": 3,
+      "cost": 30,
       "prerequisites": "O-2-R-A1",
       "effect": "Each dagger hit applies poison equal to 35% basic damage over 4s, initially max 3 stacks per owner per enemy."
     },
     {
       "id": "O-2-R-A3",
       "name": "Lightning Hands",
-      "cost": 4,
+      "cost": 40,
       "prerequisites": "O-2-R-A2",
       "effect": "+25% basic attack rate."
     },
     {
       "id": "O-2-R-A4",
       "name": "Potent Venom",
-      "cost": 4,
+      "cost": 40,
       "prerequisites": "O-2-R-A3",
       "effect": "Poison cap increases from 3 to 6."
     },
     {
       "id": "O-2-R-A5",
       "name": "Toxic Overload",
-      "cost": 5,
+      "cost": 50,
       "prerequisites": "O-2-R-A4",
       "effect": "Dagger hit on enemy already at six own stacks consumes them and deals their remaining poison damage +50% immediately."
     },
     {
       "id": "O-2-R-B1",
       "name": "Soft Armour",
-      "cost": 3,
+      "cost": 30,
       "prerequisites": "T2-R-GATE",
       "effect": "+40% max HP."
     },
     {
       "id": "O-2-R-B2",
       "name": "Longer Smoke",
-      "cost": 3,
+      "cost": 30,
       "prerequisites": "O-2-R-B1",
       "effect": "+40% Smoke Bomb duration."
     },
     {
       "id": "O-2-R-B3",
       "name": "Quick Escape",
-      "cost": 4,
+      "cost": 40,
       "prerequisites": "O-2-R-B2",
       "effect": "+35% Smoke Bomb charge rate."
     },
     {
       "id": "O-2-R-B4",
       "name": "Silent Killer",
-      "cost": 5,
+      "cost": 50,
       "prerequisites": "O-2-R-B3",
       "effect": "+50% basic damage during Smoke Bomb."
     },
     {
       "id": "O-2-R-B5",
       "name": "Shadow Mastery",
-      "cost": 6,
+      "cost": 60,
       "prerequisites": "O-2-R-B4 + O-2-R-A2",
       "effect": "Dagger hits during Smoke Bomb apply two poison stacks instead of one; also requires first branch second node."
     },
     {
       "id": "O-3-P-A1",
       "name": "Consecrated Hammer",
-      "cost": 4,
+      "cost": 80,
       "prerequisites": "T3-P-GATE",
       "effect": "+50% basic damage."
     },
     {
       "id": "O-3-P-A2",
       "name": "Sacred Ground",
-      "cost": 4,
+      "cost": 80,
       "prerequisites": "O-3-P-A1",
       "effect": "+50% lingering Hammer Strike damage."
     },
     {
       "id": "O-3-P-A3",
       "name": "Holy Retribution",
-      "cost": 5,
+      "cost": 100,
       "prerequisites": "O-3-P-A2",
       "effect": "Every fifth damaging hit received empowers next Hammer Strike with +50% damage."
     },
     {
       "id": "O-3-P-A4",
       "name": "Divine Judgement",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "O-3-P-A3",
       "effect": "+50% Hammer Strike damage against elites and bosses."
     },
     {
       "id": "O-3-P-A5",
       "name": "Wrath of Light",
-      "cost": 8,
+      "cost": 160,
       "prerequisites": "O-3-P-A4",
       "effect": "Next Hammer Strike after Divine Aegis creates a patch dealing double normal damage."
     },
     {
       "id": "O-3-P-B1",
       "name": "Blessed Armour",
-      "cost": 4,
+      "cost": 80,
       "prerequisites": "T3-P-GATE",
       "effect": "+50% max HP."
     },
     {
       "id": "O-3-P-B2",
       "name": "Stronger Aegis",
-      "cost": 4,
+      "cost": 80,
       "prerequisites": "O-3-P-B1",
       "effect": "+35% shield absorption."
     },
     {
       "id": "O-3-P-B3",
       "name": "Sacred Restoration",
-      "cost": 5,
+      "cost": 100,
       "prerequisites": "O-3-P-B2",
       "effect": "Aegis additionally heals recipients 7.5% of their max HP."
     },
     {
       "id": "O-3-P-B4",
       "name": "Divine Renewal",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "O-3-P-B3",
       "effect": "+35% Divine Aegis charge rate."
     },
     {
       "id": "O-3-P-B5",
       "name": "Unbroken Faith",
-      "cost": 8,
+      "cost": 160,
       "prerequisites": "O-3-P-B4",
       "effect": "Recipients whose Aegis shield is destroyed gain 25% damage reduction for 3s; identical named effect does not stack."
     },
     {
       "id": "O-3-N-A1",
       "name": "Iron Fists",
-      "cost": 4,
+      "cost": 80,
       "prerequisites": "T3-N-GATE",
       "effect": "+40% basic damage."
     },
     {
       "id": "O-3-N-A2",
       "name": "Fluid Motion",
-      "cost": 4,
+      "cost": 80,
       "prerequisites": "O-3-N-A1",
       "effect": "+25% basic attack rate."
     },
     {
       "id": "O-3-N-A3",
       "name": "Powerful Palm",
-      "cost": 5,
+      "cost": 100,
       "prerequisites": "O-3-N-A2",
       "effect": "Third strike of each combination deals double damage."
     },
     {
       "id": "O-3-N-A4",
       "name": "Inner Discipline",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "O-3-N-A3",
       "effect": "Completing a combination grants 10 percentage points Sanctuary charge."
     },
     {
       "id": "O-3-N-A5",
       "name": "Divine Combination",
-      "cost": 8,
+      "cost": 160,
       "prerequisites": "O-3-N-A4",
       "effect": "Completing a combination heals Nun 5% max HP and empowers next combination with +25% damage."
     },
     {
       "id": "O-3-N-B1",
       "name": "Sacred Vitality",
-      "cost": 4,
+      "cost": 80,
       "prerequisites": "T3-N-GATE",
       "effect": "+40% max HP."
     },
     {
       "id": "O-3-N-B2",
       "name": "Healing Grace",
-      "cost": 4,
+      "cost": 80,
       "prerequisites": "O-3-N-B1",
       "effect": "+50% Sanctuary healing rate."
     },
     {
       "id": "O-3-N-B3",
       "name": "Extended Prayer",
-      "cost": 5,
+      "cost": 100,
       "prerequisites": "O-3-N-B2",
       "effect": "+40% Sanctuary duration."
     },
     {
       "id": "O-3-N-B4",
       "name": "Overflowing Grace",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "O-3-N-B3",
       "effect": "Excess Sanctuary healing becomes shield, capped at 20% recipient max HP."
     },
     {
       "id": "O-3-N-B5",
       "name": "Miracle of Life",
-      "cost": 8,
+      "cost": 160,
       "prerequisites": "O-3-N-B4",
       "effect": "Sanctuary healing doubles for recipients below 25% HP."
     },
     {
       "id": "O-3-PR-A1",
       "name": "Luminous Power",
-      "cost": 4,
+      "cost": 80,
       "prerequisites": "T3-PR-GATE",
       "effect": "+50% basic damage."
     },
     {
       "id": "O-3-PR-A2",
       "name": "Steady Chant",
-      "cost": 4,
+      "cost": 80,
       "prerequisites": "O-3-PR-A1",
       "effect": "+25% basic attack rate."
     },
     {
       "id": "O-3-PR-A3",
       "name": "Divine Brand",
-      "cost": 5,
+      "cost": 100,
       "prerequisites": "O-3-PR-A2",
       "effect": "Enemies damaged by Ray receive +15% damage from other heroes for 3s; no targeting preference."
     },
     {
       "id": "O-3-PR-A4",
       "name": "Purification",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "O-3-PR-A3",
       "effect": "Ray deals +50% damage against enemies below 30% HP."
     },
     {
       "id": "O-3-PR-A5",
       "name": "Final Judgement",
-      "cost": 8,
+      "cost": 160,
       "prerequisites": "O-3-PR-A4",
       "effect": "Each personal qualifying kill grants 15 percentage points Blessing charge."
     },
     {
       "id": "O-3-PR-B1",
       "name": "Hallowed Vitality",
-      "cost": 4,
+      "cost": 80,
       "prerequisites": "T3-PR-GATE",
       "effect": "+60% max HP."
     },
     {
       "id": "O-3-PR-B2",
       "name": "Greater Courage",
-      "cost": 4,
+      "cost": 80,
       "prerequisites": "O-3-PR-B1",
       "effect": "+75% of base Blessing damage bonus."
     },
     {
       "id": "O-3-PR-B3",
       "name": "Enduring Faith",
-      "cost": 5,
+      "cost": 100,
       "prerequisites": "O-3-PR-B2",
       "effect": "+60% Blessing duration."
     },
     {
       "id": "O-3-PR-B4",
       "name": "Sacred Inspiration",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "O-3-PR-B3",
       "effect": "Blessed heroes also gain +25% basic attack rate."
     },
     {
       "id": "O-3-PR-B5",
       "name": "Divine Ascension",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "O-3-PR-B4",
       "effect": "Blessed heroes gain 10 percentage points timed special charge after every third personal qualifying kill."
     },
     {
       "id": "O-4-S-A1",
       "name": "Potent Mixture",
-      "cost": 5,
+      "cost": 150,
       "prerequisites": "T4-S-GATE",
       "effect": "+50% Vial Throw damage."
     },
     {
       "id": "O-4-S-A2",
       "name": "Corrosive Brew",
-      "cost": 5,
+      "cost": 150,
       "prerequisites": "O-4-S-A1",
       "effect": "Vials deal additional corrosion equal to 30% normal damage over 4s."
     },
     {
       "id": "O-4-S-A3",
       "name": "Unstable Mixture",
-      "cost": 6,
+      "cost": 180,
       "prerequisites": "O-4-S-A2",
       "effect": "Every fourth vial produces second explosion at original impact, 50% normal damage."
     },
     {
       "id": "O-4-S-A4",
       "name": "Amplified Weakness",
-      "cost": 8,
+      "cost": 240,
       "prerequisites": "O-4-S-A3",
       "effect": "+50% of base Vial weakening magnitude."
     },
     {
       "id": "O-4-S-A5",
       "name": "Master Alchemist",
-      "cost": 10,
+      "cost": 300,
       "prerequisites": "O-4-S-A4",
       "effect": "When an enemy carrying own corrosion dies, next vial gains +25% damage, max four stacks."
     },
     {
       "id": "O-4-S-B1",
       "name": "Spirit Resilience",
-      "cost": 5,
+      "cost": 150,
       "prerequisites": "T4-S-GATE",
       "effect": "+40% max HP."
     },
     {
       "id": "O-4-S-B2",
       "name": "Hardened Totems",
-      "cost": 5,
+      "cost": 150,
       "prerequisites": "O-4-S-B1",
       "effect": "+50% totem max HP."
     },
     {
       "id": "O-4-S-B3",
       "name": "Spirit Offering",
-      "cost": 6,
+      "cost": 180,
       "prerequisites": "O-4-S-B2",
       "effect": "Every fifth damaging hit received by owned totem grants Shaman 10 percentage points charge."
     },
     {
       "id": "O-4-S-B4",
       "name": "Ancestral Power",
-      "cost": 8,
+      "cost": 240,
       "prerequisites": "O-4-S-B3",
       "effect": "+25% basic damage while at least one owned totem is active."
     },
     {
       "id": "O-4-S-B5",
       "name": "Spirit Rebirth",
-      "cost": 10,
+      "cost": 300,
       "prerequisites": "O-4-S-B4",
       "effect": "Each totem reforms once after destruction at 30% max HP with remaining original lifetime; no repeat reform."
     },
     {
       "id": "O-4-D-A1",
       "name": "Ancient Growth",
-      "cost": 5,
+      "cost": 150,
       "prerequisites": "T4-D-GATE",
       "effect": "+50% Vine Wave damage."
     },
     {
       "id": "O-4-D-A2",
       "name": "Thorn Magic",
-      "cost": 5,
+      "cost": 150,
       "prerequisites": "O-4-D-A1",
       "effect": "Vine Wave applies thorn damage equal to 25% normal damage over 4s."
     },
     {
       "id": "O-4-D-A3",
       "name": "Natural Renewal",
-      "cost": 6,
+      "cost": 180,
       "prerequisites": "O-4-D-A2",
       "effect": "Every third completed Vine Wave heals 5% max HP."
     },
     {
       "id": "O-4-D-A4",
       "name": "Wild Growth",
-      "cost": 8,
+      "cost": 240,
       "prerequisites": "O-4-D-A3",
       "effect": "Every fourth completed Vine Wave produces a second wave along original direction for 50% damage."
     },
     {
       "id": "O-4-D-A5",
       "name": "Nature's Wrath",
-      "cost": 10,
+      "cost": 300,
       "prerequisites": "O-4-D-A4",
       "effect": "Each personal qualifying kill in normal form grants 10 percentage points Bear Form charge."
     },
     {
       "id": "O-4-D-B1",
       "name": "Ironwood Skin",
-      "cost": 5,
+      "cost": 150,
       "prerequisites": "T4-D-GATE",
       "effect": "+75% max HP in both forms."
     },
     {
       "id": "O-4-D-B2",
       "name": "Savage Claws",
-      "cost": 5,
+      "cost": 150,
       "prerequisites": "O-4-D-B1",
       "effect": "+100% Bear Form basic damage."
     },
     {
       "id": "O-4-D-B3",
       "name": "Primal Endurance",
-      "cost": 5,
+      "cost": 150,
       "prerequisites": "O-4-D-B2",
       "effect": "+40% Bear Form duration."
     },
     {
       "id": "O-4-D-B4",
       "name": "Predator's Fury",
-      "cost": 7,
+      "cost": 210,
       "prerequisites": "O-4-D-B3",
       "effect": "Bear claws heal 25% actual damage dealt."
     },
     {
       "id": "O-4-D-B5",
       "name": "Ancient Guardian",
-      "cost": 8,
+      "cost": 240,
       "prerequisites": "O-4-D-B4",
       "effect": "Bear Form grants 40% damage reduction and releases Vine Wave every third claw attack; benefits from purchased nature upgrades but cannot create extra waves or charge transformation."
     },
     {
       "id": "O-4-W-A1",
       "name": "Forbidden Magic",
-      "cost": 5,
+      "cost": 150,
       "prerequisites": "T4-W-GATE",
       "effect": "+50% basic damage."
     },
     {
       "id": "O-4-W-A2",
       "name": "Lingering Curse",
-      "cost": 5,
+      "cost": 150,
       "prerequisites": "O-4-W-A1",
       "effect": "+50% Doom Sigil duration."
     },
     {
       "id": "O-4-W-A3",
       "name": "Greater Doom",
-      "cost": 6,
+      "cost": 180,
       "prerequisites": "O-4-W-A2",
       "effect": "+50% Doom Sigil explosion damage."
     },
     {
       "id": "O-4-W-A4",
       "name": "Soul Collector",
-      "cost": 8,
+      "cost": 240,
       "prerequisites": "O-4-W-A3",
       "effect": "Each own triggered sigil explosion adds +5 percentage points basic damage for current battle, max +100%."
     },
     {
       "id": "O-4-W-A5",
       "name": "Final Curse",
-      "cost": 10,
+      "cost": 300,
       "prerequisites": "O-4-W-A4",
       "effect": "Sigil explosions leave dark flames dealing additional 50% explosion damage over 3s."
     },
     {
       "id": "O-4-W-B1",
       "name": "Dark Vitality",
-      "cost": 5,
+      "cost": 150,
       "prerequisites": "T4-W-GATE",
       "effect": "+40% max HP."
     },
     {
       "id": "O-4-W-B2",
       "name": "Greater Siphon",
-      "cost": 5,
+      "cost": 150,
       "prerequisites": "O-4-W-B1",
       "effect": "+50% Life Siphon damage and healing."
     },
     {
       "id": "O-4-W-B3",
       "name": "Blood Pact",
-      "cost": 6,
+      "cost": 180,
       "prerequisites": "O-4-W-B2",
       "effect": "+50% Life Siphon charge rate while below half HP."
     },
     {
       "id": "O-4-W-B4",
       "name": "Soul Armour",
-      "cost": 8,
+      "cost": 240,
       "prerequisites": "O-4-W-B3",
       "effect": "Excess Siphon healing becomes shield capped at 30% max HP."
     },
     {
       "id": "O-4-W-B5",
       "name": "Undying Pact",
-      "cost": 10,
+      "cost": 300,
       "prerequisites": "O-4-W-B4",
       "effect": "Each Life Siphon cast adds +10 percentage points basic damage for current battle, max +50%."
     },
     {
       "id": "O-5-BM-A1",
       "name": "Reinforced Whip",
-      "cost": 6,
+      "cost": 300,
       "prerequisites": "T5-BM-GATE",
       "effect": "+50% basic damage."
     },
     {
       "id": "O-5-BM-A2",
       "name": "Master's Rhythm",
-      "cost": 6,
+      "cost": 300,
       "prerequisites": "O-5-BM-A1",
       "effect": "+25% basic attack rate."
     },
     {
       "id": "O-5-BM-A3",
       "name": "Pack Instinct",
-      "cost": 8,
+      "cost": 400,
       "prerequisites": "O-5-BM-A2",
       "effect": "Every third completed Whip attack grants each living own hound +50% damage on its next attack."
     },
     {
       "id": "O-5-BM-A4",
       "name": "Blood Bond",
-      "cost": 9,
+      "cost": 450,
       "prerequisites": "O-5-BM-A3",
       "effect": "Heal Beastmaster 10% actual damage dealt by own hounds."
     },
     {
       "id": "O-5-BM-A5",
       "name": "Alpha Master",
-      "cost": 10,
+      "cost": 500,
       "prerequisites": "O-5-BM-A4",
       "effect": "Each active own hound adds +25 percentage points Beastmaster basic damage, max +100%."
     },
     {
       "id": "O-5-BM-B1",
       "name": "Hardened Beasts",
-      "cost": 6,
+      "cost": 300,
       "prerequisites": "T5-BM-GATE",
       "effect": "+50% hound max HP."
     },
     {
       "id": "O-5-BM-B2",
       "name": "Savage Fangs",
-      "cost": 6,
+      "cost": 300,
       "prerequisites": "O-5-BM-B1",
       "effect": "+50% hound basic damage."
     },
     {
       "id": "O-5-BM-B3",
       "name": "Rapid Summoning",
-      "cost": 8,
+      "cost": 400,
       "prerequisites": "O-5-BM-B2",
       "effect": "+40% Summon Hound charge rate."
     },
     {
       "id": "O-5-BM-B4",
       "name": "Alpha Hound",
-      "cost": 9,
+      "cost": 450,
       "prerequisites": "O-5-BM-B3",
       "effect": "Every third hound summoned is Alpha, additional +100% base HP and damage; normal summon slot."
     },
     {
       "id": "O-5-BM-B5",
       "name": "Legendary Pack",
-      "cost": 10,
+      "cost": 500,
       "prerequisites": "O-5-BM-B4",
       "effect": "Summon Hound creates two instead of one; owner cap +2."
     },
     {
       "id": "O-5-NE-A1",
       "name": "Soul Conduit",
-      "cost": 6,
+      "cost": 300,
       "prerequisites": "T5-NE-GATE",
       "effect": "+50% baseline beam DPS."
     },
     {
       "id": "O-5-NE-A2",
       "name": "Accelerated Drain",
-      "cost": 6,
+      "cost": 300,
       "prerequisites": "O-5-NE-A1",
       "effect": "Beam ramp rate +40% (proposed interpretation of reaches maximum 40% faster)."
     },
     {
       "id": "O-5-NE-A3",
       "name": "Dark Resonance",
-      "cost": 8,
+      "cost": 400,
       "prerequisites": "O-5-NE-A2",
       "effect": "Each active own undead adds +10 percentage points baseline beam DPS, max +50%."
     },
     {
       "id": "O-5-NE-A4",
       "name": "Soul Overload",
-      "cost": 9,
+      "cost": 450,
       "prerequisites": "O-5-NE-A3",
       "effect": "+50% of base maximum ramp damage bonus."
     },
     {
       "id": "O-5-NE-A5",
       "name": "Death Incarnate",
-      "cost": 10,
+      "cost": 500,
       "prerequisites": "O-5-NE-A4",
       "effect": "At maximum intensity, beam deals +50% damage against elites and bosses."
     },
     {
       "id": "O-5-NE-B1",
       "name": "Reinforced Bones",
-      "cost": 6,
+      "cost": 300,
       "prerequisites": "T5-NE-GATE",
       "effect": "+75% undead max HP."
     },
     {
       "id": "O-5-NE-B2",
       "name": "Grave Weapons",
-      "cost": 6,
+      "cost": 300,
       "prerequisites": "O-5-NE-B1",
       "effect": "+75% undead basic damage."
     },
     {
       "id": "O-5-NE-B3",
       "name": "Eternal Servants",
-      "cost": 8,
+      "cost": 400,
       "prerequisites": "O-5-NE-B2",
       "effect": "+75% undead lifetime."
     },
     {
       "id": "O-5-NE-B4",
       "name": "Death Knight",
-      "cost": 8,
+      "cost": 400,
       "prerequisites": "O-5-NE-B3",
       "effect": "Every fifth qualifying summon is Death Knight instead, additional +100% base HP and damage; uses normal summon slot."
     },
     {
       "id": "O-5-NE-B5",
       "name": "Undead Legion",
-      "cost": 9,
+      "cost": 450,
       "prerequisites": "O-5-NE-B4",
       "effect": "Maximum active undead +50% rounded up; +25% undead attack rate."
     },
     {
       "id": "O-5-DR-A1",
       "name": "Ancient Scales",
-      "cost": 6,
+      "cost": 300,
       "prerequisites": "T5-DR-GATE",
       "effect": "+50% max HP."
     },
     {
       "id": "O-5-DR-A2",
       "name": "Draconic Strength",
-      "cost": 6,
+      "cost": 300,
       "prerequisites": "O-5-DR-A1",
       "effect": "+50% basic damage."
     },
     {
       "id": "O-5-DR-A3",
       "name": "Searing Scales",
-      "cost": 8,
+      "cost": 400,
       "prerequisites": "O-5-DR-A2",
       "effect": "Incoming basic attacks inflict burn on attacker equal to 20% Dragonkin basic damage over 3s; same source refreshes, no recursive retaliation."
     },
     {
       "id": "O-5-DR-A4",
       "name": "Unbreakable Hide",
-      "cost": 9,
+      "cost": 450,
       "prerequisites": "O-5-DR-A3",
       "effect": "20% incoming damage reduction during battle."
     },
     {
       "id": "O-5-DR-A5",
       "name": "Dragonheart",
-      "cost": 10,
+      "cost": 500,
       "prerequisites": "O-5-DR-A4",
       "effect": "First nonlethal crossing below 25% HP restores 20% max HP and fully charges Dragon Breath, once per battle."
     },
     {
       "id": "O-5-DR-B1",
       "name": "Flame Mastery",
-      "cost": 6,
+      "cost": 300,
       "prerequisites": "T5-DR-GATE",
       "effect": "+50% Dragon Breath damage."
     },
     {
       "id": "O-5-DR-B2",
       "name": "Scorching Breath",
-      "cost": 6,
+      "cost": 300,
       "prerequisites": "O-5-DR-B1",
       "effect": "Breath adds burn equal to 50% of its damage over 4s."
     },
     {
       "id": "O-5-DR-B3",
       "name": "Inner Furnace",
-      "cost": 8,
+      "cost": 400,
       "prerequisites": "O-5-DR-B2",
       "effect": "+40% Dragon Breath charge rate."
     },
     {
       "id": "O-5-DR-B4",
       "name": "Wildfire",
-      "cost": 9,
+      "cost": 450,
       "prerequisites": "O-5-DR-B3",
       "effect": "Dragon Breath deals +50% damage against burning enemies."
     },
     {
       "id": "O-5-DR-B5",
       "name": "Dragon's Wrath",
-      "cost": 10,
+      "cost": 500,
       "prerequisites": "O-5-DR-B4",
       "effect": "After Dragon Breath, next three Lunges gain +50% damage and apply burning; proposed burn uses Scorching Breath proportional rule pending tuning."
     },
     {
       "id": "O-TW01",
       "name": "Reinforced Ammunition",
-      "cost": 2,
+      "cost": 10,
       "prerequisites": "T1-ROOT",
       "effect": "+1 projectile damage."
     },
     {
       "id": "O-TW02",
       "name": "Tower Masonry",
-      "cost": 3,
+      "cost": 15,
       "prerequisites": "T1-ROOT",
       "effect": "+35% tower base HP."
     },
     {
       "id": "O-TW03",
       "name": "Rapid Fire",
-      "cost": 4,
+      "cost": 40,
       "prerequisites": "T2-ROOT + O-TW01",
       "effect": "+25% base firing rate."
     },
     {
       "id": "O-TW04",
       "name": "Heavy Bolts",
-      "cost": 4,
+      "cost": 40,
       "prerequisites": "T2-ROOT + O-TW03",
       "effect": "Pierce one additional distinct enemy."
     },
     {
       "id": "O-TW05",
       "name": "Reinforced Foundations",
-      "cost": 5,
+      "cost": 100,
       "prerequisites": "T3-ROOT + O-TW02",
       "effect": "+40% additional tower base HP."
     },
     {
       "id": "O-TW06",
       "name": "Explosive Shot",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "T3-ROOT + O-TW04",
       "effect": "On each direct impact deal 40% of that projectile's resolved damage to other enemies in 0.9-unit radius; proposed geometry retained from previous draft."
     },
     {
       "id": "O-TW07",
       "name": "Arcane Ammunition",
-      "cost": 7,
+      "cost": 210,
       "prerequisites": "T4-ROOT + O-TW06",
       "effect": "+2 projectile damage."
     },
     {
       "id": "O-TW08",
       "name": "Twin Shot",
-      "cost": 8,
+      "cost": 240,
       "prerequisites": "T4-ROOT + O-TW07",
       "effect": "Second slightly separated projectile per firing cycle, 60% normal resolved damage; same stored aim, no auto-aim."
     },
     {
       "id": "O-TW09",
       "name": "Fortified Citadel",
-      "cost": 9,
+      "cost": 450,
       "prerequisites": "T5-ROOT + O-TW05",
       "effect": "+50% additional tower base HP."
     },
     {
       "id": "O-TW10",
       "name": "Arcane Overload",
-      "cost": 10,
+      "cost": 500,
       "prerequisites": "T5-ROOT + O-TW08",
       "effect": "Every fifth firing cycle deals double normal damage; applies to both projectiles and their derived splash, count once per cycle."
     },
     {
       "id": "O-SP01",
       "name": "Lightning Strike",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "T3-ROOT + P>=2",
       "effect": "Manual strike 12 damage in radius 1.25, 25s cooldown."
     },
     {
       "id": "O-SP02",
       "name": "Healing Circle",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "T3-ROOT + P>=2",
       "effect": "Manual zone heals 2 HP/sec for 5s, radius 2, 30s cooldown."
     },
     {
       "id": "O-SP03",
       "name": "Frost Field",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "T3-ROOT + P>=2",
       "effect": "Manual zone slows enemies 35% for 5s, radius 2, 30s cooldown."
     },
     {
       "id": "O-SP04",
       "name": "Ember Rain",
-      "cost": 8,
+      "cost": 240,
       "prerequisites": "T4-ROOT + P>=3",
       "effect": "Manual zone deals 1.5 damage/sec for 5s, radius 2, 35s cooldown."
     },
     {
       "id": "O-SP05",
       "name": "Charged Lightning",
-      "cost": 5,
+      "cost": 100,
       "prerequisites": "O-SP01",
       "effect": "+50% Lightning damage."
     },
     {
       "id": "O-SP06",
       "name": "Sacred Recovery",
-      "cost": 5,
+      "cost": 100,
       "prerequisites": "O-SP02",
       "effect": "+50% Healing Circle healing rate."
     },
     {
       "id": "O-SP07",
       "name": "Lingering Frost",
-      "cost": 5,
+      "cost": 100,
       "prerequisites": "O-SP03",
       "effect": "+50% Frost duration."
     },
     {
       "id": "O-SP08",
       "name": "Arcane Efficiency",
-      "cost": 7,
+      "cost": 210,
       "prerequisites": "T4-ROOT + P>=3 + ANY(O-SP01,O-SP02,O-SP03,O-SP04)",
       "effect": "All owned spells cooldown ×0.8."
     },
     {
       "id": "O-SP09",
       "name": "Infernal Rain",
-      "cost": 7,
+      "cost": 210,
       "prerequisites": "O-SP04",
       "effect": "+50% Ember damage rate."
     },
     {
       "id": "O-SP10",
       "name": "Expanded Magic",
-      "cost": 8,
+      "cost": 240,
       "prerequisites": "T4-ROOT + P>=3 + O-SP08",
       "effect": "+25% all spell effect radii."
     },
     {
       "id": "O-SP11",
       "name": "Dual Casting",
-      "cost": 8,
+      "cost": 400,
       "prerequisites": "T5-ROOT + P>=4 + ANY(O-SP01,O-SP02,O-SP03,O-SP04)",
       "effect": "Second equipped slot; two distinct known spells; independent cooldowns."
     },
     {
       "id": "O-SP12",
       "name": "Arcane Mastery",
-      "cost": 10,
+      "cost": 500,
       "prerequisites": "T5-ROOT + P>=4 + O-SP10",
       "effect": "+25% additional base damage and healing rates of owned spells."
     },
     {
       "id": "O-SP13",
       "name": "Echo Casting",
-      "cost": 12,
+      "cost": 600,
       "prerequisites": "T5-ROOT + P>=4 + O-SP12",
       "effect": "Every third manual cast across slots echoes the same effect at 50% potency at original cast point; see audit rules."
     },
     {
       "id": "V2-KNI-01",
       "name": "Shield Reprieve",
-      "cost": 4,
+      "cost": 20,
       "prerequisites": "T1-K-GATE + R-KNI-C + O-1-K-A2",
       "effect": "Blocking heals 5% max HP, at most once per 2s; requires O-1-K-A2 Shield Training."
     },
     {
       "id": "V2-KNI-02",
       "name": "Bannerman",
-      "cost": 7,
+      "cost": 35,
       "prerequisites": "T1-K-GATE + R-KNI-E + V2-KNI-01",
       "effect": "Every third Shield Bash grants all other living heroes +25% base basic attack rate for 5s; same named effect refreshes."
     },
     {
       "id": "V2-ARC-01",
       "name": "Crossfire",
-      "cost": 4,
+      "cost": 20,
       "prerequisites": "T1-A-GATE + R-ARC-C",
       "effect": "Arrow Volley deals +50% damage to enemies directly damaged by another hero within preceding 2s."
     },
     {
       "id": "V2-ARC-02",
       "name": "Endless Quiver",
-      "cost": 7,
+      "cost": 35,
       "prerequisites": "T1-A-GATE + R-ARC-E + V2-ARC-01",
       "effect": "Every fifth completed basic arrow attack launches second arrow along the same attack line at 75% normal damage; no additional targeting or attack count."
     },
     {
       "id": "V2-MAG-01",
       "name": "Crowd Conductor",
-      "cost": 4,
+      "cost": 20,
       "prerequisites": "T1-MG-GATE + R-MAG-C",
       "effect": "Fireball hits three or more distinct enemies grants 10 percentage points Chain Bolt charge, at most once per 2s."
     },
     {
       "id": "V2-MAG-02",
       "name": "Storm Furnace",
-      "cost": 7,
+      "cost": 35,
       "prerequisites": "T1-MG-GATE + R-MAG-E + V2-MAG-01",
       "effect": "Chain Bolt empowers next two Fireballs with +50% normal damage; refresh remaining count, no stacking."
     },
     {
       "id": "V2-HUN-01",
       "name": "Deep Wounds",
-      "cost": 6,
+      "cost": 60,
       "prerequisites": "T2-H-GATE + R-HUN-C",
       "effect": "Hunter bleed ignores 25% of existing enemy damage resistance (not 25 percentage points); no effect on unresisted damage."
     },
     {
       "id": "V2-HUN-02",
       "name": "Bloodstorm",
-      "cost": 9,
+      "cost": 90,
       "prerequisites": "T2-H-GATE + R-HUN-E + V2-HUN-01 + O-2-H-A3",
       "effect": "Enemy dies with three own Hunter bleed stacks: burst equal to their remaining damage; requires O-2-H-A3 Open Wounds; no new bleed or recursive bursts."
     },
     {
       "id": "V2-BAR-01",
       "name": "Crowd Breaker",
-      "cost": 6,
+      "cost": 60,
       "prerequisites": "T2-B-GATE + R-BAR-C",
       "effect": "Each extra enemy struck by own cleave adds 10% damage to next cleave, capped at +50%; consume once and calculate next bonus from new hit count."
     },
     {
       "id": "V2-BAR-02",
       "name": "Titan Slayer",
-      "cost": 9,
+      "cost": 90,
       "prerequisites": "T2-B-GATE + R-BAR-E + V2-BAR-01",
       "effect": "Every fifth completed basic attack during one Frenzy deals triple normal damage; count actual attacks, not individual targets."
     },
     {
       "id": "V2-ROG-01",
       "name": "Venomous Recovery",
-      "cost": 6,
+      "cost": 60,
       "prerequisites": "T2-R-GATE + R-ROG-C + O-2-R-A2",
       "effect": "Heal 10% actual poison damage dealt; requires O-2-R-A2 Poisoned Steel."
     },
     {
       "id": "V2-ROG-02",
       "name": "Afterimage",
-      "cost": 9,
+      "cost": 90,
       "prerequisites": "T2-R-GATE + R-ROG-E + V2-ROG-01",
       "effect": "When Smoke Bomb ends deal 25% of remaining own poison damage on each affected enemy without consuming stacks; no reapplication or recursive trigger."
     },
     {
       "id": "V2-PAL-01",
       "name": "Consecrated Flame",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "T3-P-GATE + R-PAL-C",
       "effect": "Every third Hammer Strike creates a ground patch lasting twice normal duration."
     },
     {
       "id": "V2-PAL-02",
       "name": "Sacred Retribution",
-      "cost": 9,
+      "cost": 180,
       "prerequisites": "T3-P-GATE + R-PAL-E + V2-PAL-01",
       "effect": "Every fifth own Aegis shield fully consumed by enemy damage grants 25 percentage points charge; at most once per 2s; no expiry trigger."
     },
     {
       "id": "V2-NUN-01",
       "name": "Shared Vitality",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "T3-N-GATE + R-NUN-C",
       "effect": "Every 20 actual HP healed by own Sanctuary empowers next full combination with double damage; remainder carries within battle, max one pending empowerment."
     },
     {
       "id": "V2-NUN-02",
       "name": "Sanctuary's Farewell",
-      "cost": 9,
+      "cost": 180,
       "prerequisites": "T3-N-GATE + R-NUN-E + V2-NUN-01",
       "effect": "Living heroes actually healed during Sanctuary Prayer gain 15%-max-HP shield at expiry, 4s proposed duration; no tower, summons or downed heroes."
     },
     {
       "id": "V2-PRI-01",
       "name": "Divine Sacrament",
-      "cost": 6,
+      "cost": 120,
       "prerequisites": "T3-PR-GATE + R-PRI-C",
       "effect": "Blessed heroes heal 5% max HP after every fifth personal qualifying kill while blessed; count per recipient, not per Priest."
     },
     {
       "id": "V2-PRI-02",
       "name": "Eternal Hymn",
-      "cost": 9,
+      "cost": 180,
       "prerequisites": "T3-PR-GATE + R-PRI-E + V2-PRI-01",
       "effect": "Every third Blessing activation lasts twice its normal duration; same named buff does not stack."
     },
     {
       "id": "V2-SHA-01",
       "name": "Mending Draught",
-      "cost": 8,
+      "cost": 240,
       "prerequisites": "T4-S-GATE + R-SHA-C",
       "effect": "Every fourth completed Vial Throw restores 20% max HP to each living owned totem."
     },
     {
       "id": "V2-SHA-02",
       "name": "Ancestral Remedy",
-      "cost": 12,
+      "cost": 360,
       "prerequisites": "T4-S-GATE + R-SHA-E + V2-SHA-01",
       "effect": "When an owned totem is destroyed by enemies, prime next Vial Throw for triple normal damage; one pending prime, no stack or trigger on natural expiry."
     },
     {
       "id": "V2-DRU-01",
       "name": "Nature's Balance",
-      "cost": 8,
+      "cost": 240,
       "prerequisites": "T4-D-GATE + R-DRU-C",
       "effect": "Entering Bear Form grants shield worth 25% max HP for 4s (duration proposed)."
     },
     {
       "id": "V2-DRU-02",
       "name": "Primal Awakening",
-      "cost": 12,
+      "cost": 360,
       "prerequisites": "T4-D-GATE + R-DRU-E + V2-DRU-01",
       "effect": "Every third Bear Form activation lasts twice normal duration."
     },
     {
       "id": "V2-WAR-01",
       "name": "Soul Tribute",
-      "cost": 8,
+      "cost": 240,
       "prerequisites": "T4-W-GATE + R-WAR-C",
       "effect": "Each own Doom Sigil explosion grants 5 percentage points Life Siphon charge, at most once per second."
     },
     {
       "id": "V2-WAR-02",
       "name": "Final Offering",
-      "cost": 12,
+      "cost": 360,
       "prerequisites": "T4-W-GATE + R-WAR-E + V2-WAR-01",
       "effect": "Direct Life Siphon final blow on own Doom-marked enemy causes its single sigil explosion to deal triple damage; no extra burst."
     },
     {
       "id": "V2-BEA-01",
       "name": "Ferocious Pack",
-      "cost": 8,
+      "cost": 400,
       "prerequisites": "T5-BM-GATE + R-BEA-C",
       "effect": "Own hounds have 25% crit chance, double basic damage."
     },
     {
       "id": "V2-BEA-02",
       "name": "Bloodline",
-      "cost": 12,
+      "cost": 600,
       "prerequisites": "T5-BM-GATE + R-BEA-E + V2-BEA-01",
       "effect": "Own hounds inherit 50% of owner's additive permanent basic-damage bonus, capped at +50% of hound base damage; exclude skin bonus and recursive modifiers."
     },
     {
       "id": "V2-NEC-01",
       "name": "Grave Strength",
-      "cost": 8,
+      "cost": 400,
       "prerequisites": "T5-NE-GATE + R-NEC-C",
       "effect": "Own undead deal +50% damage while Necromancer's beam is at maximum intensity."
     },
     {
       "id": "V2-NEC-02",
       "name": "Grave Vengeance",
-      "cost": 12,
+      "cost": 600,
       "prerequisites": "T5-NE-GATE + R-NEC-E + V2-NEC-01",
       "effect": "Each own undead destroyed by enemies adds +5 percentage points baseline beam DPS for rest of combat, cap +100%; no expiry trigger."
     },
     {
       "id": "V2-DRA-01",
       "name": "Molten Heart",
-      "cost": 8,
+      "cost": 400,
       "prerequisites": "T5-DR-GATE + R-DRA-C",
       "effect": "Own burn damage grants Dragon Breath charge, capped at 10 percentage points per 2s; proposed 5 points per eligible damage event until cap; excludes other heroes' burn."
     },
     {
       "id": "V2-DRA-02",
       "name": "Ancient Dragonfire",
-      "cost": 12,
+      "cost": 600,
       "prerequisites": "T5-DR-GATE + R-DRA-E + V2-DRA-01",
       "effect": "Every third Dragon Breath deals triple normal damage."
     }
@@ -1777,7 +1777,7 @@ window.FW_SKILL_DATA={
       "name": "Shield Reprieve",
       "cost": 2,
       "prerequisites": "R-KNI-A",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-KNI-01; buy for 4 UP each run. Requires T1-K-GATE + R-KNI-C + O-1-K-A2. Blocking heals 5% max HP, at most once per 2s; requires O-1-K-A2 Shield Training. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-KNI-01; buy for 4 Renown each run. Requires T1-K-GATE + R-KNI-C + O-1-K-A2. Blocking heals 5% max HP, at most once per 2s; requires O-1-K-A2 Shield Training. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-KNI-D",
@@ -1791,7 +1791,7 @@ window.FW_SKILL_DATA={
       "name": "Bannerman",
       "cost": 6,
       "prerequisites": "R-KNI-C",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-KNI-02; buy for 7 UP each run. Requires T1-K-GATE + R-KNI-E + V2-KNI-01. Every third Shield Bash grants all other living heroes +25% base basic attack rate for 5s; same named effect refreshes. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-KNI-02; buy for 7 Renown each run. Requires T1-K-GATE + R-KNI-E + V2-KNI-01. Every third Shield Bash grants all other living heroes +25% base basic attack rate for 5s; same named effect refreshes. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-ARC-A",
@@ -1812,7 +1812,7 @@ window.FW_SKILL_DATA={
       "name": "Crossfire",
       "cost": 3,
       "prerequisites": "R-ARC-A",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-ARC-01; buy for 4 UP each run. Requires T1-A-GATE + R-ARC-C. Arrow Volley deals +50% damage to enemies directly damaged by another hero within preceding 2s. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-ARC-01; buy for 4 Renown each run. Requires T1-A-GATE + R-ARC-C. Arrow Volley deals +50% damage to enemies directly damaged by another hero within preceding 2s. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-ARC-D",
@@ -1826,7 +1826,7 @@ window.FW_SKILL_DATA={
       "name": "Endless Quiver",
       "cost": 6,
       "prerequisites": "R-ARC-C",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-ARC-02; buy for 7 UP each run. Requires T1-A-GATE + R-ARC-E + V2-ARC-01. Every fifth completed basic arrow attack launches second arrow along the same attack line at 75% normal damage; no additional targeting or attack count. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-ARC-02; buy for 7 Renown each run. Requires T1-A-GATE + R-ARC-E + V2-ARC-01. Every fifth completed basic arrow attack launches second arrow along the same attack line at 75% normal damage; no additional targeting or attack count. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-MAG-A",
@@ -1847,7 +1847,7 @@ window.FW_SKILL_DATA={
       "name": "Crowd Conductor",
       "cost": 3,
       "prerequisites": "R-MAG-A",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-MAG-01; buy for 4 UP each run. Requires T1-MG-GATE + R-MAG-C. Fireball hits three or more distinct enemies grants 10 percentage points Chain Bolt charge, at most once per 2s. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-MAG-01; buy for 4 Renown each run. Requires T1-MG-GATE + R-MAG-C. Fireball hits three or more distinct enemies grants 10 percentage points Chain Bolt charge, at most once per 2s. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-MAG-D",
@@ -1861,7 +1861,7 @@ window.FW_SKILL_DATA={
       "name": "Storm Furnace",
       "cost": 7,
       "prerequisites": "R-MAG-C",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-MAG-02; buy for 7 UP each run. Requires T1-MG-GATE + R-MAG-E + V2-MAG-01. Chain Bolt empowers next two Fireballs with +50% normal damage; refresh remaining count, no stacking. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-MAG-02; buy for 7 Renown each run. Requires T1-MG-GATE + R-MAG-E + V2-MAG-01. Chain Bolt empowers next two Fireballs with +50% normal damage; refresh remaining count, no stacking. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-HUN-A",
@@ -1882,7 +1882,7 @@ window.FW_SKILL_DATA={
       "name": "Deep Wounds",
       "cost": 3,
       "prerequisites": "R-HUN-A",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-HUN-01; buy for 6 UP each run. Requires T2-H-GATE + R-HUN-C. Hunter bleed ignores 25% of existing enemy damage resistance (not 25 percentage points); no effect on unresisted damage. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-HUN-01; buy for 6 Renown each run. Requires T2-H-GATE + R-HUN-C. Hunter bleed ignores 25% of existing enemy damage resistance (not 25 percentage points); no effect on unresisted damage. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-HUN-D",
@@ -1896,7 +1896,7 @@ window.FW_SKILL_DATA={
       "name": "Bloodstorm",
       "cost": 7,
       "prerequisites": "R-HUN-C",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-HUN-02; buy for 9 UP each run. Requires T2-H-GATE + R-HUN-E + V2-HUN-01 + O-2-H-A3. Enemy dies with three own Hunter bleed stacks: burst equal to their remaining damage; requires O-2-H-A3 Open Wounds; no new bleed or recursive bursts. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-HUN-02; buy for 9 Renown each run. Requires T2-H-GATE + R-HUN-E + V2-HUN-01 + O-2-H-A3. Enemy dies with three own Hunter bleed stacks: burst equal to their remaining damage; requires O-2-H-A3 Open Wounds; no new bleed or recursive bursts. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-BAR-A",
@@ -1917,7 +1917,7 @@ window.FW_SKILL_DATA={
       "name": "Crowd Breaker",
       "cost": 3,
       "prerequisites": "R-BAR-A",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-BAR-01; buy for 6 UP each run. Requires T2-B-GATE + R-BAR-C. Each extra enemy struck by own cleave adds 10% damage to next cleave, capped at +50%; consume once and calculate next bonus from new hit count. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-BAR-01; buy for 6 Renown each run. Requires T2-B-GATE + R-BAR-C. Each extra enemy struck by own cleave adds 10% damage to next cleave, capped at +50%; consume once and calculate next bonus from new hit count. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-BAR-D",
@@ -1931,7 +1931,7 @@ window.FW_SKILL_DATA={
       "name": "Titan Slayer",
       "cost": 8,
       "prerequisites": "R-BAR-C",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-BAR-02; buy for 9 UP each run. Requires T2-B-GATE + R-BAR-E + V2-BAR-01. Every fifth completed basic attack during one Frenzy deals triple normal damage; count actual attacks, not individual targets. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-BAR-02; buy for 9 Renown each run. Requires T2-B-GATE + R-BAR-E + V2-BAR-01. Every fifth completed basic attack during one Frenzy deals triple normal damage; count actual attacks, not individual targets. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-ROG-A",
@@ -1952,7 +1952,7 @@ window.FW_SKILL_DATA={
       "name": "Venomous Recovery",
       "cost": 3,
       "prerequisites": "R-ROG-A",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-ROG-01; buy for 6 UP each run. Requires T2-R-GATE + R-ROG-C + O-2-R-A2. Heal 10% actual poison damage dealt; requires O-2-R-A2 Poisoned Steel. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-ROG-01; buy for 6 Renown each run. Requires T2-R-GATE + R-ROG-C + O-2-R-A2. Heal 10% actual poison damage dealt; requires O-2-R-A2 Poisoned Steel. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-ROG-D",
@@ -1966,7 +1966,7 @@ window.FW_SKILL_DATA={
       "name": "Afterimage",
       "cost": 8,
       "prerequisites": "R-ROG-C",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-ROG-02; buy for 9 UP each run. Requires T2-R-GATE + R-ROG-E + V2-ROG-01. When Smoke Bomb ends deal 25% of remaining own poison damage on each affected enemy without consuming stacks; no reapplication or recursive trigger. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-ROG-02; buy for 9 Renown each run. Requires T2-R-GATE + R-ROG-E + V2-ROG-01. When Smoke Bomb ends deal 25% of remaining own poison damage on each affected enemy without consuming stacks; no reapplication or recursive trigger. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-PAL-A",
@@ -1987,7 +1987,7 @@ window.FW_SKILL_DATA={
       "name": "Consecrated Flame",
       "cost": 4,
       "prerequisites": "R-PAL-A",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-PAL-01; buy for 6 UP each run. Requires T3-P-GATE + R-PAL-C. Every third Hammer Strike creates a ground patch lasting twice normal duration. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-PAL-01; buy for 6 Renown each run. Requires T3-P-GATE + R-PAL-C. Every third Hammer Strike creates a ground patch lasting twice normal duration. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-PAL-D",
@@ -2001,7 +2001,7 @@ window.FW_SKILL_DATA={
       "name": "Sacred Retribution",
       "cost": 8,
       "prerequisites": "R-PAL-C",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-PAL-02; buy for 9 UP each run. Requires T3-P-GATE + R-PAL-E + V2-PAL-01. Every fifth own Aegis shield fully consumed by enemy damage grants 25 percentage points charge; at most once per 2s; no expiry trigger. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-PAL-02; buy for 9 Renown each run. Requires T3-P-GATE + R-PAL-E + V2-PAL-01. Every fifth own Aegis shield fully consumed by enemy damage grants 25 percentage points charge; at most once per 2s; no expiry trigger. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-NUN-A",
@@ -2022,7 +2022,7 @@ window.FW_SKILL_DATA={
       "name": "Shared Vitality",
       "cost": 4,
       "prerequisites": "R-NUN-A",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-NUN-01; buy for 6 UP each run. Requires T3-N-GATE + R-NUN-C. Every 20 actual HP healed by own Sanctuary empowers next full combination with double damage; remainder carries within battle, max one pending empowerment. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-NUN-01; buy for 6 Renown each run. Requires T3-N-GATE + R-NUN-C. Every 20 actual HP healed by own Sanctuary empowers next full combination with double damage; remainder carries within battle, max one pending empowerment. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-NUN-D",
@@ -2036,7 +2036,7 @@ window.FW_SKILL_DATA={
       "name": "Sanctuary's Farewell",
       "cost": 8,
       "prerequisites": "R-NUN-C",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-NUN-02; buy for 9 UP each run. Requires T3-N-GATE + R-NUN-E + V2-NUN-01. Living heroes actually healed during Sanctuary Prayer gain 15%-max-HP shield at expiry, 4s proposed duration; no tower, summons or downed heroes. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-NUN-02; buy for 9 Renown each run. Requires T3-N-GATE + R-NUN-E + V2-NUN-01. Living heroes actually healed during Sanctuary Prayer gain 15%-max-HP shield at expiry, 4s proposed duration; no tower, summons or downed heroes. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-PRI-A",
@@ -2057,7 +2057,7 @@ window.FW_SKILL_DATA={
       "name": "Divine Sacrament",
       "cost": 4,
       "prerequisites": "R-PRI-A",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-PRI-01; buy for 6 UP each run. Requires T3-PR-GATE + R-PRI-C. Blessed heroes heal 5% max HP after every fifth personal qualifying kill while blessed; count per recipient, not per Priest. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-PRI-01; buy for 6 Renown each run. Requires T3-PR-GATE + R-PRI-C. Blessed heroes heal 5% max HP after every fifth personal qualifying kill while blessed; count per recipient, not per Priest. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-PRI-D",
@@ -2071,7 +2071,7 @@ window.FW_SKILL_DATA={
       "name": "Eternal Hymn",
       "cost": 9,
       "prerequisites": "R-PRI-C",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-PRI-02; buy for 9 UP each run. Requires T3-PR-GATE + R-PRI-E + V2-PRI-01. Every third Blessing activation lasts twice its normal duration; same named buff does not stack. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-PRI-02; buy for 9 Renown each run. Requires T3-PR-GATE + R-PRI-E + V2-PRI-01. Every third Blessing activation lasts twice its normal duration; same named buff does not stack. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-SHA-A",
@@ -2092,7 +2092,7 @@ window.FW_SKILL_DATA={
       "name": "Mending Draught",
       "cost": 4,
       "prerequisites": "R-SHA-A",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-SHA-01; buy for 8 UP each run. Requires T4-S-GATE + R-SHA-C. Every fourth completed Vial Throw restores 20% max HP to each living owned totem. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-SHA-01; buy for 8 Renown each run. Requires T4-S-GATE + R-SHA-C. Every fourth completed Vial Throw restores 20% max HP to each living owned totem. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-SHA-D",
@@ -2106,7 +2106,7 @@ window.FW_SKILL_DATA={
       "name": "Ancestral Remedy",
       "cost": 9,
       "prerequisites": "R-SHA-C",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-SHA-02; buy for 12 UP each run. Requires T4-S-GATE + R-SHA-E + V2-SHA-01. When an owned totem is destroyed by enemies, prime next Vial Throw for triple normal damage; one pending prime, no stack or trigger on natural expiry. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-SHA-02; buy for 12 Renown each run. Requires T4-S-GATE + R-SHA-E + V2-SHA-01. When an owned totem is destroyed by enemies, prime next Vial Throw for triple normal damage; one pending prime, no stack or trigger on natural expiry. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-DRU-A",
@@ -2127,7 +2127,7 @@ window.FW_SKILL_DATA={
       "name": "Nature's Balance",
       "cost": 4,
       "prerequisites": "R-DRU-A",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-DRU-01; buy for 8 UP each run. Requires T4-D-GATE + R-DRU-C. Entering Bear Form grants shield worth 25% max HP for 4s (duration proposed). Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-DRU-01; buy for 8 Renown each run. Requires T4-D-GATE + R-DRU-C. Entering Bear Form grants shield worth 25% max HP for 4s (duration proposed). Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-DRU-D",
@@ -2141,7 +2141,7 @@ window.FW_SKILL_DATA={
       "name": "Primal Awakening",
       "cost": 9,
       "prerequisites": "R-DRU-C",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-DRU-02; buy for 12 UP each run. Requires T4-D-GATE + R-DRU-E + V2-DRU-01. Every third Bear Form activation lasts twice normal duration. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-DRU-02; buy for 12 Renown each run. Requires T4-D-GATE + R-DRU-E + V2-DRU-01. Every third Bear Form activation lasts twice normal duration. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-WAR-A",
@@ -2162,7 +2162,7 @@ window.FW_SKILL_DATA={
       "name": "Soul Tribute",
       "cost": 4,
       "prerequisites": "R-WAR-A",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-WAR-01; buy for 8 UP each run. Requires T4-W-GATE + R-WAR-C. Each own Doom Sigil explosion grants 5 percentage points Life Siphon charge, at most once per second. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-WAR-01; buy for 8 Renown each run. Requires T4-W-GATE + R-WAR-C. Each own Doom Sigil explosion grants 5 percentage points Life Siphon charge, at most once per second. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-WAR-D",
@@ -2176,7 +2176,7 @@ window.FW_SKILL_DATA={
       "name": "Final Offering",
       "cost": 9,
       "prerequisites": "R-WAR-C",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-WAR-02; buy for 12 UP each run. Requires T4-W-GATE + R-WAR-E + V2-WAR-01. Direct Life Siphon final blow on own Doom-marked enemy causes its single sigil explosion to deal triple damage; no extra burst. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-WAR-02; buy for 12 Renown each run. Requires T4-W-GATE + R-WAR-E + V2-WAR-01. Direct Life Siphon final blow on own Doom-marked enemy causes its single sigil explosion to deal triple damage; no extra burst. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-BEA-A",
@@ -2197,7 +2197,7 @@ window.FW_SKILL_DATA={
       "name": "Ferocious Pack",
       "cost": 5,
       "prerequisites": "R-BEA-A",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-BEA-01; buy for 8 UP each run. Requires T5-BM-GATE + R-BEA-C. Own hounds have 25% crit chance, double basic damage. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-BEA-01; buy for 8 Renown each run. Requires T5-BM-GATE + R-BEA-C. Own hounds have 25% crit chance, double basic damage. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-BEA-D",
@@ -2211,7 +2211,7 @@ window.FW_SKILL_DATA={
       "name": "Bloodline",
       "cost": 10,
       "prerequisites": "R-BEA-C",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-BEA-02; buy for 12 UP each run. Requires T5-BM-GATE + R-BEA-E + V2-BEA-01. Own hounds inherit 50% of owner's additive permanent basic-damage bonus, capped at +50% of hound base damage; exclude skin bonus and recursive modifiers. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-BEA-02; buy for 12 Renown each run. Requires T5-BM-GATE + R-BEA-E + V2-BEA-01. Own hounds inherit 50% of owner's additive permanent basic-damage bonus, capped at +50% of hound base damage; exclude skin bonus and recursive modifiers. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-NEC-A",
@@ -2232,7 +2232,7 @@ window.FW_SKILL_DATA={
       "name": "Grave Strength",
       "cost": 5,
       "prerequisites": "R-NEC-A",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-NEC-01; buy for 8 UP each run. Requires T5-NE-GATE + R-NEC-C. Own undead deal +50% damage while Necromancer's beam is at maximum intensity. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-NEC-01; buy for 8 Renown each run. Requires T5-NE-GATE + R-NEC-C. Own undead deal +50% damage while Necromancer's beam is at maximum intensity. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-NEC-D",
@@ -2246,7 +2246,7 @@ window.FW_SKILL_DATA={
       "name": "Grave Vengeance",
       "cost": 10,
       "prerequisites": "R-NEC-C",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-NEC-02; buy for 12 UP each run. Requires T5-NE-GATE + R-NEC-E + V2-NEC-01. Each own undead destroyed by enemies adds +5 percentage points baseline beam DPS for rest of combat, cap +100%; no expiry trigger. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-NEC-02; buy for 12 Renown each run. Requires T5-NE-GATE + R-NEC-E + V2-NEC-01. Each own undead destroyed by enemies adds +5 percentage points baseline beam DPS for rest of combat, cap +100%; no expiry trigger. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-DRA-A",
@@ -2267,7 +2267,7 @@ window.FW_SKILL_DATA={
       "name": "Molten Heart",
       "cost": 5,
       "prerequisites": "R-DRA-A",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-DRA-01; buy for 8 UP each run. Requires T5-DR-GATE + R-DRA-C. Own burn damage grants Dragon Breath charge, capped at 10 percentage points per 2s; proposed 5 points per eligible damage event until cap; excludes other heroes' burn. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-DRA-01; buy for 8 Renown each run. Requires T5-DR-GATE + R-DRA-C. Own burn damage grants Dragon Breath charge, capped at 10 percentage points per 2s; proposed 5 points per eligible damage event until cap; excludes other heroes' burn. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-DRA-D",
@@ -2281,7 +2281,7 @@ window.FW_SKILL_DATA={
       "name": "Ancient Dragonfire",
       "cost": 10,
       "prerequisites": "R-DRA-C",
-      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-DRA-02; buy for 12 UP each run. Requires T5-DR-GATE + R-DRA-E + V2-DRA-01. Every third Dragon Breath deals triple normal damage. Section 9.14 is the canonical ordinary effect."
+      "effect": "Ordinary unlock | Permanently reveals ordinary veteran node V2-DRA-02; buy for 12 Renown each run. Requires T5-DR-GATE + R-DRA-E + V2-DRA-01. Every third Dragon Breath deals triple normal damage. Section 9.14 is the canonical ordinary effect."
     },
     {
       "id": "R-M01",
@@ -2435,14 +2435,14 @@ window.FW_SKILL_DATA={
       "name": "Field Study",
       "cost": 2,
       "prerequisites": "R-E01",
-      "effect": "Economy | +25 percentage points ordinary base UP income from qualifying scheduled kills, elite bonus and boss rewards; track fractional carry."
+      "effect": "Economy | +25 percentage points ordinary base Renown income from qualifying scheduled kills, elite bonus and boss rewards; track fractional carry."
     },
     {
       "id": "R-E03",
       "name": "Prepared Notes",
       "cost": 2,
       "prerequisites": "R-E02",
-      "effect": "Economy | Begin each new voluntary prestige run with 2 ordinary UP, once after reset; not every attempt."
+      "effect": "Economy | Begin each new voluntary prestige run with 2 ordinary Renown, once after reset; not every attempt."
     },
     {
       "id": "R-E04",
@@ -2456,28 +2456,28 @@ window.FW_SKILL_DATA={
       "name": "Battle Scholar",
       "cost": 4,
       "prerequisites": "R-E02",
-      "effect": "Economy | +25 percentage points additional ordinary base UP income; additive with Field Study."
+      "effect": "Economy | +25 percentage points additional ordinary base Renown income; additive with Field Study."
     },
     {
       "id": "R-E06",
       "name": "Victory Journal",
       "cost": 4,
       "prerequisites": "R-E03",
-      "effect": "Economy | +1 ordinary UP on first clear of each main stage in current prestige run; once per stage."
+      "effect": "Economy | +1 ordinary Renown on first clear of each main stage in current prestige run; once per stage."
     },
     {
       "id": "R-E07",
       "name": "Class Scholarship",
       "cost": 4,
       "prerequisites": "R-E03",
-      "effect": "Economy | +1 ordinary UP on each newly completed class kill gate in current run; normal +2 coin-cap reward unchanged."
+      "effect": "Economy | +1 ordinary Renown on each newly completed class kill gate in current run; normal +2 coin-cap reward unchanged."
     },
     {
       "id": "R-E08",
       "name": "Strategic Reserve",
       "cost": 7,
       "prerequisites": "R-E05",
-      "effect": "Economy | Before Enter Battle snapshot unspent ordinary UP after purchases. On outcome with at least six qualifying scheduled kills, award 10% of snapshot rounded down, maximum 2 UP; once per attempt, no interest on same-attempt earnings or Shards."
+      "effect": "Economy | Before Enter Battle snapshot unspent ordinary Renown after purchases. On outcome with at least six qualifying scheduled kills, award 10% of snapshot rounded down, maximum 2 Renown; once per attempt, no interest on same-attempt earnings or Shards."
     },
     {
       "id": "R-E09",
@@ -2491,14 +2491,14 @@ window.FW_SKILL_DATA={
       "name": "Legion Ledger",
       "cost": 8,
       "prerequisites": "R-E06",
-      "effect": "Economy | +1 ordinary UP per legitimate faction boss defeated, in addition to its separately configured reward; no Shard multiplier or class credit."
+      "effect": "Economy | +1 ordinary Renown per legitimate faction boss defeated, in addition to its separately configured reward; no Shard multiplier or class credit."
     },
     {
       "id": "R-E11",
       "name": "Frugal Victory",
       "cost": 10,
       "prerequisites": "R-E09",
-      "effect": "Economy | On main-stage victory, award 1 ordinary UP per two unused preparation coins, maximum 2 UP. Snapshot remaining coins at combat start; no coin carry, no reward on failure."
+      "effect": "Economy | On main-stage victory, award 1 ordinary Renown per two unused preparation coins, maximum 2 Renown. Snapshot remaining coins at combat start; no coin carry, no reward on failure."
     },
     {
       "id": "R-T01",
