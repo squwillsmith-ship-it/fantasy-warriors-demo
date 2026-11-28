@@ -54,7 +54,7 @@ function renderMap(){
  const p=window.FWSkillTree.debug(),end=window.FWSkillTree.endlessState(),data=window.FWGameData.ENCOUNTERS;
  const key=JSON.stringify([live.stage,live.endlessWave,live.endlessHub,p.runClears,p.up,p.shards,p.resets,end.deepest]);
  if(mapKey===key)return;mapKey=key;
- ui.mapInfo.textContent=p.resets+' prestiges · '+p.up.toFixed(2)+' UP · '+p.shards.toFixed(2)+' Shards · '+(live.endlessHub?'Campaign complete':live.endlessWave?'Endless wave '+live.endlessWave:'Stage '+live.stage+' / 10');
+ ui.mapInfo.textContent=p.resets+' prestiges · '+p.up.toFixed(2)+' Renown · '+p.shards.toFixed(2)+' Shards · '+(live.endlessHub?'Campaign complete':live.endlessWave?'Endless wave '+live.endlessWave:'Stage '+live.stage+' / 10');
  const count=live.endlessHub||live.endlessWave?10:Math.min(10,Math.max(1,live.stage));art.map(ui.mapArt,count);ui.regions.replaceChildren(ui.mapArt,...data.slice(0,count).map((r,i)=>{
   const n=i+1,cleared=p.runClears.includes(n),current=!live.endlessWave&&!live.endlessHub&&live.stage===n;
   const b=btn('',()=>choosePage('shop'));b.classList.add('fw-live-region');const pos=art.coords[i];b.style.left=pos[0]+'%';b.style.top=pos[1]+'%';b.append(E('span','fw-region-mark',icons[i]),E('b',null,r.name),E('small',null,current?'CURRENT':cleared?'CLEARED':'DISCOVERED'));b.disabled=!current;b.dataset.state=current?'current':cleared?'cleared':'locked';return b;
@@ -81,7 +81,7 @@ function paint(){
  for(const k of ['menu','map','shop','dev'])ui[k].hidden=screen!==k;
  ui.layout.hidden=!combat;ui.side.hidden=!combat;ui.shell.classList.toggle('fw-combat',combat);
  for(const [k,b] of Object.entries(ui.buttons)){b.disabled=!!combat;b.setAttribute('aria-current',k===screen?'page':'false')}
- ui.coinLabel.textContent='◈ '+live.coins+' / '+live.coinMax;ui.hp.textContent='♜ '+Math.ceil(live.towerHp)+' / '+(live.towerMax||100);ui.meter.value=100*live.towerHp/(live.towerMax||100);ui.earned.textContent='✦ '+Number(live.upEarned||0).toFixed(2)+' UP';ui.speed.textContent=(live.playbackSpeed||1)+'×';ui.battleControls.hidden=!combat||live.mode!=='battle';if(combat){ui.abandon.disabled=live.mode!=='battle';if(ui.battleActions.parentElement!==ui.field)ui.field.insertBefore(ui.battleActions,ui.canvasWrap);renderRoster()}
+ ui.coinLabel.textContent='◈ '+live.coins+' / '+live.coinMax;ui.hp.textContent='♜ '+Math.ceil(live.towerHp)+' / '+(live.towerMax||100);ui.meter.value=100*live.towerHp/(live.towerMax||100);ui.earned.textContent='✦ '+Number(live.upEarned||0).toFixed(2)+' Renown';ui.speed.textContent=(live.playbackSpeed||1)+'×';ui.battleControls.hidden=!combat||live.mode!=='battle';if(combat){ui.abandon.disabled=live.mode!=='battle';if(ui.battleActions.parentElement!==ui.field)ui.field.insertBefore(ui.battleActions,ui.canvasWrap);renderRoster()}
  else {if(ui.battleActions.parentElement!==ui.prepSpells)ui.prepSpells.append(ui.battleActions);renderMap()}
  // In testing, keep the actual controls available instead of making a second test state.
  if(!combat&&live.testMode&&screen==='shop')ui.shop.append(ui.test);else if(ui.test.parentElement!==ui.dev)ui.dev.prepend(ui.test);
