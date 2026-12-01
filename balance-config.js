@@ -9,10 +9,10 @@ const dataset={
   "activeProfile": "fw-combat-v1.16.0",
   "profiles": {
     "live": {
-      "profileId": "fw-combat-v1.16.0",
+      "profileId": "fw-combat-v1.20.2",
       "schemaVersion": 1,
       "status": "live",
-      "manifestoVersion": "1.16.0",
+      "manifestoVersion": "1.20.2",
       "lastReviewed": "2026-11-29",
       "notes": "Development campaign balance round 2: measured melee survivability, tower and Stage 4 adjustments. Further testing required. Reward pacing: 5 scheduled kills per UP; +0.5 elite UP. Late prestige scheduled UP scaling 0.8 at P4 and 0.65 at P5+; boss and floor retained. Hero rebalance: lower Archer basic and Volley; improve frontline survival/damage and Legendary Dragonkin. Target ranged kill advantage <=3x in pooled campaigns. | Spreadsheet balance import 2026-11-29; 17 changed numeric fields. | Eight spreadsheet stat changes and one starting shop slot. | Stage-scaled Renown economy; all ordinary costs repriced, legacy shard costs unchanged.",
       "heroes": [
@@ -414,6 +414,7 @@ const dataset={
       ],
       "combat": {
         "acquisitionRange": 15,
+        "acquisitionDiagonalFraction": 0.5,
         "towerGuardRadius": 5,
         "specialChargeSeconds": 10,
         "enemyHeroDetection": 6,
@@ -2619,6 +2620,8 @@ function validate(profile){
  finite(profile.economy.eligibleKillsPerUP,1,1000,'UP cadence');
  if(!Number.isInteger(profile.economy.eligibleKillsPerUP)||!['stage-renown','deterministic-five','deterministic-six','deterministic-eight'].includes(profile.economy.minionUPMode))error('UP mode');
  finite(profile.economy.eliteKillUP,0,1000,'elite UP');
+ if(econ.minionUPMode==='stage-renown'){if(!Array.isArray(econ.renownByStage)||econ.renownByStage.length!==10)error('Renown stage rates');for(const n of econ.renownByStage)finite(n,1,100000,'Renown stage rate');for(const k of ['renownBossMultiplier','renownEliteMultiplier','renownMinimumMultiplier'])finite(econ[k],1,100000,'Renown multiplier '+k);if(!Number.isSafeInteger(econ.startingShopSlots)||econ.startingShopSlots<1)error('shop capacity');}
+ if(profile.combat.acquisitionDiagonalFraction!==undefined)finite(profile.combat.acquisitionDiagonalFraction,.01,1,'acquisition fraction');
  if(profile.economy.scheduledUPByPrestige!==undefined){const factors=profile.economy.scheduledUPByPrestige;if(!Array.isArray(factors)||factors.length!==6)error('prestige UP scaling');for(const n of factors)finite(n,.01,1,'prestige UP factor');}
  for(const key of ['openingFraction','middleEndFraction','openingStart','openingEnd','middleEnd','finalInterval'])finite(profile.spawn.wavePhases?.[key],.01,30,'wave.'+key);
  if(!profile.eliteSchedule||profile.eliteSchedule.liveCaps?.length!==10)error('elite schedule');

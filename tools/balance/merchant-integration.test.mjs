@@ -18,7 +18,7 @@ function boot(lab=false){
  return {window,get};
 }
 let a=boot();let s=a.window.__FW_DEMO__.snapshot();
-assert(s.mode==='prep'&&s.coins===2&&s.shopOffers.length===3,'initial stock');const original=JSON.stringify(s.shopOffers);
+assert(s.mode==='prep'&&s.coins===2&&s.shopOffers.length===1,'initial stock');const original=JSON.stringify(s.shopOffers);
 a=boot();assert.equal(JSON.stringify(a.window.__FW_DEMO__.snapshot().shopOffers),original,'stock reload');
 a.get('buyButton').fire('click');s=a.window.__FW_DEMO__.snapshot();assert(s.coins===0&&s.bought===1&&s.shopOffers.filter(o=>o.sold).length===1,'purchase');const sold=JSON.stringify(s.shopOffers);
 a=boot();s=a.window.__FW_DEMO__.snapshot();assert(s.coins===0&&s.bought===1&&JSON.stringify(s.shopOffers)===sold,'purchase restore');
@@ -31,7 +31,7 @@ const tree=b.window.FW_SKILL_DATA,S=tree.supported;
 assert.equal(tree.ordinary.length,228);assert.equal(tree.legacy.length,120);
 assert.equal(new Set([...tree.ordinary,...tree.legacy].map(n=>n.id)).size,348);
 const key='fantasy-warriors-lab-skilltree-1.1';
-storage.set(key,JSON.stringify({treeSchema:2,up:10000,shards:10000,resets:5,runHighest:10,highestClear:10,runWins:10,campaignStage:1,gateways:[2,3,4,5],kills:Object.fromEntries(tree.heroes.map(id=>[id,10000])),nodes:[],legacyNodes:[],merchantPity:[0,0,0,0,0]}));
+storage.set(key,JSON.stringify({treeSchema:2,renownRevision:1,catalogRevision:2,up:1000000,shards:10000,resets:5,runHighest:10,highestClear:10,runWins:10,campaignStage:1,gateways:[2,3,4,5],kills:Object.fromEntries(tree.heroes.map(id=>[id,10000])),nodes:[],legacyNodes:[],merchantPity:[0,0,0,0,0]}));
 const c=boot(true),sk=c.window.FWSkillTree,lab=c.window.__FW_LAB_API__;
 let bought=0;
 for(let j=0;j<348;j++){let count=0;for(const n of [...tree.legacy,...tree.ordinary])if(sk.purchase(n.id)){count++;bought++}if(!count)break;}
@@ -49,12 +49,12 @@ console.log('Tree: '+bought+' reachable purchases; all-hero battle ran '+combat.
 const old={up:9,shards:2,resets:3,runHighest:2,highestClear:3,runWins:2,campaignStage:3,nodes:['T1-G01'],purchaseCosts:{'T1-G01':3},legacy:{vitality:2,merchant:1},kills:{knight:7},gateways:[2],merchantPity:[2,0,0,0,0]};
 storage.set(key,JSON.stringify(old));
 const migrated=boot(true).window.FWSkillTree.debug();
-assert(migrated.treeSchema===2&&migrated.up===12&&migrated.shards===8,'Migration balances');
+assert(migrated.treeSchema===2&&migrated.up===60&&migrated.shards===8,'Migration balances');
 assert.equal(migrated.kills.knight,7);
 assert.equal(boot(true).window.FWSkillTree.debug().up,migrated.up,'Migration refund must not repeat');
 console.log('Schema migration and refund checks passed.');
 
-storage.set(key,JSON.stringify({treeSchema:2,up:10000,shards:10000,resets:5,runHighest:10,highestClear:10,runWins:10,campaignStage:1,gateways:[2,3,4,5],kills:Object.fromEntries(tree.heroes.map(id=>[id,10000])),nodes:[],legacyNodes:[]}));
+storage.set(key,JSON.stringify({treeSchema:2,renownRevision:1,catalogRevision:2,up:1000000,shards:10000,resets:5,runHighest:10,highestClear:10,runWins:10,campaignStage:1,gateways:[2,3,4,5],kills:Object.fromEntries(tree.heroes.map(id=>[id,10000])),nodes:[],legacyNodes:[]}));
 const d=boot(true),ds=d.window.FWSkillTree,dl=d.window.__FW_LAB_API__,dt=d.window.__FW_TEST__;
 assert(ds.purchase('O-SP01'));assert(ds.purchase('O-SP02'));assert(ds.purchase('O-SP11'));
 assert(ds.setSpellLoadout(0,'lightning'));assert(ds.setSpellLoadout(1,'healing'));assert.equal(ds.setSpellLoadout(1,'lightning'),false);
@@ -103,7 +103,7 @@ const n=boot(false),ns=n.window.FWSkillTree;n.get('buyButton').fire('click');n.g
 assert.equal(n.window.__FW_DEMO__.snapshot().mode,'battle');
 const gain=ns.recordKill('knight',false,{scheduled:true,mutated:true,rewardId:'mutation-test'});
 assert.equal(ns.shards(),1);assert.equal(ns.recordKill('knight',false,{scheduled:true,mutated:true,rewardId:'mutation-test'}),0);assert.equal(ns.shards(),1);
-assert.equal(ns.recordKill(null,false,{scheduled:false,faction:true,rewardId:'legion-test'}),2);assert.equal(ns.shards(),2);assert.equal(ns.recordKill(null,false,{scheduled:false,faction:true,rewardId:'legion-test'}),0);assert.equal(ns.shards(),2);
+assert.equal(ns.recordKill(null,false,{scheduled:false,faction:true,rewardId:'legion-test'}),4);assert.equal(ns.shards(),2);assert.equal(ns.recordKill(null,false,{scheduled:false,faction:true,rewardId:'legion-test'}),0);assert.equal(ns.shards(),2);
 assert.equal(ns.debug().kills.knight,1,'faction does not grant class credit');
 ns.stealCoin();ns.stealCoin();assert.equal(ns.applyTheft('test-shop',3,2),1);assert.equal(ns.applyTheft('test-shop',3,2),1);assert.equal(ns.applyTheft('other-shop',3,2),0);
 const recovered=boot(false).window.FWSkillTree;assert.equal(recovered.shards(),2);assert.equal(recovered.debug().kills.knight,1);
@@ -126,7 +126,7 @@ try{
  // Deterministic test selection of the owned Epic appearance, while still running normal merchant deployment.
  z.window.FWSkillTree.drawSkin=id=>z.window.FWSkins.draw(z.window.FWMerchant.data.heroes,id,zs.debug().ownedSkins,()=>.99);
  z.get('buyButton').fire('click');z.get('stageButton').fire('click');
- const unit=z.window.__FW_DEMO__.snapshot().heroes[0];assert.equal(unit.name,'Knight');assert.equal(unit.skinRarity,'Epic');assert.equal(unit.skinMultiplier,1.5);assert.equal(unit.maxHp,43*1.5);assert(Math.abs(unit.damage-5.2*1.5)<1e-8);
+ const unit=z.window.__FW_DEMO__.snapshot().heroes[0];assert.equal(unit.name,'Knight');assert.equal(unit.skinRarity,'Epic');assert.equal(unit.skinMultiplier,1.5);assert.equal(unit.maxHp,35*1.5);assert(Math.abs(unit.damage-5.2*1.5)<1e-8);
  assert.equal(unit.rarity,'Common');
  assert.equal(zs.buySkinBox(),false,'no purchases during combat');
  console.log('Skin collection integration: exact refunds, persisted protection, prestige preservation and Epic unit deployment passed.');
@@ -134,11 +134,11 @@ try{
 
 storage.clear();
 const combatBuild=boot(true),cl=combatBuild.window.__FW_LAB_API__,ct=combatBuild.window.__FW_TEST__,cb=combatBuild.window.FWBalance.profile;
-assert.equal(cb.profileId,'fw-combat-v1.16.0');
-assert.equal(cb.stages[0].basic.hp,7);assert.equal(cb.stages[0].boss.hp,95);
+assert.equal(cb.profileId,'fw-combat-v1.20.2');
+assert.equal(cb.stages[0].basic.hp,7);assert.equal(cb.stages[0].boss.hp,400);
 assert.equal(cb.stages[9].boss.phases.map(x=>x.hp).join(','),'390,455,545');
 assert.equal(combatBuild.window.FWGameData.TUNING.heroes.paladin.special.chargeSeconds,12);
-assert.equal(combatBuild.window.FWGameData.TUNING.heroes.mage.special.chainDamage,4.8);
+assert.equal(combatBuild.window.FWGameData.TUNING.heroes.mage.special.chainDamage,3);
 for(const stage of [1,10]){
  cl.prepare();cl.setStage(stage);cl.setPrestige(0,false);cl.setTowerHP(100000);cl.start();
  let phases=[],kids=0,seen=new Set();
@@ -151,7 +151,7 @@ for(const stage of [1,10]){
   }
  }
  assert.equal(cl.snapshot().mode,'clear');
- if(stage===1){assert.equal(phases.join(','),'95');assert.equal(kids,4);assert.equal(cl.snapshot().kills,49);}
+ if(stage===1){assert.equal(phases.join(','),'400');assert.equal(kids,4);assert.equal(cl.snapshot().kills,49);}
  else{assert.equal(phases.join(','),'390,455,545');assert.equal(cl.snapshot().kills,139);}
 }
 console.log('Active combat profile and real-core King Slime split / Eldritch three-phase transitions passed.');
@@ -206,24 +206,24 @@ try{
  assert.equal(sk.finishAttempt(false),0,'preparation has no reward');
  a.get('buyButton').fire('click');a.get('stageButton').fire('click');
  assert.equal(fx.state.kills,0);fx.lose();
- assert.equal(sk.points(),2,'zero-kill defeat grants two UP');
- assert.equal(fx.state.lastReport.up,2);assert.equal(fx.state.lastReport.minimumTopup,2);
+ assert.equal(sk.points(),5,'zero-kill defeat grants five Renown');
+ assert.equal(fx.state.lastReport.up,5);assert.equal(fx.state.lastReport.minimumTopup,5);
  assert.equal(sk.finishAttempt(false),0,'duplicate completion excluded');
- assert.equal(boot(false).window.FWSkillTree.points(),2,'reward survives reload');
+ assert.equal(boot(false).window.FWSkillTree.points(),5,'reward survives reload');
  const b=boot(false),bs=b.window.FWSkillTree,bf=b.window.__FW_PROGRESS_FIXTURE__;
  b.get('buyButton').fire('click');b.get('stageButton').fire('click');
- for(let i=0;i<8;i++)bf.state.upEarned+=bs.recordKill(null,false,{scheduled:true,rewardId:'progress-'+i});
- bf.lose();assert.equal(bs.points(),4,'one earned UP topped up to two, not added');
- assert.equal(bf.state.lastReport.minimumTopup,1);assert.equal(bf.state.lastReport.up,2);
+ for(let i=0;i<1;i++)bf.state.upEarned+=bs.recordKill(null,false,{scheduled:true,rewardId:'progress-'+i});
+ bf.lose();assert.equal(bs.points(),10,'one earned Renown topped up to five, not added');
+ assert.equal(bf.state.lastReport.minimumTopup,4);assert.equal(bf.state.lastReport.up,5);
  const c=boot(false),cs=c.window.FWSkillTree,cf=c.window.__FW_PROGRESS_FIXTURE__;
  c.get('buyButton').fire('click');c.get('stageButton').fire('click');
- for(let i=0;i<24;i++)cf.state.upEarned+=cs.recordKill(null,false,{scheduled:true,rewardId:'progress-high-'+i});
- cf.lose();assert.equal(cs.points(),7);assert.equal(cf.state.lastReport.minimumTopup,0);assert.equal(cf.state.lastReport.up,3);
+ for(let i=0;i<7;i++)cf.state.upEarned+=cs.recordKill(null,false,{scheduled:true,rewardId:'progress-high-'+i});
+ cf.lose();assert.equal(cs.points(),17);assert.equal(cf.state.lastReport.minimumTopup,0);assert.equal(cf.state.lastReport.up,7);
  const d=boot(false),ds=d.window.FWSkillTree;
- d.get('buyButton').fire('click');d.get('stageButton').fire('click');assert.equal(boot(false).window.FWSkillTree.points(),7,'abandoned battle does not get floor');
+ d.get('buyButton').fire('click');d.get('stageButton').fire('click');assert.equal(boot(false).window.FWSkillTree.points(),17,'abandoned battle does not get floor');
  const l=boot(true),ls=l.window.FWSkillTree,lf=l.window.__FW_PROGRESS_FIXTURE__;
  l.window.__FW_LAB_API__.prepare();l.window.__FW_LAB_API__.queueHero('knight',1);l.window.__FW_LAB_API__.start();const labUP=ls.points();lf.lose();assert.equal(ls.points(),labUP,'lab mode excluded');
- console.log('Attempt progression guarantee: zero/one/high UP defeats, report, reload, duplicate and lab exclusions passed.');
+ console.log('Attempt progression guarantee: zero/one/high Renown defeats, report, reload, duplicate and lab exclusions passed.');
 }finally{sources[coreIndex]=unmodifiedCore}
 
 // AI regression: run the real engine, without random wave spawns, using a
@@ -242,9 +242,28 @@ try{
  other.hp=0;test.advance(.1);const start={x:h.x,y:h.y};let walked=0,last={...start};for(let i=0;i<160;i++){test.advance(.05);walked+=Math.hypot(h.x-last.x,h.y-last.y);last={x:h.x,y:h.y};assert(Math.hypot(h.x-start.x,h.y-start.y)<1.35,'idle patrol stays local');assert(fx.legalActorPosition(h,h.x,h.y),'idle patrol respects tower and guard');}assert(walked>1,'knight moves when idle');
  h=setup('archer');e=spawn(4.8,0);test.advance(.55);const pos=[h.x,h.y];const closer=spawn(3,.85);for(let i=0;i<40;i++){test.advance(.05);assert.equal(h.targetId,e.id,'ranged retains target');assert(Math.hypot(h.x-pos[0],h.y-pos[1])<.001,'ranged holds position in range');}
  e.hp=0;closer.hp=0;test.advance(.1);const archerStart=[h.x,h.y];test.advance(1.5);assert(Math.hypot(h.x-archerStart[0],h.y-archerStart[1])>.25,'ranged patrols only when idle');
- h=setup('knight');e=spawn(3.9,0);test.advance(.1);e.x=12;const backup=spawn(3,.9);test.advance(.1);assert.equal(h.targetId,backup.id,'unreachable target releases instead of getting stuck on leash');
+ h=setup('knight');e=spawn(3.9,0);test.advance(.1);e.x=12;const backup=spawn(3,.9);test.advance(.1);assert.equal(h.targetId,e.id,'living target remains locked without tower leash');
  h=setup('knight');e=spawn(3.9,0);test.advance(.1);e.ethereal=true;e.vulnerableUntil=0;const alternate=spawn(3,.8);test.advance(.75);assert.equal(h.targetId,e.id,'temporary invulnerability does not break lock');e.vulnerableUntil=st.elapsed+2;test.advance(.75);assert.equal(h.targetId,e.id,'same target after vulnerability returns');
  for(const id of a.window.FW_SKILL_DATA.heroes){h=setup(id);const x=h.x,y=h.y;test.advance(1.5);assert(Math.hypot(h.x-x,h.y-y)>.2,id+' moves when unengaged');assert(Math.hypot(h.x-x,h.y-y)<1.3,id+' stays local');}
  h=setup('knight');h.rootedUntil=st.elapsed+3;const rooted=[h.x,h.y];test.advance(1);assert.equal(h.x,rooted[0]);assert.equal(h.y,rooted[1]);
- console.log('AI: persistent melee/ranged locks, target death and unreachable releases, Wraith lock, local patrols for all 15 classes, and root priority passed.');
+ console.log('AI: persistent melee/ranged locks, target death and unrestricted pursuit, Wraith lock, local patrols for all 15 classes, and root priority passed.');
 }finally{sources[aiIndex]=originalAI}
+
+// Audit-specific save checks. Paid costs are not overwritten on load or sandbox refund.
+storage.clear();
+storage.set(key,JSON.stringify({treeSchema:2,renownRevision:1,up:100,nodes:['O-1-G1'],purchaseCosts:{'O-1-G1':2},legacyNodes:[]}));
+{
+ const a=boot(true),sk=a.window.FWSkillTree;
+ assert.equal(sk.debug().purchaseCosts['O-1-G1'],2);
+ assert(storage.has(key+'-pre-v1.20.2-backup'));
+ assert(sk.startSandbox());assert(sk.resetSandboxTree());assert.equal(sk.points(),102);
+ assert(sk.endSandbox());assert.equal(sk.points(),100);
+}
+storage.clear();
+storage.set(key,JSON.stringify({treeSchema:2,up:10,nodes:['O-1-G1','O-1-G2'],purchaseCosts:{'O-1-G1':2,'O-1-G2':3},legacyNodes:[]}));
+{
+ const a=boot(true),sk=a.window.FWSkillTree;
+ assert.equal(sk.points(),75);assert.equal(sk.debug().nodes.length,0);
+ assert.equal(boot(true).window.FWSkillTree.points(),75,'ambiguous old purchase refunded once');
+}
+console.log('Audit-specific paid cost preservation, sandbox refunds and ambiguous legacy migration passed.');

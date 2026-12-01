@@ -1,6 +1,6 @@
 /* Canonical v1.16 catalogue; explicit effect registry. */
 window.FW_SKILL_DATA={
-  "version": "1.16.0",
+  "version": "1.20.2",
   "heroes": [
     "knight",
     "archer",
