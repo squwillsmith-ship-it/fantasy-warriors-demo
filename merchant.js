@@ -32,12 +32,15 @@
   if(o.type!=='standard'&&shop.flags.includes('R-M08')&&r()<.2)o.discount=1;
   if(['box','golden','mixed'].includes(o.type)&&shop.flags.includes('R-M09')&&!shop.bulkUsed){o.discount=1;shop.bulkUsed=true;}
  }
- function roll({tiers,slots,flags=[],firstDiscount=false,commission=null},r=Math.random){
+ function roll({tiers,slots,flags=[],firstDiscount=false,commission=null,coins=2},r=Math.random){
   tiers=[...new Set([0,...tiers])].sort((a,b)=>a-b);
   const has=id=>flags.includes(id),shop={tiers,flags:[...flags],firstDiscount:firstDiscount||has('R-M07'),firstUsed:false,bulkUsed:false,rerolls:0,free:(has('R-M02')?1:0)+(has('R-M05')?1:0),paid:has('R-M06')?2:0,offers:[]};
-  slots=Math.max(1,Math.min(6,Math.floor(slots)));
+  if(!Number.isSafeInteger(slots)||slots<1)throw Error('Invalid shop capacity');
   const put=(o,anchor)=>{if(shop.offers.length>=slots)return false;o.anchor=anchor;shop.offers.push(o);return true};
-  put(create('standard',0,tiers,has,r),'recruit');
+  // One-slot shops must be able to recruit newly unlocked tiers without buying a capacity upgrade.
+  // Use the newest affordable standard pack; fall back to Recruit at low coin caps.
+  const opening=slots===1?tiers.filter(t=>price(create('standard',t,tiers,has,r),shop)<=coins).at(-1)??0:0;
+  put(create('standard',opening,tiers,has,r),slots===1?'single':'recruit');
   if(tiers.length>1)put(create('standard',tiers.at(-1),tiers,has,r),'newest');
   if(has('R-M20')&&hero[commission]&&tiers.includes(hero[commission].pack))put(create('individual',hero[commission].pack,tiers,has,r,commission),'commission');
   if(has('R-M11')&&!shop.offers.some(o=>o.type==='individual'))put(create('individual',pick(tiers,tiers.map(x=>x+1),r),tiers,has,r),'contract');
@@ -47,11 +50,13 @@
   for(const o of shop.offers)applyDiscount(o,shop,r);
   return shop;
  }
+ function singleAlternatives(shop,coins){if(shop.offers.length!==1||shop.offers[0].sold||shop.offers[0].reserved)return [];const remaining=coins-(shop.free>0?0:1);return shop.tiers.filter(t=>t!==shop.offers[0].packIndex&&Math.max(1,packs[t].price-(shop.firstDiscount&&!shop.firstUsed?1:0))<=remaining);}
+ function canReroll(shop,coins){return !!(shop.free>0||(shop.paid>0&&coins>0))&&(shop.offers.some(o=>!o.sold&&!o.anchor&&!o.reserved)||singleAlternatives(shop,coins).length>0);}
  function reroll(shop,coins,r=Math.random){
-  const slots=shop.offers.map((o,i)=>!o.sold&&!o.anchor&&!o.reserved?i:-1).filter(i=>i>=0);
-  if(!slots.length||(!shop.free&&(!shop.paid||coins<1)))return null;
+  if(!canReroll(shop,coins))return null;
+  const single=singleAlternatives(shop,coins),slots=shop.offers.map((o,i)=>!o.sold&&!o.anchor&&!o.reserved?i:-1).filter(i=>i>=0);
   if(shop.free)shop.free--;else{shop.paid--;coins--}
-  shop.rerolls++;for(const i of slots){const o=randomOffer(shop,r);applyDiscount(o,shop,r);shop.offers[i]=o}
+  shop.rerolls++;if(single.length){const tier=pick(single,single.map(t=>t+1),r),o=create('standard',tier,shop.tiers,id=>shop.flags.includes(id),r);o.anchor='single';applyDiscount(o,shop,r);shop.offers[0]=o;}else for(const i of slots){const o=randomOffer(shop,r);applyDiscount(o,shop,r);shop.offers[i]=o}
   return coins;
  }
  function reserve(shop,i){const o=shop.offers[i];if(!shop.flags.includes('R-M03')||!o||o.sold||o.anchor)return false;const next=!o.reserved;for(const x of shop.offers)x.reserved=false;o.reserved=next;return true}
@@ -69,5 +74,5 @@
   }
   return {heroes,pity,packOpens};
  }
- return {data,roll,reroll,reserve,buy,draw,resolve,label,price,individualPrice};
+ return {data,roll,reroll,canReroll,reserve,buy,draw,resolve,label,price,individualPrice};
 })(data);if(typeof module==='object'&&module.exports)module.exports=api;else root.FWMerchant=api;})(typeof window!=='undefined'?window:globalThis);

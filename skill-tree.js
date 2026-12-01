@@ -6,7 +6,7 @@ const tiers=M.data.packs.map(p=>p.name),heroes=M.data.heroes,gateId=h=>'T'+(h.pa
 const gates=heroes.map(h=>({id:gateId(h),name:h.name+' kill challenge',heroId:h.id,kind:'gate',tier:h.pack+1,goal:data.gateGoals[h.id]}));
 const structural=Array.from({length:5},(_,i)=>{const t=i+1;return [{id:'T'+t+'-ROOT',name:tiers[i]+' entry',kind:'root',tier:t},{id:'T'+t+'-M1',name:'Stage '+([1,3,5,7,10][i])+' cleared',kind:'milestone',tier:t},{id:'T'+t+'-EXIT',name:t===5?'Campaign apex':'Open '+tiers[t],kind:'exit',tier:t}] }).flat();
 const K=document.body.classList.contains('lab-mode')?'fantasy-warriors-lab-skilltree-1.1':'fantasy-warriors-skilltree-1.1', $=id=>document.getElementById(id);
-const fresh=()=>({treeSchema:2,renownRevision:1,up:0,shards:0,resets:0,nodes:[],legacyNodes:[],kills:{},packOpens:{},highestClear:0,runHighest:0,runWins:0,campaignStage:1,gateways:[],purchaseCosts:{},eligibleKillRemainder:0,knowledgeRemainder:0,attemptedStages:[],runClears:[],merchantPity:[0,0,0,0,0],merchantCommit:null,merchantCommission:null,discoveredHeroes:[],ownedSkins:[],skinDuplicateStreak:0,spellLoadout:[],pendingTheft:0,theftShop:null,rewardAttempt:null,rewardIds:[],endless:null,endlessBest:null,endlessByPrestige:{},endlessLast:null,endlessDeepest:0,migration:null});
+const fresh=()=>({treeSchema:2,renownRevision:1,catalogRevision:2,up:0,shards:0,resets:0,nodes:[],legacyNodes:[],kills:{},packOpens:{},highestClear:0,runHighest:0,runWins:0,campaignStage:1,gateways:[],purchaseCosts:{},eligibleKillRemainder:0,knowledgeRemainder:0,attemptedStages:[],runClears:[],merchantPity:[0,0,0,0,0],merchantCommit:null,merchantCommission:null,discoveredHeroes:[],ownedSkins:[],skinDuplicateStreak:0,spellLoadout:[],pendingTheft:0,theftShop:null,rewardAttempt:null,rewardIds:[],endless:null,endlessBest:null,endlessByPrestige:{},endlessLast:null,endlessDeepest:0,migration:null});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=(v,hi=1e9)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=hi?v:0;
 const integer=(v,hi)=>Math.floor(num(v,hi));
@@ -30,7 +30,14 @@ function normalize(source){
  q.legacyNodes=ids(source.legacyNodes??source.merchantNodes,L.map(n=>n.id)).filter(id=>S[id]);
  if(source.treeSchema===2){
   q.nodes=ids(source.nodes,O.map(n=>n.id)).filter(id=>S[id]);q.migration=source.migration??null;
-  for(const id of q.nodes)q.purchaseCosts[id]=map[id].cost;
+  // Pre-Renown saves cannot distinguish the two repurposed Recruit stat IDs from shop upgrades. Refund those ambiguous purchases once, at 5 Renown per old UP. Current Renown saves retain their purchased effects.
+  const ambiguous=source.renownRevision!==1?new Set(['O-1-G1','O-1-G2']):new Set();
+  let refunded=0;
+  for(const id of q.nodes){const old=source.purchaseCosts?.[id];const recorded=typeof old==='number'&&Number.isFinite(old)&&old>=0&&old<=1e6?old:null;
+   if(ambiguous.has(id)){refunded+=5*(recorded??2);continue;}
+   q.purchaseCosts[id]=recorded===null?map[id].cost:recorded*(source.renownRevision===1?1:5);
+  }
+  q.nodes=q.nodes.filter(id=>!ambiguous.has(id));if(refunded){q.up=Math.min(1e9,q.up+refunded);q.migration={...q.migration,ambiguousRecruitRefundRenown:refunded};}
  }else{
   // One-time refund, never map an old positioning/targeting effect into a new node.
   let up=0,shards=0;
@@ -48,7 +55,7 @@ function normalize(source){
  return q;
 }
 let p=fresh(),api=null,initial=null,initialSpecials=null,initialSummons=null,sandbox=null,tab='tree',selected=null;
-try{const raw=localStorage.getItem(K);if(raw){const old=JSON.parse(raw);p=normalize(old);if(old.treeSchema!==2||old.renownRevision!==1){localStorage.setItem(K+'-pre-v1.16-backup',raw);localStorage.setItem(K,JSON.stringify(p))}}}catch(e){}
+try{const raw=localStorage.getItem(K);if(raw){const old=JSON.parse(raw);p=normalize(old);if(old.treeSchema!==2||old.renownRevision!==1||old.catalogRevision!==2){const backup=K+'-pre-v1.20.2-backup';if(!localStorage.getItem(backup))localStorage.setItem(backup,raw);localStorage.setItem(K,JSON.stringify(p))}}}catch(e){}
 function save(){if(!sandbox)try{localStorage.setItem(K,JSON.stringify(p))}catch(e){}}
 const isTierOpen=t=>t===1||p.gateways.includes(t);
 function has(id){
@@ -85,8 +92,8 @@ function gateway(t){
 function questProgress(){return gates.map(g=>({...g,className:heroes.find(h=>h.id===g.heroId).name,questName:g.name,tierName:tiers[g.tier-1],kills:p.kills[g.heroId]||0,legacyCredit:false,available:isTierOpen(g.tier),rewarded:has(g.id),rewardCoins:2}))}
 function recalc(){
  if(!api)return;const state=api.state,prev=state.coinMax,oldTower=state.towerMax||100;
- state.coinMax=Math.min(40,2+2*gates.filter(g=>has(g.id)).length+sum('coins'));
- state.shopSlots=Math.min(6,(B.economy.startingShopSlots??1)+sum('slots')+(has('R-M01')?1:0)+(has('R-M18')?1:0));
+ state.coinMax=Math.min(40,B.economy.startingCoinMax+B.economy.coinsPerClassGate*gates.filter(g=>has(g.id)).length+sum('coins'));
+ state.shopSlots=(B.economy.startingShopSlots??1)+sum('slots')+(has('R-M01')?1:0)+(has('R-M18')?1:0);
  if(state.mode==='prep'&&state.bought===0&&state.coins===prev)state.coins=state.coinMax;
  state.towerMax=B.economy.startingTowerHP*(1+sum('towerHP'));state.towerHp=state.mode==='prep'&&state.towerHp>=oldTower-.001?state.towerMax:Math.min(state.towerHp,state.towerMax);
  for(const h of api.heroes){const base=initial[h.id];for(const [field,kind] of [['hp','hp'],['damage','damage'],['speed','rate'],['walk','walk']])h[field]=Number((base[field]*(1+sum(kind,h.id))).toFixed(5));
@@ -142,7 +149,7 @@ function finishAttempt(won){
 function checkpointStage(stage){if(!api||api.state.testMode||p.endless||p.runHighest===10)return;p.campaignStage=Math.max(1,Math.min(10,stage));save()}
 function markRestart(){if(p.endless||p.runHighest===10)return false;p.campaignStage=1;save();return true}
 function resumeStage(){if(api&&api.state.mode==='prep'&&!api.state.testMode){if(p.endless?.phase==='battle')endEndless('Active battle abandoned on reload');api.state.stage=p.campaignStage;api.refresh?.()}}
-function payout(){return Math.min(15,2+Math.max(1,Math.floor(1.35**(Math.max(1,p.runHighest)-1)+.5)))}
+function payout(){return [3,3,4,4,5,6,8,10,13,15][Math.max(0,Math.min(9,p.runHighest-1))]}
 function prestige(){if(!available()||sandbox||p.runWins===0||!confirm('Prestige for '+payout()+' Shards? Ordinary upgrades, gates and class kills reset.'))return false;
  if(p.endless)endEndless('Prestige');const reward=payout(),q=fresh();Object.assign(q,{shards:SK.shards(SK.cents(p.shards)+SK.cents(reward)),resets:p.resets+1,legacyNodes:p.legacyNodes.slice(),highestClear:p.highestClear,endlessBest:p.endlessBest,endlessByPrestige:p.endlessByPrestige,endlessLast:p.endlessLast,endlessDeepest:p.endlessDeepest,attemptedStages:p.attemptedStages.slice(),discoveredHeroes:p.discoveredHeroes.slice(),ownedSkins:p.ownedSkins.slice(),skinDuplicateStreak:p.skinDuplicateStreak,merchantCommission:p.merchantCommission,migration:p.migration,up:has('R-E03')?10:0});p=q;save();api.restart();recalc();draw();return true}
 function skinCollection(){const pool=SK.eligible(heroes,p.discoveredHeroes);return{available:p.resets>=3,owned:p.ownedSkins.length,eligible:pool.length,discovered:p.discoveredHeroes.slice(),skins:SK.catalog(heroes).map(s=>({...s,discovered:p.discoveredHeroes.includes(s.heroId),owned:p.discoveredHeroes.includes(s.heroId)&&(s.key==='default'||p.ownedSkins.includes(s.id))})),shards:p.shards}}
@@ -191,7 +198,7 @@ function backupPayload(){return {game:'Fantasy Warriors',kind:'skilltree-save',s
 function normalizeBackup(raw){const b=JSON.parse(raw);if(b.game!=='Fantasy Warriors'||b.kind!=='skilltree-save'||![1,2].includes(b.schema)||!b.state)throw Error('Incompatible backup');return normalize(b.state)}
 function download(){const url=URL.createObjectURL(new Blob([JSON.stringify(backupPayload(),null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='Fantasy_Warriors_Save.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function startSandbox(){if(!available()||sandbox||p.endless)return false;sandbox=JSON.parse(JSON.stringify(p));draw();return true}
-function resetSandboxTree(){if(!available()||!sandbox)return false;credit(p.nodes.reduce((n,id)=>n+map[id].cost,0));p.nodes=[];p.purchaseCosts={};recalc();draw();return true}
+function resetSandboxTree(){if(!available()||!sandbox)return false;credit(p.nodes.reduce((n,id)=>n+(p.purchaseCosts[id]??map[id].cost),0));p.nodes=[];p.purchaseCosts={};recalc();draw();return true}
 function endSandbox(){if(!sandbox)return false;p=sandbox;sandbox=null;api.restart();resumeStage();recalc();draw();return true}
 function showQuest(heroId){const g=gates.find(g=>g.heroId===heroId);if(!g)return false;tab='tree';$('skillModal').classList.add('active');$('skillModal').hidden=false;draw();$('fw-tier-'+g.tier)?.scrollIntoView?.();return true}
 function connect(opts){api=opts;initial=Object.fromEntries(api.heroes.map(h=>[h.id,{hp:h.hp,damage:h.damage,speed:h.speed,walk:h.walk}]));initialSpecials=Object.fromEntries(api.heroes.map(h=>[h.id,{...api.tuning.heroes[h.id].special}]));initialSummons={hound:{...api.hound},undead:{...api.undead}};recalc();for(const [t,id] of [['tree','skillTreeTab'],['legacy','skillLegacyTab'],['skins','skillSkinsTab'],['backup','skillBackupTab'],['sandbox','skillSandboxTab']])$(id)?.addEventListener('click',()=>{tab=t;draw()});$('openSkillTree')?.addEventListener('click',()=>{$('skillModal').classList.add('active');$('skillModal').hidden=false;draw()});$('closeSkillTree')?.addEventListener('click',()=>{$('skillModal').classList.remove('active');$('skillModal').hidden=true});$('skillTierJump')?.addEventListener('change',()=>{$('fw-tier-'+$('skillTierJump').value)?.scrollIntoView?.()});labels()}
