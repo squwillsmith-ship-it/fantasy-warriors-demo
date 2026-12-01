@@ -48,7 +48,7 @@ function normalize(source){
   for(const [key,base,max] of [['vitality',1,6],['strength',1,6],['insight',1,6],['treasury',2,4],['merchant',3,3]]){
    const level=integer(source.legacy?.[key],max);for(let j=0;j<level;j++)shards+=base+j;
   }
-  q.up+=up;q.shards=SK.shards(SK.cents(q.shards)+SK.cents(shards));q.migration={from:'legacy-205',refundedUP:up,refundedShards:shards};
+  q.up+=up*(source.renownRevision===1?1:5);q.shards=SK.shards(SK.cents(q.shards)+SK.cents(shards));q.migration={from:'legacy-205',refundedUP:up,refundedShards:shards};
  }
  // Drop orphaned Legacy nodes from malformed imports, preserving legitimate merchant chains.
  let changed=true;while(changed){const keep=q.legacyNodes.filter(id=>map[id].prerequisites==='ROOT'||q.legacyNodes.includes(map[id].prerequisites));changed=keep.length!==q.legacyNodes.length;q.legacyNodes=keep}
