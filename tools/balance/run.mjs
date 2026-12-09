@@ -24,15 +24,15 @@ assert.equal(nodes.length,348);assert.equal(new Set(nodes.map(x=>x.id)).size,348
 assert.equal(spec.target.ordinaryNodes.reduce((s,x)=>s+x.cost,0),1332);
 assert.equal(spec.target.legacyNodes.reduce((s,x)=>s+x.cost,0),566);
 const runtime={};
-new Function('window',await readFile(resolve(root,'skill-tree-data.js'),'utf8'))(runtime);
-for(const [target,actual] of [[spec.target.ordinaryNodes,runtime.FW_SKILL_DATA.ordinary],[spec.target.legacyNodes,runtime.FW_SKILL_DATA.legacy]]){
- assert.equal(target.length,actual.length);
- assert.deepEqual(target.map(n=>[n.id,n.cost]).sort(),actual.map(n=>[n.id,n.cost]).sort(),'manifesto/runtime catalogue cost mismatch');
-}
+for(const name of ['balance-config.js','skill-tree-data.js'])new Function('window',await readFile(resolve(root,name),'utf8'))(runtime);
+const live=runtime.FWBalance.profile,tree=runtime.FW_SKILL_DATA,active=[...tree.ordinary,...tree.legacy];
+assert.equal(new Set(active.map(n=>n.id)).size,active.length,'duplicate runtime IDs');
+assert(active.every(n=>tree.supported[n.id]),'unregistered runtime effects');
+assert.deepEqual(tree.ordinary.map(n=>[n.id,n.cost]).sort(),Object.entries(live.skill.ordinaryCosts).sort(),'active profile/runtime costs mismatch');
 assert.equal(spec.engineCompatibleProfile.stages.length,10);
 assert.equal(spec.engineCompatibleProfile.heroes.length,15);
 for(const p of spec.target.packs)assert(Math.abs(p.weights.reduce((s,x)=>s+x,0)-1)<1e-9);
-if(args.check==='true'){console.log('Manifesto catalogue checks passed');process.exit(0)}
+if(args.check==='true'){console.log('Historical snapshot and current runtime catalogue checks passed');process.exit(0)}
 const {chromium}=await import('playwright');
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json'};
 const server=createServer(async(req,res)=>{try{
@@ -65,7 +65,7 @@ try{
    },{seed:runSeed});
    await page.goto(url,{waitUntil:'load'});
    await page.waitForFunction(()=>!!window.__FW_LAB_API__&&!!window.__FW_TEST__,null,{polling:50,timeout:10000});
-   const row=await page.evaluate(({stage,team,max,stepChunk,profile,prestige,firstAttempt,endlessWave})=>{
+   const row=await page.evaluate(({stage,team,max,stepChunk,profile,prestige,firstAttempt,endlessWave,expectedLiveProfile})=>{
     const api=window.__FW_LAB_API__,test=window.__FW_TEST__;
     const check=(v,m)=>{if(!v)throw Error(m)};
     check(api.prepare(),'prepare failed');check(api.setStage(stage),'setStage failed');check(api.setPrestige(prestige,!firstAttempt),'setPrestige failed');if(endlessWave)check(api.setEndlessWave(endlessWave),'setEndlessWave failed');check(api.clearQueue(),'clearQueue failed');
@@ -74,12 +74,12 @@ try{
     let s=api.snapshot(),budget=0;
     check(s.mode==='battle','did not enter battle');
     const usedProfile=window.__FW_DEMO__.snapshot().balanceProfile;
-    if(profile==='candidate'||profile==='live')check(usedProfile==='fw-combat-v1.16.0','selected profile was not applied');if(profile==='historical')check(usedProfile==='fw-live-v1.5.0-core','historical profile was not applied');
+    if(profile==='candidate'||profile==='live')check(usedProfile===expectedLiveProfile,'selected profile was not applied');if(profile==='historical')check(usedProfile==='fw-live-v1.5.0-core','historical profile was not applied');
     while(s.mode==='battle'&&budget<max){const dt=Math.min(stepChunk,max-budget);check(test.advance(dt),'advance failed');budget+=dt;s=api.snapshot();}
     check(Number.isFinite(s.towerHP)&&Number.isFinite(s.elapsed),'nonfinite outcome');
     check(['battle','clear','over','champion'].includes(s.mode),'unexpected mode '+s.mode);
     return {stage,profile:usedProfile,outcome:s.mode==='clear'||s.mode==='champion'?'win':s.mode==='over'?'loss':'timeout',seconds:s.elapsed,towerHP:s.towerHP,kills:s.kills,regularSpawned:s.regularSpawned,regularTotal:s.regularTotal,heroesAlive:s.heroesAlive,heroesTotal:s.heroesTotal,specialCasts:s.specialCasts,bossKilled:s.bossKilled,report:s.report};
-   },{stage,team,max,stepChunk,profile,prestige,firstAttempt,endlessWave});
+   },{stage,team,max,stepChunk,profile,prestige,firstAttempt,endlessWave,expectedLiveProfile:live.profileId});
    assert.deepEqual(errors,[],'browser errors');return {...row,seed:runSeed,team};
   }finally{await context.close()}
  }
@@ -89,7 +89,7 @@ try{
  assert.equal(signature(a),signature(b),'same seed differs between 1s and requested step batches');
  for(const stage of stages)for(let i=0;i<n;i++){const r=await run(stage,(seed+i)>>>0,chunk);results.push(r);console.log(JSON.stringify({stage,seed:r.seed,outcome:r.outcome,seconds:r.seconds,kills:r.kills,towerHP:r.towerHP}));}
  const summary=stages.map(stage=>{const rows=results.filter(x=>x.stage===stage);return{stage,n:rows.length,wins:rows.filter(x=>x.outcome==='win').length,losses:rows.filter(x=>x.outcome==='loss').length,timeouts:rows.filter(x=>x.outcome==='timeout').length,meanSeconds:rows.reduce((s,x)=>s+x.seconds,0)/rows.length,meanKills:rows.reduce((s,x)=>s+x.kills,0)/rows.length}});
- const output={kind:'actual-demo-engine-fixed-team',profile,manifestoVersion:spec.manifestoVersion,prestige,firstAttempt,endlessWave,chunk,seed,team,limitations:spec.compatibility,determinismCheck:'passed',summary,results};
+ const output={kind:'actual-demo-engine-fixed-team',profile,manifestoVersion:live.manifestoVersion,prestige,firstAttempt,endlessWave,chunk,seed,team,limitations:spec.compatibility,determinismCheck:'passed',summary,results};
  if(args.output)await writeFile(args.output,JSON.stringify(output,null,2)+'\n');
  console.log(JSON.stringify(summary,null,2));
 }finally{if(browser)await browser.close();await new Promise(ok=>server.close(ok))}

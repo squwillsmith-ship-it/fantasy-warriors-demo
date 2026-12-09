@@ -40,3 +40,19 @@ check(onlyIndividual.offers.some(o=>o.anchor==='curated'&&o.type==='individual')
 const locked=M.roll({tiers:[0,1],slots:6,flags:['R-M01','R-M18','R-M19']},random);
 check(!locked.offers.some(o=>o.type!=='standard'),'curated never bypasses locked products');
 console.log(checks+' merchant assertions passed (including curated regressions)');
+
+// Audit: one-slot access and finite rerolls; no artificial six-slot ceiling.
+for(let slots=1;slots<=10;slots++)for(let tier=1;tier<=5;tier++)for(let k=0;k<100;k++){
+ const coins=2+k%8,tiers=Array.from({length:tier},(_,i)=>i),stock=M.roll({tiers,slots,coins,flags:[]},random);
+ check(stock.offers.length===slots,'capacity preserved');
+ check(M.price(stock.offers[0],stock)<=coins,'affordable opening');
+ check(stock.offers.every(o=>tiers.includes(o.packIndex)),'eligible tiers');
+}
+const single=M.roll({tiers:[0,1,2],slots:1,coins:4,flags:['R-M02']},random);
+check(single.offers[0].packIndex===2,'newest affordable tier');
+check(M.canReroll(single,4),'single-slot reroll available');
+check(M.reroll(single,4,random)===4&&single.offers[0].packIndex!==2,'single-slot reroll changes pack');
+check(M.reroll(single,4,random)===null,'no unlimited rerolls');
+const paid=M.roll({tiers:[0,1],slots:1,coins:2,flags:['R-M06']},random);
+check(!M.canReroll(paid,2),'paid reroll cannot leave unaffordable sole slot');
+console.log(checks+' merchant assertions passed (including audit regressions)');

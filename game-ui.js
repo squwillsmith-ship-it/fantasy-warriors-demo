@@ -100,7 +100,7 @@ function updateUI(){
   $('liveShopSlots').innerHTML=offers.map((o,i)=>'<div class="shop-slot '+(o.sold?'locked':'available')+'"><span>✦ Slot '+(i+1)+(o.sold?' · SOLD':o.anchor?' · PROTECTED':o.reserved?' · RESERVED':' · IN STOCK')+'</span><strong>'+M.label(o)+' · '+(o.sold?o.paidPrice:M.price(o,state.merchantShop))+' coins · '+o.qty+' hero'+(o.qty===1?'':'es')+'</strong></div>').join('');
   $('packProgress').innerHTML=PACKS.map((p,i)=>'<div class="pack-tier"><b>'+p.name+' Pack</b> · '+(SKILLS?.isTierOpen(i+1)?'UNLOCKED · '+p.price+' coins':'LOCKED · Tier '+(i+1)+' gateway')+'<small>'+p.pool.map((k,j)=>HERO_MAP[k].name+' '+Math.round(p.weights[j]*100)+'%').join(' · ')+' · eighth-draw rarest guarantee</small></div>').join('');
  }
- const shop=state.merchantShop,canRoll=offers.some(o=>!o.sold&&!o.anchor&&!o.reserved)&&(shop.free>0||(shop.paid>0&&state.coins>0));
+ const shop=state.merchantShop,canRoll=M.canReroll(shop,state.coins);
  $('rotateShop').disabled=state.mode!=='prep'||state.testMode||!canRoll;
  $('rotateShop').textContent='↻ Reroll ('+shop.free+' free / '+shop.paid+' paid)';
  const reserve=$('reserveShop');if(reserve){reserve.disabled=state.mode!=='prep'||state.testMode||!offer||offer.sold||!!offer.anchor||!shop.flags.includes('R-M03');reserve.textContent=offer?.reserved?'Release reserve':'Reserve selected offer';}
@@ -123,12 +123,12 @@ function updateUI(){
 function eligiblePackIndices(){return PACKS.map((_,i)=>i).filter(i=>SKILLS?SKILLS.isTierOpen(i+1):i===0);}
 function rollShop(){
  const m=SKILLS?.merchantState?.()||{flags:[],commission:null};
- state.merchantShop=M.roll({tiers:eligiblePackIndices(),slots:state.shopSlots,flags:m.flags,commission:m.commission,firstDiscount:m.firstDiscount});
+ state.merchantShop=M.roll({tiers:eligiblePackIndices(),slots:state.shopSlots,flags:m.flags,commission:m.commission,firstDiscount:m.firstDiscount,coins:state.coins});
  state.shopOffers=state.merchantShop.offers;
  state.merchantAttemptId=(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random());
  state.selectedSlot=0;state.shopCacheKey='';return state.shopOffers;
 }
-function ensureShopStock(){if(!state.merchantShop||!Array.isArray(state.shopOffers)||!state.shopOffers.length||(state.mode==='prep'&&state.bought===0&&state.shopOffers.length!==state.shopSlots))rollShop();}
+function ensureShopStock(){if(!state.merchantShop||!Array.isArray(state.shopOffers)||!state.shopOffers.length||(state.mode==='prep'&&state.bought===0&&(state.shopOffers.length!==state.shopSlots||JSON.stringify(state.merchantShop.tiers)!==JSON.stringify(eligiblePackIndices()))))rollShop();}
 
 function offeredPacks(){ensureShopStock();return state.shopOffers;}
 function selectedStock(){

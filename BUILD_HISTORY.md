@@ -1,3 +1,19 @@
+# Fantasy Warriors — Build History
+
+## v1.20.2 — 1 December 2026 (maintenance candidate)
+
+- Repair stale test fixtures and live-vs-historical profile comparison; record accurate versions.
+- Preserve historical paid node costs; refund ambiguous pre-Renown Recruit purchases once and keep backup.
+- Remove unreachable pre-v1.16 technique code; remove arbitrary shop capacity ceiling; allow affordable newest tier in a one-slot shop and finite rerolls to another affordable tier.
+- Keep existing hero catalogue, faction scaling and prestige shortcuts until v1.21 graph is finalised.
+- Full browser CI required before main deployment.
+
+## v1.20.1 / v1.20 — 28 November 2026
+
+Stage-scaled Renown and repriced tree; one-slot shop; active spreadsheet-profile refresh. v1.18 target lock and v1.19 landscape orientation/merchant changes precede this baseline. Standalone editor v1.1 released 29 November. See linked Development Changelog for detailed prior milestones.
+
+## Historical builds
+
 ## Build 1.0.14 — 23 November 2026 (v1.5 combat foundations)
 
 - **Player-aimed automatic tower fire:** 2-damage projectile every 3 seconds, moving straight at 9 units/sec with a 0.30-unit collision radius. Mouse movement or a tap updates persistent aim. Player shots do not grant hero-class kill credit.
@@ -24,7 +40,7 @@
 - **Gateway progression:** Prestige count qualifies a zero-UP route for an individual tier gateway after its in-run mastery milestone. Tier unlocks no longer auto-appear across prestige cycles; the player must open them again through the ordinary skill tree.
 - **Scope:** Current shop items are still one-hero themed packs. Booster boxes, individual heroes, Golden/Shiny and combined packs, as well as merchant rerolls, remain planned future features.
 
-# Fantasy Warriors — Build History
+## Earlier build archive
 
 Implementation notes retained from the original README, latest first. These entries describe historical build changes, not necessarily current balance values; refer to the current game and Master Gameplay Manifesto for live rules.
 
