@@ -6,6 +6,15 @@ const SAVE_PATH = "user://native_migration_v1.json"
 var catalog: Dictionary
 var balance: Dictionary
 var merchant: Dictionary
+var merchant_rules = preload("res://scripts/merchant_rules.gd").new()
+var pity_ledger: Array = [0,0,0,0,0]
+var pack_opens: Array = [0,0,0,0,0]
+var test_merchant = false
+var merchant_list: VBoxContainer
+var reroll_button: Button
+var offer_buttons: Array = []
+var reserve_buttons: Array = []
+var test_merchant_toggle: CheckButton
 var heroes_by_id: Dictionary = {}
 var rng = RandomNumberGenerator.new()
 var stage = 1
@@ -78,6 +87,7 @@ func _ready():
 	catalog = raw
 	balance = catalog.balance
 	merchant = catalog.merchant
+	merchant_rules.setup(merchant,rng)
 	for h in balance.heroes:
 		heroes_by_id[h.id] = h
 	_load_progress()
@@ -86,7 +96,7 @@ func _ready():
 
 func _build_ui():
 	var title = Label.new()
-	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.5"
+	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.6"
 	title.position = Vector2(24, 14)
 	title.add_theme_font_size_override("font_size", 25)
 	add_child(title)
@@ -111,7 +121,13 @@ func _build_ui():
 	var merchant_title = Label.new()
 	merchant_title.text = "MERCHANT / PREPARATION"
 	panel.add_child(merchant_title)
-	buy = _button(panel, "Buy Recruit Pack", _buy_pack)
+	merchant_list = VBoxContainer.new()
+	panel.add_child(merchant_list)
+	reroll_button = _button(panel,"Reroll stock",_reroll_shop)
+	test_merchant_toggle = CheckButton.new()
+	test_merchant_toggle.text = "Test all merchant products"
+	test_merchant_toggle.toggled.connect(_toggle_merchant_test)
+	panel.add_child(test_merchant_toggle)
 	start = _button(panel, "Start attempt", _start_or_continue)
 	pause_button = _button(panel, "Pause", _toggle_pause)
 	_button(panel, "Abandon attempt", _abandon)
@@ -181,6 +197,9 @@ func _load_progress():
 			for id in heroes_by_id:
 				class_kills[id] = maxi(0,int(counts.get(id,0)))
 		campaign_complete = bool(saved.get("campaign_complete",false))
+		for i in range(5):
+			pity_ledger[i] = clampi(int(saved.get("pity",[0,0,0,0,0])[i]),0,7) if saved.get("pity",[]).size() == 5 else 0
+			pack_opens[i] = maxi(0,int(saved.get("pack_opens",[0,0,0,0,0])[i])) if saved.get("pack_opens",[]).size() == 5 else 0
 		for value in saved.get("attempted_stages",[]):
 			var family = int(value)
 			if family >= 1 and family <= 10 and not family in attempted_stages:
@@ -191,7 +210,7 @@ func _save_progress():
 		return
 	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({"schema": 1, "stage": stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete,"attempted_stages":attempted_stages}))
+		file.store_string(JSON.stringify({"schema": 1, "stage": stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete,"attempted_stages":attempted_stages,"pity":pity_ledger,"pack_opens":pack_opens}))
 
 func _prepare():
 	mode = "prep"
@@ -221,20 +240,76 @@ func _prepare():
 	earned = 0
 	boss_spawned = false
 	boss_wait = 0.0
-	last_message = "Purchase the Recruit offer or queue test heroes."
+	_roll_shop()
+	last_message = "Purchase offers or queue test heroes."
 	_refresh()
 
+func _merchant_enabled() -> bool:
+	return not sandbox or test_merchant
+
+func _roll_shop():
+	var flags = owned.duplicate()
+	var tiers: Array = [0]
+	if sandbox and test_merchant:
+		tiers = [0,1,2,3,4]
+		for i in range(1,21):
+			flags.append("R-M%02d"%i)
+		coins = 30
+	merchant_rules.roll(tiers,6 if sandbox and test_merchant else _slot_cap(),flags,coins)
+	_rebuild_shop()
+
+func _rebuild_shop():
+	for child in merchant_list.get_children():
+		merchant_list.remove_child(child)
+		child.queue_free()
+	offer_buttons.clear()
+	reserve_buttons.clear()
+	for i in range(merchant_rules.stock.offers.size()):
+		var line = HBoxContainer.new()
+		merchant_list.add_child(line)
+		var btn = _button(line,"",_buy_offer.bind(i))
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		offer_buttons.append(btn)
+		var reserve = _button(line,"Hold",_reserve_offer.bind(i))
+		reserve_buttons.append(reserve)
+	buy = offer_buttons[0]
+	slots_left = merchant_rules.stock.offers.filter(func(o): return not o.sold).size()
+
+func _toggle_merchant_test(on: bool):
+	if mode != "prep":
+		return
+	test_merchant = on
+	if sandbox:
+		_prepare()
+
 func _buy_pack():
-	if mode != "prep" or sandbox or campaign_complete or slots_left <= 0:
+	_buy_offer(0)
+
+func _buy_offer(i: int):
+	if mode != "prep" or not _merchant_enabled() or (campaign_complete and not sandbox):
 		return
-	var pack: Dictionary = merchant.packs[0]
-	if coins < int(pack.price):
+	var remaining = merchant_rules.buy(i,coins)
+	if remaining < 0:
 		return
-	coins -= int(pack.price)
-	slots_left -= 1
-	queue.append("pack")
-	last_message = "Recruit Pack purchased. The hero is revealed when combat begins."
+	coins = remaining
+	slots_left = merchant_rules.stock.offers.filter(func(o): return not o.sold).size()
+	queue.append("offer")
+	last_message = merchant_rules.label(merchant_rules.stock.offers[i])+" purchased."
 	_refresh()
+
+func _reserve_offer(i: int):
+	if mode == "prep" and _merchant_enabled():
+		merchant_rules.reserve(i)
+		_refresh()
+
+func _reroll_shop():
+	if mode != "prep" or not _merchant_enabled():
+		return
+	var remaining = merchant_rules.reroll(coins)
+	if remaining >= 0:
+		coins = remaining
+		last_message = "Unsold, unreserved stock rerolled."
+		_refresh()
 
 func _skill_node(id: String) -> Dictionary:
 	for n in catalog.skills.ordinary:
@@ -274,7 +349,10 @@ func _purchase(id: String):
 	renown -= cost
 	owned.append(id)
 	coins += _coin_cap()-old_coins
-	slots_left += _slot_cap()-old_slots
+	if _slot_cap() > old_slots:
+		merchant_rules.expand(_slot_cap())
+		_rebuild_shop()
+	merchant_rules.stock.flags = owned.duplicate()
 	tower_hp += _tower_max()-old_tower
 	_save_progress()
 	last_message = "Unlocked "+str(node.name)
@@ -289,6 +367,9 @@ func _toggle_test(on: bool):
 	elif not on and sandbox:
 		stage = campaign_stage_before_test
 	sandbox = on
+	if not on:
+		test_merchant = false
+		test_merchant_toggle.set_pressed_no_signal(false)
 	spell_loadout.clear()
 	_prepare()
 
@@ -357,10 +438,18 @@ func _start_or_continue():
 		return
 	if mode != "prep" or queue.is_empty() or (campaign_complete and not sandbox):
 		return
-	for i in range(queue.size()):
-		var id = _draw_pack() if queue[i] == "pack" else queue[i]
+	var deployed = queue.filter(func(id): return id != "offer")
+	var result = merchant_rules.resolve([0,0,0,0,0] if sandbox else pity_ledger)
+	deployed.append_array(result.heroes)
+	if not sandbox:
+		pity_ledger = result.pity
+		for i in range(5):
+			pack_opens[i] += result.opens[i]
+		_save_progress()
+	for i in range(deployed.size()):
+		var id = _draw_pack() if deployed[i] == "pack" else deployed[i]
 		var base: Dictionary = heroes_by_id[id]
-		var angle = TAU * float(i) / float(queue.size())
+		var angle = TAU * float(i) / float(deployed.size())
 		heroes.append(_new_actor(base,Vector2.from_angle(angle)*2.0))
 	var protected = test_protected if sandbox else not stage in attempted_stages
 	wave_plan = _plan_wave(stage,int(_stage_data().slots),_effective_prestige(),protected)
@@ -1233,8 +1322,17 @@ func _unhandled_input(event):
 func _refresh():
 	status.text = "Stage %02d / 10   |   Coins %d   |   Renown %d   |   Tower %d HP   |   %d defeated" % [stage,coins,renown,ceil(tower_hp),kills]
 	message.text = ("Campaign cleared — prestige and Endless are not ported. " if campaign_complete and not sandbox else "")+last_message
-	buy.disabled = mode != "prep" or sandbox or campaign_complete or slots_left <= 0 or coins < int(merchant.packs[0].price)
-	buy.text = "Recruit Pack · "+str(merchant.packs[0].price)+" coins ("+str(slots_left)+" offers left)"
+	for i in range(offer_buttons.size()):
+		var o: Dictionary = merchant_rules.stock.offers[i]
+		var cost = merchant_rules.price(o)
+		offer_buttons[i].text = merchant_rules.label(o)+(" [Sold]" if o.sold else " · "+str(cost)+"c")
+		offer_buttons[i].disabled = mode != "prep" or not _merchant_enabled() or (campaign_complete and not sandbox) or o.sold or coins < cost
+		reserve_buttons[i].visible = "R-M03" in merchant_rules.stock.flags
+		reserve_buttons[i].text = "Held" if o.reserved else "Hold"
+		reserve_buttons[i].disabled = mode != "prep" or not _merchant_enabled() or o.sold or o.anchor != ""
+	reroll_button.disabled = mode != "prep" or not _merchant_enabled() or not merchant_rules.can_reroll(coins)
+	reroll_button.text = "Reroll (%d free / %d paid)"%[merchant_rules.stock.free,merchant_rules.stock.paid]
+	test_merchant_toggle.disabled = mode != "prep" or not sandbox
 	for id in upgrade_buttons:
 		var node = _skill_node(id)
 		upgrade_buttons[id].disabled = sandbox or campaign_complete or mode != "prep" or id in owned or renown < _cost(node)
