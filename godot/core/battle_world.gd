@@ -250,10 +250,10 @@ func _draw_pack() -> String:
 func _start_or_continue():
 	CampaignSession._start_or_continue(self)
 
-func _new_actor(base: Dictionary, p: Vector2) -> Dictionary:
+func _new_actor(base: Dictionary, p: Vector2) -> RefCounted:
 	return SpawnSystem._new_actor(self,base,p)
 
-func _spawn_summon(owner: Dictionary, kind: String, p: Vector2, cap: int, temporary: bool = false) -> Dictionary:
+func _spawn_summon(owner, kind: String, p: Vector2, cap: int, temporary: bool = false) -> RefCounted:
 	return SpawnSystem._spawn_summon(self,owner,kind,p,cap,temporary)
 
 func _toggle_pause():
@@ -280,16 +280,16 @@ func _spaced(pool: Array, count: int) -> Array:
 func _plan_wave(family: int,total: int,p: int,protected: bool) -> Array:
 	return SpawnSystem._plan_wave(self,family,total,p,protected)
 
-func _spawn(boss: bool, kind: String = "basic") -> Dictionary:
+func _spawn(boss: bool, kind: String = "basic") -> RefCounted:
 	return SpawnSystem._spawn(self,boss,kind)
 
-func _spawn_faction(index: int) -> Dictionary:
+func _spawn_faction(index: int) -> RefCounted:
 	return SpawnSystem._spawn_faction(self,index)
 
-func _make_enemy(stats: Dictionary,p: Vector2,boss: bool,kind: String) -> Dictionary:
+func _make_enemy(stats: Dictionary,p: Vector2,boss: bool,kind: String) -> RefCounted:
 	return SpawnSystem._make_enemy(self,stats,p,boss,kind)
 
-func _spawn_generated(owner: Dictionary,raw: Dictionary,kind: String,offset: Vector2) -> Dictionary:
+func _spawn_generated(owner,raw: Dictionary,kind: String,offset: Vector2) -> RefCounted:
 	return SpawnSystem._spawn_generated(self,owner,raw,kind,offset)
 
 func _scheduled_kind(index: int) -> String:
@@ -301,64 +301,64 @@ func _interval() -> float:
 func _endless_interval(value: float) -> float:
 	return SpawnSystem._endless_interval(self,value)
 
-func _nearest(origin: Vector2, group: Array, limit: float) -> Dictionary:
+func _nearest(origin: Vector2, group: Array, limit: float):
 	return TargetingSystem._nearest(self,origin,group,limit)
 
-func _damage(e: Dictionary, amount: float, hero_id: String, owner: int = -1, kind: String = "direct") -> float:
+func _damage(e, amount: float, hero_id: String, owner: int = -1, kind: String = "direct") -> float:
 	return DamageSystem._damage(self,e,amount,hero_id,owner,kind)
 
 func _nearby(origin: Vector2, radius: float) -> Array:
 	return TargetingSystem._nearby(self,origin,radius)
 
-func _timed_damage(h: Dictionary,amount: float) -> float:
+func _timed_damage(h,amount: float) -> float:
 	return DamageSystem._timed_damage(self,h,amount)
 
-func _hero_special(h: Dictionary, delta: float):
+func _hero_special(h, delta: float):
 	HeroSystem._hero_special(self,h,delta)
 
 func _allies_near(origin: Vector2, radius: float) -> Array:
 	return TargetingSystem._allies_near(self,origin,radius)
 
-func _heal(h: Dictionary, amount: float) -> float:
+func _heal(h, amount: float) -> float:
 	return DamageSystem._heal(self,h,amount)
 
-func _hit_hero(h: Dictionary, amount: float, linked: bool = false, source: Dictionary = {}):
+func _hit_hero(h, amount: float, linked: bool = false, source = {}):
 	DamageSystem._hit_hero(self,h,amount,linked,source)
 
-func _enemy_target(origin: Vector2) -> Dictionary:
+func _enemy_target(origin: Vector2):
 	return TargetingSystem._enemy_target(self,origin)
 
-func _enemy_moved(e: Dictionary):
+func _enemy_moved(e):
 	TargetingSystem._enemy_moved(self,e)
 
 func _totem_target(origin: Vector2) -> Dictionary:
 	return TargetingSystem._totem_target(self,origin)
 
-func _hero_target(h: Dictionary) -> Dictionary:
+func _hero_target(h):
 	return TargetingSystem._hero_target(self,h)
 
-func _summon_target(h: Dictionary) -> Dictionary:
+func _summon_target(h):
 	return TargetingSystem._summon_target(self,h)
 
-func _beam(h: Dictionary, target: Dictionary, delta: float):
+func _beam(h, target, delta: float):
 	HeroSystem._beam(self,h,target,delta)
 
-func _on_enemy_death(e: Dictionary):
+func _on_enemy_death(e):
 	DeathSystem._on_enemy_death(self,e)
 
 func _slow_at(p: Vector2) -> float:
 	return TargetingSystem._slow_at(self,p)
 
-func _bleed(target: Dictionary, h: Dictionary):
+func _bleed(target, h):
 	StatusSystem._bleed(self,target,h)
 
-func _basic_attack(h: Dictionary,target: Dictionary):
+func _basic_attack(h,target):
 	HeroSystem._basic_attack(self,h,target)
 
 func _step_effects(delta: float):
 	StatusSystem._step_effects(self,delta)
 
-func _enemy_special(e: Dictionary,delta: float) -> bool:
+func _enemy_special(e,delta: float) -> bool:
 	return EnemySystem._enemy_special(self,e,delta)
 
 func _resolve_deaths():
