@@ -190,6 +190,9 @@ func _run():
 	for i in range(8):
 		game._on_enemy_death(enemy)
 	check(game.heroes.filter(func(h): return h.summon == "undead" and h.hp > 0).size() == 6,"Undead owner cap")
+	# The direct death fixtures bypass the main loop removal; clear them before expiry.
+	game.enemies.clear()
+	game.spawned = int(game._stage_data().slots)
 	game.elapsed = 20.0
 	game._physics_process(0.01)
 	check(game.heroes.filter(func(h): return h.summon != "" and h.hp > 0).is_empty(),"Summons expire")
