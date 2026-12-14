@@ -10,6 +10,8 @@ var native_art
 var poses: Dictionary = {}
 var visual_serial: int = 0
 var transient_fx: Array = []
+var effects_enabled: bool = true
+var floating_damage: bool = false
 var last_visual_time: float = -1.0
 var last_visual_mode: String = ""
 var stage:
@@ -33,7 +35,10 @@ func _screen(position_in_world: Vector2) -> Vector2:
 	return world._screen(position_in_world)
 
 func _visual_event(kind: String,p: Vector2,data: Dictionary):
-	transient_fx.append({"kind":kind,"p":p,"data":data,"until":world.elapsed+0.35})
+	if transient_fx.size()>=96:
+		transient_fx.pop_front()
+	var duration: float = 0.55 if kind=="critical" else 0.35
+	transient_fx.append({"kind":kind,"p":p,"data":data,"until":world.elapsed+duration,"duration":duration})
 	queue_redraw()
 
 func _pose(actor, hero: bool) -> Dictionary:
@@ -90,7 +95,7 @@ func _draw_retired():
 		var tint = Color(1.0,1.0,1.0,clampf(1.0-age/0.48,0.0,1.0))
 		var p = _screen(rec.p)
 		if rec.hero:
-			var special: bool = rec.sprite in native_art.SPECIAL
+			var special: bool = native_art.is_creature(str(rec.sprite))
 			var frame: int = (5 if age<0.16 else 6) if special else (7 if age<0.16 else 8)
 			native_art.draw_actor(self,str(rec.sprite),p,float(rec.scale),tint,frame,int(rec.rarity),int(rec.facing))
 		else:
@@ -108,6 +113,8 @@ func _draw():
 	last_visual_time = world.elapsed
 	last_visual_mode = world.mode
 	native_art.draw_background(self)
+	if effects_enabled:
+		FX.atmosphere(self,FIELD,world.stage,world.elapsed)
 	draw_line(FIELD.get_center(),FIELD.get_center()+world.aim*35,Color.WHITE,2)
 	for trap in world.traps:
 		draw_circle(_screen(trap.p),float(trap.radius)*SCALE,Color("#cba95b"),false,2.0)
@@ -154,9 +161,15 @@ func _draw():
 			if h.bear_until>world.elapsed:
 				sprite_id = "bear"
 			elif h.werewolf:
-				sprite_id = "werewolf"
+				sprite_id = "wolf_form"
 			elif h.demon:
-				sprite_id = "demon"
+				sprite_id = "demon_form"
+			elif h.summon=="hound" and str(h.base.get("name",""))=="Alpha Hound":
+				sprite_id = "alpha_hound"
+			elif h.summon=="undead" and str(h.base.get("name",""))=="Death Knight":
+				sprite_id = "death_knight"
+			elif h.summon=="young_dragon":
+				sprite_id = "dragon_form"
 			var rarity: int = native_art.skin_rank(str(h.base.get("skin","")))
 			var frame: int = int(pose.frame)
 			if not c.is_empty():
@@ -167,7 +180,7 @@ func _draw():
 						break
 			elif h.rescue_until>world.elapsed:
 				frame = 11
-			if sprite_id in native_art.SPECIAL:
+			if native_art.is_creature(sprite_id):
 				frame = 4 if frame==6 else (3 if frame>=4 else mini(frame,2))
 			pose.sprite = sprite_id
 			pose.scale = actor_scale
@@ -181,7 +194,13 @@ func _draw():
 				FX.attack(self,str(h.base.id),p,int(pose.facing),t,float(h.base.get("range",1.0))>2.0)
 			if h.frenzy_until>world.elapsed or h.blessing_until>world.elapsed or h.rescue_until>world.elapsed:
 				draw_arc(p,16,0,TAU,20,Color("#e2bc72"),2.0)
-			_draw_health(p+Vector2(0,-12*actor_scale),float(h.hp)/float(h.base.hp),12)
+			_draw_health(p+Vector2(0,-25*actor_scale),float(h.hp)/float(h.base.hp),12)
+			var status_keys: Array[String] = []
+			if h.shield>0 and h.shield_until>world.elapsed: status_keys.append("shield")
+			if h.blessing_until>world.elapsed or h.enlightened_until>world.elapsed: status_keys.append("blessing")
+			if h.root_until>world.elapsed or h.control_until>world.elapsed: status_keys.append("root")
+			if h.rescue_until>world.elapsed: status_keys.append("heal")
+			_draw_statuses(p-Vector2(0,51*actor_scale),status_keys)
 	for zone in world.enemy_zones:
 		draw_circle(_screen(zone.p),float(zone.radius)*SCALE,Color(0.85,0.3,0.15,0.25))
 	for pulse in world.boss_rules.pulses:
@@ -189,7 +208,10 @@ func _draw():
 	for e in world.enemies:
 		var sig: Dictionary = ActorFields.read_field(e,"signature",{})
 		if not sig.is_empty():
-			FX.telegraph(self,_screen(sig.p),float(sig.radius)*SCALE,world.elapsed,Color("#e78b9c"))
+			if sig.get("type","")=="cone":
+				FX.cone(self,_screen(sig.p),Vector2(sig.direction),float(sig.radius)*SCALE,80.0,world.elapsed)
+			else:
+				FX.telegraph(self,_screen(sig.p),float(sig.radius)*SCALE,world.elapsed,Color("#e78b9c"))
 		var pose = _pose(e,false)
 		var tint = Color.WHITE
 		if e.ethereal:
@@ -201,14 +223,38 @@ func _draw():
 		native_art.draw_enemy(self,e,_screen(e.p),int(pose.frame),int(pose.facing),tint)
 		if world.elapsed<float(pose.phase_until):
 			FX.telegraph(self,_screen(e.p),28.0+20.0*(1.0-clampf((float(pose.phase_until)-world.elapsed)/0.45,0.0,1.0)),world.elapsed,Color("#e6a6f0"))
-		_draw_health(_screen(e.p)+Vector2(0,-10 if e.boss else -3),float(e.hp)/float(e.max_hp),14)
+		var height: float = float(pose.scale)*(0.88 if e.boss else 1.056)
+		_draw_health(_screen(e.p)-Vector2(0,height-17.0),float(e.hp)/float(e.max_hp),14)
+		var status_keys: Array[String] = []
+		for status in e.statuses:
+			var kind = str(status.get("kind",""))
+			if kind in ["burn","poison","bleed"] and float(status.get("left",0.0))>0.0 and not kind in status_keys:
+				status_keys.append(kind)
+		if not e.bleeds.is_empty() and not "bleed" in status_keys: status_keys.append("bleed")
+		if not e.doom_marks.is_empty(): status_keys.append("doom")
+		if e.stun>0: status_keys.append("stun")
+		if e.first_shield: status_keys.append("shield")
+		if e.weak_until>world.elapsed: status_keys.append("weak")
+		if not e.bounty_marks.is_empty(): status_keys.append("mark")
+		_draw_statuses(_screen(e.p)-Vector2(0,height+10.0),status_keys)
 	_draw_retired()
 	for shot in world.shots:
 		FX.projectile(self,_screen(shot.p),shot.v,float(shot.splash))
 	transient_fx = transient_fx.filter(func(effect): return float(effect.until)>world.elapsed)
 	for effect in transient_fx:
+		var life: float = clampf((float(effect.until)-world.elapsed)/float(effect.duration),0.0,1.0)
 		if effect.kind=="lightning":
-			FX.lightning(self,_screen(effect.p),float(effect.data.radius)*SCALE,clampf((float(effect.until)-world.elapsed)/0.35,0.0,1.0))
+			FX.lightning(self,_screen(effect.p),float(effect.data.radius)*SCALE,life)
+		elif effect.kind in ["impact","critical","heal","block"] and effects_enabled:
+			var color = Color("#f3ce88") if effect.kind=="critical" else (Color("#a3e4ad") if effect.kind=="heal" else (Color("#9ad6ee") if effect.kind=="block" else Color(FX.COLORS.get(str(effect.data.get("hero","")),"#d4c2a8"))))
+			FX.impact(self,_screen(effect.p)-Vector2(0,8),life,color,effect.kind=="critical")
+			if floating_damage and effect.data.has("amount"):
+				draw_string(ThemeDB.fallback_font,_screen(effect.p)+Vector2(-12,-25-18*(1.0-life)),str(snappedf(float(effect.data.amount),0.1)),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color(color,life))
+
+func _draw_statuses(p: Vector2,keys: Array[String]):
+	var count: int = mini(keys.size(),5)
+	for i in range(count):
+		FX.status_badge(self,keys[i],p+Vector2((float(i)-float(count-1)*0.5)*10.0,0),world.elapsed)
 
 func _draw_health(p: Vector2, fraction: float, width: float):
 	draw_rect(Rect2(p+Vector2(-width,-19),Vector2(width*2,4)),Color("#111820"))
