@@ -59,6 +59,7 @@ func _run():
 	g.queue_free()
 	await process_frame
 	g = game(true)
+	print("RESTORE_DIAGNOSTIC "+JSON.stringify({"saved_renown":saved_renown,"actual_renown":g.renown,"expected_coins":snapshot.coins,"actual_coins":g.coins,"queue":g.queue,"loaded":g.saved_preparation,"current":g._preparation_snapshot(),"expected_flags":g.owned+g.legacy_owned,"restored_again":g._restore_preparation(g.saved_preparation)}))
 	check(g.renown==saved_renown and g.coins==snapshot.coins and g.queue.size()==1,"Actual disk reload restores paid purchase and currency")
 	check(g.merchant_rules.stock.offers[0].sold and g.merchant_rules.stock.paid==paid,"Actual disk reload restores sold status and paid allowance")
 	g._buy_offer(0)
