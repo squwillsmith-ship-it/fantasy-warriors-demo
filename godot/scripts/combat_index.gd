@@ -18,7 +18,7 @@ func rebuild(items: Array):
 	order.clear()
 	enabled = items.size()>=MIN_GRID
 	for i in range(items.size()):
-		var actor: Dictionary = items[i]
+		var actor = items[i]
 		var uid = int(actor.uid)
 		entries[uid] = actor
 		order[uid] = i
@@ -28,7 +28,7 @@ func rebuild(items: Array):
 			if not cells.has(key):
 				cells[key] = []
 			cells[key].append(actor)
-func moved(actor: Dictionary):
+func moved(actor):
 	if not enabled:
 		return
 	var uid = int(actor.uid)
@@ -45,7 +45,7 @@ func moved(actor: Dictionary):
 		cells[key] = []
 	cells[key].append(actor)
 	locations[uid] = key
-func lookup(uid: int) -> Dictionary:
+func lookup(uid: int):
 	return entries.get(uid,{})
 func query(bounds: Rect2) -> Array:
 	if not enabled:
