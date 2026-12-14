@@ -864,6 +864,46 @@ func _run():
 	game._start_or_continue()
 	game._finish(false)
 	check(game.endless_wave == 0 and game.campaign_complete and game.stage == 10,"Endless loss retains campaign completion")
+	# Black Market products use only developer coins and temporary reward state.
+	game._start_or_continue()
+	game._toggle_test(true)
+	game._toggle_merchant_test(true)
+	var persistent_shards = game.shards
+	var persistent_skins = game.owned_skins.duplicate()
+	game.black_market.active = true
+	game.black_market.offers = ["Golden Pack","Cursed Idol","Royal Guard"]
+	game.black_pack_picker.select(0)
+	game._black_buy(0)
+	game._black_buy(1)
+	game._black_buy(2)
+	check(game.black_market.units == ["knight","archer","mage"] and game.coins == 27,"Golden Pack yields each hero; test coin debit")
+	game._black_buy(0)
+	check(game.coins == 27,"Black Market prevents duplicate transaction")
+	game._start_or_continue()
+	check(game.heroes.size() == 3 and is_equal_approx(float(game.heroes[0].base.hp),float(game.progression.base(game,game.heroes_by_id.knight).hp)*0.5),"Cursed Idol deploys half HP")
+	var original_tower = game.tower_hp
+	game._tower_hit(20.0)
+	check(game.tower_hp == original_tower and game.black_market.tower_shield > 0,"Royal Guard absorbs tower damage")
+	game.black_market.modifiers.append("Phoenix Feather")
+	knight = game.heroes[0]
+	game._hit_hero(knight,10000.0)
+	check(knight.hp == knight.base.hp and game.black_market.phoenix_used,"Phoenix Feather restores first defeated hero")
+	game._hit_hero(knight,10000.0)
+	check(knight.hp == 0,"Phoenix Feather only triggers once")
+	game.black_market.modifiers.append("Blood Moon")
+	var ordinary_stats = game.balance.stages[game.stage-1].basic
+	check(is_equal_approx(float(game._scaled(ordinary_stats).hp),float(ordinary_stats.hp)*pow(1.08,game._effective_prestige())*1.5),"Blood Moon enemy HP")
+	game._abandon()
+	game._start_or_continue()
+	game.black_market.active = true
+	game.black_market.offers = ["Mercenary Company","Royal Loot Box","Shard Pouch"]
+	for i in range(3):
+		game._black_buy(i)
+	check(game.black_market.units.size() == 5 and game.black_market.units.all(func(id): return id == game.black_market.units[0]),"Mercenary Company yields five matching heroes")
+	check(game.black_market.temporary_skins.size() == 1 and game.black_market.preview_shards >= 1 and game.black_market.preview_shards <= 3,"Temporary loot box and Shard pouch")
+	check(game.shards == persistent_shards and game.owned_skins == persistent_skins,"Black Market preview never changes campaign rewards")
+	game._black_preview_pressed()
+	check(game.black_market.returned and game.black_market.units.size() == 5,"Returning to merchant preserves test purchases")
 	game.enemies.clear()
 	game.queue_free()
 	if failures.is_empty():
