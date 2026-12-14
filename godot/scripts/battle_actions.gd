@@ -39,7 +39,7 @@ func down(g,h: Dictionary,source: Dictionary = {}) -> bool:
 		captor = int(source.uid)
 		source.capturing = serial
 	var count = int(h.get("rescues",0))
-	h.capture = {"id":serial,"captor":captor,"expires":g.elapsed+5.0,"progress":0.0,"required":10 if count == 0 else (20 if count == 1 else 0),"decay_at":g.elapsed+0.5}
+	h.capture = {"id":serial,"captor":captor,"expires":g.elapsed+5.0,"progress":0.0,"required":(5 if g._owns("D-T3-3") else 10) if count == 0 else (20 if count == 1 else 0),"decay_at":g.elapsed+0.5}
 	h.target_uid = -1
 	h.shield = 0.0
 	g._beam(h,{},0.0)
