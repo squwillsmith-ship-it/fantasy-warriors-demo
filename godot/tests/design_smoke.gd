@@ -70,8 +70,8 @@ func _run():
 		e.p=Vector2(1.0+i*0.1,0.0)
 		e.hp=100000.0
 		e.max_hp=100000.0
-	var enemy: Dictionary=g.enemies[0]
-	var hunter: Dictionary=g.heroes[3]
+	var enemy=g.enemies[0]
+	var hunter=g.heroes[3]
 	g._hero_special(hunter,100.0)
 	check(g.design_rules.marked(g,enemy) and g.design_rules.mark_value(g,enemy,"amp")>=0.25,"Bounty mark and additive amplification")
 	g.design_rules.death(g,enemy)
@@ -82,7 +82,7 @@ func _run():
 		else:
 			g._basic_attack(h,enemy)
 			g._hero_special(h,100.0)
-	var priest: Dictionary=g.heroes[8]
+	var priest=g.heroes[8]
 	priest.casts=2
 	g._hero_special(priest,100.0)
 	check(g.heroes.any(func(h): return h.summon=="spectral"),"Heavenly Army")
