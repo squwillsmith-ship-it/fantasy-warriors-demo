@@ -9,7 +9,7 @@ static func _damage(g, e, amount: float, hero_id: String, owner: int = -1, kind:
 		return 0.0
 	if bool(ActorFields.read_field(e,"first_shield",false)):
 		e.first_shield = false
-		if not g.simulation_mode and g.visual_event.has_connections():
+		if not g.simulation_mode and g.visual_events_enabled:
 			g.visual_event.emit("block",e.p,{})
 		return 0.0
 	if int(ActorFields.read_field(e,"stage",0)) == 10 and not e.boss and not ActorFields.read_field(e,"elite",false) and not ActorFields.read_field(e,"generated",false):
@@ -30,7 +30,7 @@ static func _damage(g, e, amount: float, hero_id: String, owner: int = -1, kind:
 		var hits: Dictionary = ActorFields.read_field(e,"direct_hits",{})
 		hits[owner if owner >= 0 else hero_id] = g.elapsed
 		e.direct_hits = hits
-	if not g.simulation_mode and g.visual_event.has_connections() and kind not in ["burn","poison","bleed","beam","status"]:
+	if not g.simulation_mode and g.visual_events_enabled and kind not in ["burn","poison","bleed","beam","status"]:
 		g.visual_event.emit("impact",e.p,{"hero":hero_id,"amount":actual})
 	return actual
 
@@ -42,7 +42,7 @@ static func _heal(g, h, amount: float) -> float:
 		return 0.0
 	var actual = minf(maxf(0.0,float(h.base.hp)-float(h.hp)),maxf(0.0,amount))
 	h.hp += actual
-	if actual>=0.5 and not g.simulation_mode and g.visual_event.has_connections():
+	if actual>=0.5 and not g.simulation_mode and g.visual_events_enabled:
 		g.visual_event.emit("heal",h.p,{"amount":actual})
 	return actual
 
@@ -62,7 +62,7 @@ static func _hit_hero(g, h, amount: float, linked: bool = false, source = {}):
 		g.design_rules.shield_broken(g,h)
 	var before = float(h.hp)
 	h.hp = maxf(0.0,before-amount+absorbed)
-	if not g.simulation_mode and g.visual_event.has_connections():
+	if not g.simulation_mode and g.visual_events_enabled:
 		if absorbed>0.0:
 			g.visual_event.emit("block",h.p,{"amount":absorbed})
 		if before>h.hp:
