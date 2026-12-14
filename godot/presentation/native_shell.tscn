@@ -47,3 +47,18 @@ offset_bottom = 628.0
 [node name="Body" type="Control" parent="PageOverlay"]
 offset_right = 780.0
 offset_bottom = 520.0
+
+[node name="Status" type="Label" parent="."]
+offset_left = 24.0
+offset_top = 59.0
+offset_right = 1128.0
+offset_bottom = 95.0
+theme_override_font_sizes/font_size = 18
+
+[node name="Message" type="Label" parent="."]
+offset_left = 24.0
+offset_top = 653.0
+offset_right = 804.0
+offset_bottom = 745.0
+theme_override_font_sizes/font_size = 15
+autowrap_mode = 3
