@@ -32,6 +32,11 @@ var elapsed = 0.0
 var totems: Array = []
 var next_uid = 1
 var necro_round_robin = 0
+var boss_rules = preload("res://scripts/boss_rules.gd").new()
+var boss_reward_pending = false
+var prestige = 0
+var wave_plan: Array = []
+var enemy_zones: Array = []
 var spawned = 0
 var kills = 0
 var boss_spawned = false
@@ -69,7 +74,7 @@ func _ready():
 
 func _build_ui():
 	var title = Label.new()
-	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.3"
+	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.4"
 	title.position = Vector2(24, 14)
 	title.add_theme_font_size_override("font_size", 25)
 	add_child(title)
@@ -160,6 +165,10 @@ func _prepare():
 	hazards.clear()
 	pending_hits.clear()
 	totems.clear()
+	boss_rules.reset()
+	boss_reward_pending = false
+	enemy_zones.clear()
+	wave_plan.clear()
 	next_uid = 1
 	necro_round_robin = 0
 	elapsed = 0.0
@@ -260,6 +269,7 @@ func _start_or_continue():
 		var base: Dictionary = heroes_by_id[id]
 		var angle = TAU * float(i) / float(queue.size())
 		heroes.append(_new_actor(base,Vector2.from_angle(angle)*2.0))
+	wave_plan = _plan_wave(stage,int(_stage_data().slots),prestige,false)
 	mode = "battle"
 	spawn_clock = 0.0
 	shot_clock = 0.0
@@ -312,16 +322,91 @@ func _abandon():
 func _stage_data() -> Dictionary:
 	return balance.stages[stage-1]
 
-func _spawn(boss: bool):
-	var stats: Dictionary = _stage_data().boss if boss else _stage_data().basic
+func _signature_scale() -> float:
+	return pow(1.08,prestige)
+
+func _scaled(stats: Dictionary, mutated: bool = false) -> Dictionary:
+	var out = stats.duplicate(true)
+	var mult = _signature_scale()*(2.0 if mutated else 1.0)
+	var rate = pow(1.02,prestige)
+	out.hp = float(stats.hp)*mult
+	out.damage = float(stats.damage)*mult
+	out.speed = float(stats.speed)*rate
+	out.attackPeriod = float(stats.get("attackPeriod",1.0))/rate
+	out.firstDelay = float(stats.get("firstDelay",0.65))/rate
+	return out
+
+func _spaced(pool: Array, count: int) -> Array:
+	var result: Array = []
+	var n = mini(count,pool.size())
+	for i in range(n):
+		result.append(pool[int(floor((i+0.5)*pool.size()/n))])
+	return result
+
+func _plan_wave(family: int,total: int,p: int,protected: bool) -> Array:
+	var result: Array = []
+	result.resize(total)
+	result.fill("basic")
+	if protected:
+		return result
+	var unlock = ceili(family/2.0)
+	var share = minf(0.18,0.04+0.03*(p-unlock)) if p >= unlock else 0.0
+	var quota = roundi(total*share)
+	var opening = ceili(total*0.30)
+	var surge = ceili(total*0.85)
+	var mid: Array = range(opening,surge)
+	var late: Array = range(surge,total)
+	var mid_count = mini(mid.size(),roundi(quota*0.7))
+	for index in _spaced(mid,mid_count)+_spaced(late,quota-mid_count):
+		result[index] = "elite"
+	var available: Array = []
+	for i in range(total):
+		if result[i] == "basic":
+			available.append(i)
+	for index in _spaced(available,maxi(0,p-3)):
+		result[index] = "mutated"
+	return result
+
+func _spawn(boss: bool, kind: String = "basic") -> Dictionary:
+	var raw: Dictionary = _stage_data().boss if boss else (_stage_data().elite if kind == "elite" else _stage_data().basic)
+	if boss and stage == 10:
+		raw = raw.phases[0]
+	var stats = _scaled(raw,kind == "mutated")
 	var half = FIELD.size / SCALE / 2.0 - Vector2.ONE
 	var p = Vector2.ZERO
 	if rng.randf() < 0.55:
 		p = Vector2(half.x * (-1 if rng.randf() < 0.5 else 1), rng.randf_range(-half.y, half.y))
 	else:
 		p = Vector2(rng.randf_range(-half.x, half.x), half.y * (-1 if rng.randf() < 0.5 else 1))
-	enemies.append({"p":p,"hp":float(stats.hp),"max_hp":float(stats.hp),"damage":float(stats.damage),"speed":float(stats.speed),"period":float(stats.attackPeriod),"cd":float(stats.get("firstDelay",0.65)),"boss":boss,"uid":next_uid})
+	if kind == "elite" and stage == 8:
+		p = Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(2.6,4.2)
+	var e = _make_enemy(stats,p,boss,kind)
+	if boss:
+		boss_rules.init(self,e)
+	return e
+
+func _make_enemy(stats: Dictionary,p: Vector2,boss: bool,kind: String) -> Dictionary:
+	var elite = kind == "elite"
+	var generated = not kind in ["basic","elite","mutated","boss"]
+	var delay = [10.0,6.0,INF,12.0,9.0,11.0,INF,INF,9.0,10.0][stage-1] if elite else (10.0 if stage == 9 else INF)
+	var e = {"p":p,"hp":float(stats.hp),"max_hp":float(stats.hp),"damage":float(stats.damage),"speed":float(stats.speed),"period":float(stats.attackPeriod),"cd":float(stats.get("firstDelay",0.65)),"boss":boss,"uid":next_uid,"stage":stage,"kind":"boss" if boss else kind,"elite":elite,"mutated":kind == "mutated","generated":generated,"phase":1,"next_ability":elapsed+delay,"first_shield":stage == 5 and not boss and not elite and not generated,"ethereal":stage == 8 and not boss and not elite and not generated}
 	next_uid += 1
+	enemies.append(e)
+	return e
+
+func _spawn_generated(owner: Dictionary,raw: Dictionary,kind: String,offset: Vector2) -> Dictionary:
+	var half = FIELD.size/SCALE/2.0-Vector2.ONE
+	var e = _make_enemy(_scaled(raw),(Vector2(owner.p)+offset).clamp(-half,half),false,kind)
+	e.owner = owner.uid
+	e.stage = owner.stage
+	return e
+
+func _scheduled_kind(index: int) -> String:
+	var kind: String = wave_plan[index] if index < wave_plan.size() else "basic"
+	var cap = 2 if stage <= 4 else (3 if stage <= 8 else 4)
+	if kind == "elite" and enemies.filter(func(e): return e.hp > 0 and e.get("elite",false)).size() >= cap:
+		return "basic"
+	return kind
 
 func _interval() -> float:
 	var w: Dictionary = balance.spawn.wavePhases
@@ -345,9 +430,18 @@ func _nearest(origin: Vector2, group: Array, limit: float) -> Dictionary:
 	return best
 
 func _damage(e: Dictionary, amount: float, hero_id: String):
-	if e.hp > 0 and amount > 0:
-		e.hp -= amount
-		e.last_hero = hero_id
+	if e.hp <= 0 or amount <= 0:
+		return
+	if bool(e.get("ethereal",false)) and float(e.get("vulnerable_until",0.0)) <= elapsed:
+		return
+	if bool(e.get("first_shield",false)):
+		e.first_shield = false
+		return
+	if int(e.get("stage",0)) == 10 and not e.boss and not e.get("elite",false) and not e.get("generated",false):
+		var nearby = enemies.filter(func(a): return a != e and a.hp > 0 and int(a.get("stage",0)) == 10 and not a.boss and not a.get("elite",false) and not a.get("generated",false) and Vector2(a.p).distance_to(e.p) <= 1.7)
+		amount *= 1.0-minf(0.4,0.1*nearby.size())
+	e.hp -= amount
+	e.last_hero = hero_id
 
 func _nearby(origin: Vector2, radius: float) -> Array:
 	var result: Array = []
@@ -457,7 +551,7 @@ func _heal(h: Dictionary, amount: float):
 	if h.hp > 0:
 		h.hp = minf(float(h.base.hp),float(h.hp)+maxf(0.0,amount))
 
-func _hit_hero(h: Dictionary, amount: float):
+func _hit_hero(h: Dictionary, amount: float, linked: bool = false):
 	if h.hp <= 0 or amount <= 0:
 		return
 	if h.base.id == "druid" and float(h.bear_until) > elapsed:
@@ -466,7 +560,10 @@ func _hit_hero(h: Dictionary, amount: float):
 		h.shield = 0.0
 	var absorbed = minf(float(h.shield),amount)
 	h.shield -= absorbed
-	h.hp = maxf(0.0,float(h.hp)-amount+absorbed)
+	var before = float(h.hp)
+	h.hp = maxf(0.0,before-amount+absorbed)
+	if not linked:
+		boss_rules.share(self,h,before-float(h.hp))
 
 func _enemy_target(origin: Vector2) -> Dictionary:
 	return _nearest(origin,heroes.filter(func(h): return float(h.invisible_until) <= elapsed),float(balance.combat.enemyHeroDetection))
@@ -530,6 +627,8 @@ func _on_enemy_death(e: Dictionary):
 					other.no_doom_proc = true
 	if e.boss or bool(e.get("generated",false)):
 		return
+	if int(e.get("stage",0)) == 2 and not e.get("elite",false):
+		enemy_zones.append({"p":e.p,"radius":1.0,"expires":elapsed+2.0,"dps":_signature_scale()})
 	var necros = heroes.filter(func(h): return h.hp > 0 and h.base.id == "necromancer")
 	if necros.is_empty():
 		return
@@ -688,10 +787,145 @@ func _step_effects(delta: float):
 		if heals.has(h.uid):
 			_heal(h,float(heals[h.uid]))
 
+func _enemy_special(e: Dictionary,delta: float) -> bool:
+	if e.get("generated",false):
+		if float(e.get("expires",INF)) <= elapsed:
+			e.expired = true
+			e.hp = 0.0
+			return true
+		return e.kind == "decoy"
+	if e.boss:
+		return boss_rules.step(self,e)
+	var family = int(e.stage)
+	if not e.elite:
+		if family == 9:
+			if float(e.get("ritual_at",0.0)) > 0:
+				if elapsed >= float(e.ritual_at):
+					e.ritual_at = 0.0
+					e.ritual_until = elapsed+4.0
+					e.next_ability = elapsed+10.0
+				return true
+			if elapsed >= float(e.next_ability):
+				e.ritual_at = elapsed+1.0
+				return true
+		return false
+	if family == 4:
+		if Vector2(e.p).length() <= 2.1:
+			if float(e.get("bomb_at",0.0)) == 0 and elapsed >= float(e.next_ability):
+				e.bomb_at = elapsed+4.0
+			if float(e.get("bomb_at",0.0)) > 0 and elapsed >= float(e.bomb_at):
+				e.bomb_at = 0.0
+				e.next_ability = elapsed+12.0
+				tower_hp = maxf(0.0,tower_hp-12.0*_signature_scale())
+		else:
+			e.p = Vector2(e.p).move_toward(Vector2.ZERO,float(e.speed)*delta)
+		return true
+	if family == 8:
+		return true
+	if elapsed < float(e.next_ability):
+		return false
+	var living = heroes.filter(func(h): return h.hp > 0 and h.summon == "")
+	var target: Dictionary = {} if living.is_empty() else living[rng.randi_range(0,living.size()-1)]
+	match family:
+		1:
+			var live = enemies.filter(func(a): return a.hp > 0 and a.get("kind","") == "decoy" and a.get("owner",-1) == e.uid).size()
+			for i in range(mini(2,maxi(0,4-live))):
+				var child = _spawn_generated(e,{"hp":3,"damage":0,"speed":0,"attackPeriod":1},"decoy",Vector2(-0.9 if i == 0 else 0.9,0.6))
+				child.expires = elapsed+6.0
+			e.next_ability = elapsed+10.0
+		2:
+			for a in enemies:
+				if a != e and a.hp > 0 and not a.boss and not a.elite and not a.generated and Vector2(a.p).distance_to(e.p) <= 2.4:
+					a.hp = minf(float(a.max_hp),float(a.hp)+3.0*_signature_scale())
+			e.next_ability = elapsed+6.0
+		5:
+			if not target.is_empty():
+				enemy_zones.append({"p":target.p,"radius":1.25,"expires":elapsed+4.0,"dps":_signature_scale()})
+			e.next_ability = elapsed+9.0
+		6:
+			if not target.is_empty():
+				target.control_until = elapsed+3.0
+				target.control_angle = rng.randf()*TAU
+			e.next_ability = elapsed+11.0
+		9:
+			if not target.is_empty():
+				e.p = Vector2(target.p)+Vector2(0.8,0.5)
+				_hit_hero(target,float(e.damage)+7.0*_signature_scale())
+			e.next_ability = elapsed+9.0
+		10:
+			if float(e.get("teleport_at",0.0)) == 0:
+				e.teleport_at = elapsed+0.8
+				e.teleport_hero = target.get("uid",-1)
+			elif elapsed >= float(e.teleport_at):
+				for h in living:
+					if h.uid == e.teleport_hero:
+						var half = FIELD.size/SCALE/2.0-Vector2.ONE
+						h.p = Vector2(rng.randf_range(-half.x,half.x),rng.randf_range(-half.y,half.y))
+						if Vector2(h.p).length() < 2.0:
+							h.p = Vector2(2.0,0.0)
+				e.teleport_at = 0.0
+				e.next_ability = elapsed+10.0
+		_:
+			e.next_ability = INF
+	return false
+
+func _resolve_deaths():
+	# Transform before reward processing, even on a lethal hit.
+	for e in enemies.duplicate():
+		if e.boss and int(e.get("stage",stage)) == 1 and e.hp <= float(e.max_hp)*0.5 and not boss_reward_pending:
+			boss_reward_pending = true
+			enemies.erase(e)
+			for i in range(4):
+				_spawn_generated(e,balance.stages[0].basic,"king-split",Vector2.from_angle(TAU*i/4.0+0.4)*1.25)
+			break
+	for e in enemies.duplicate():
+		if e.hp > 0:
+			continue
+		if e.boss and int(e.get("stage",stage)) == 10 and int(e.get("phase",1)) < 3:
+			e.phase += 1
+			var stats = _scaled(balance.stages[9].boss.phases[int(e.phase)-1])
+			e.hp = stats.hp
+			e.max_hp = stats.hp
+			e.damage = stats.damage
+			e.speed = stats.speed
+			e.period = stats.attackPeriod
+			e.cd = 0.5
+			e.last_hero = ""
+			e.bleeds = []
+			e.doom_marks = []
+			e.no_doom_proc = false
+			boss_rules.init(self,e)
+			continue
+		if e.boss:
+			boss_rules.die(self,e)
+		if e.get("kind","") == "decoy" and not e.get("expired",false):
+			for h in _allies_near(e.p,1.2):
+				_hit_hero(h,1.5*_signature_scale())
+		if e.get("elite",false) and int(e.get("stage",0)) == 8:
+			for i in range(3):
+				_spawn_generated(e,{"hp":6,"damage":2,"speed":1.2,"attackPeriod":1},"skeleton",Vector2.from_angle(TAU*i/3.0))
+		if not e.get("expired",false):
+			_on_enemy_death(e)
+		if not e.get("generated",false):
+			kills += 1
+			if not sandbox and not e.boss and e.get("last_hero","") != "" and heroes_by_id.has(e.last_hero):
+				var id = e.last_hero
+				class_kills[id] = int(class_kills.get(id,0))+1
+			var multiplier = int(balance.economy.renownBossMultiplier) if e.boss else (int(balance.economy.get("renownEliteMultiplier",2)) if e.get("elite",false) else 1)
+			_reward(int(balance.economy.renownByStage[stage-1])*multiplier)
+		enemies.erase(e)
+
 func _physics_process(delta):
 	if mode != "battle" or paused:
 		return
 	elapsed += delta
+	boss_rules.tick(self,delta)
+	for zone in enemy_zones:
+		var active = clampf(float(zone.expires)-(elapsed-delta),0.0,delta)
+		for h in heroes:
+			if h.hp > 0 and Vector2(h.p).distance_to(zone.p) <= float(zone.radius):
+				_hit_hero(h,float(zone.dps)*active)
+	enemy_zones = enemy_zones.filter(func(z): return float(z.expires) > elapsed)
 	totems = totems.filter(func(t): return t.hp > 0 and float(t.expires) > elapsed)
 	for h in heroes:
 		if h.summon != "" and float(h.expires) <= elapsed:
@@ -702,7 +936,7 @@ func _physics_process(delta):
 	if spawned < slots:
 		spawn_clock -= delta
 		if spawn_clock <= 0.0:
-			_spawn(false)
+			_spawn(false,_scheduled_kind(spawned))
 			spawned += 1
 			spawn_clock += _interval()
 	elif enemies.is_empty() and not boss_spawned:
@@ -712,6 +946,12 @@ func _physics_process(delta):
 			boss_spawned = true
 	for h in heroes.duplicate():
 		if h.hp <= 0:
+			continue
+		if float(h.get("root_until",0.0)) > elapsed:
+			continue
+		if float(h.get("control_until",0.0)) > elapsed:
+			var half = FIELD.size/SCALE/2.0-Vector2.ONE
+			h.p = (Vector2(h.p)+Vector2.from_angle(float(h.control_angle))*float(h.base.walk)*delta).clamp(-half,half)
 			continue
 		_hero_special(h,delta)
 		h.cd = maxf(0.0,h.cd-delta)
@@ -730,22 +970,41 @@ func _physics_process(delta):
 			_beam(h,target,delta)
 		elif h.cd <= 0.0:
 			_basic_attack(h,target)
-	for e in enemies:
+	for e in enemies.duplicate():
 		if e.hp <= 0:
 			continue
 		if float(e.get("stun",0.0)) > 0:
 			e.stun = maxf(0.0,float(e.stun)-delta)
 			continue
+		if _enemy_special(e,delta):
+			continue
 		var totem = _totem_target(e.p)
 		var target = totem if not totem.is_empty() else _enemy_target(e.p)
 		var goal = Vector2.ZERO if target.is_empty() else Vector2(target.p)
 		var reach = 1.1 if target.is_empty() else 0.75
+		if not target.is_empty() and totem.is_empty() and not e.boss and not e.elite and not e.generated:
+			if e.stage == 4:
+				reach = 3.0
+			elif e.stage == 7:
+				reach = 3.5
+			elif e.stage == 6 and float(e.get("dash_ready",0.0)) <= elapsed and e.p.distance_to(goal) > reach and e.p.distance_to(goal) <= 2.5:
+				e.p = e.p.move_toward(goal,minf(2.0,e.p.distance_to(goal)-reach+0.02))
+				e.dash_ready = elapsed+5.0
+				_hit_hero(target,float(e.damage))
+				e.cd = e.period
+				continue
 		if e.p.distance_to(goal) > reach:
-			e.p = e.p.move_toward(goal,float(e.speed)*delta*_slow_at(e.p))
+			if e.stage != 1 or e.boss or e.elite or fmod(elapsed+int(e.uid)*0.17,0.8) < 0.36:
+				var hop = 0.8/0.36 if e.stage == 1 and not e.boss and not e.elite else 1.0
+				e.p = e.p.move_toward(goal,float(e.speed)*delta*_slow_at(e.p)*hop)
 		else:
 			e.cd -= delta
+			if e.get("ethereal",false) and e.cd <= 0.25:
+				e.vulnerable_until = elapsed+0.25
 			if e.cd <= 0.0:
-				var amount = float(e.damage)*(0.85 if float(e.get("weak_until",0.0)) > elapsed else 1.0)
+				if e.get("ethereal",false):
+					e.vulnerable_until = elapsed+1.05
+				var amount = float(e.damage)*(0.85 if float(e.get("weak_until",0.0)) > elapsed else 1.0)*(1.5 if float(e.get("ritual_until",0.0)) > elapsed else 1.0)
 				if target.is_empty():
 					tower_hp = maxf(0.0,tower_hp-amount)
 				elif not totem.is_empty():
@@ -769,19 +1028,14 @@ func _physics_process(delta):
 		shot.p = next
 		if consumed or not FIELD.has_point(_screen(next)):
 			shots.remove_at(i)
-	for i in range(enemies.size()-1,-1,-1):
-		var e: Dictionary = enemies[i]
-		if e.hp <= 0.0:
-			_on_enemy_death(e)
-			kills += 1
-			if not sandbox and not e.boss and e.get("last_hero","") != "":
-				var id = e.last_hero
-				class_kills[id] = int(class_kills.get(id,0))+1
-			_reward(int(balance.economy.renownByStage[stage-1])*(int(balance.economy.renownBossMultiplier) if e.boss else 1))
-			enemies.remove_at(i)
+	_resolve_deaths()
 	if tower_hp <= 0.0:
 		_finish(false)
 	elif boss_spawned and enemies.is_empty():
+		if boss_reward_pending:
+			boss_reward_pending = false
+			kills += 1
+			_reward(int(balance.economy.renownByStage[stage-1])*int(balance.economy.renownBossMultiplier))
 		_finish(true)
 	_refresh()
 
@@ -857,8 +1111,15 @@ func _draw():
 				draw_circle(_screen(h.p),15,Color("#9ddaff"),false,2)
 			draw_circle(_screen(h.p),14 if float(h.bear_until) > elapsed else (7 if h.summon != "" else 10),Color(h.base.color))
 			_draw_health(_screen(h.p),float(h.hp)/float(h.base.hp),12)
+	for zone in enemy_zones:
+		draw_circle(_screen(zone.p),float(zone.radius)*SCALE,Color(0.85,0.3,0.15,0.25))
+	for pulse in boss_rules.pulses:
+		draw_circle(_screen(pulse.p),float(pulse.radius)*SCALE,Color("#e5a5d6"),false,2.0)
 	for e in enemies:
-		draw_circle(_screen(e.p),18 if e.boss else 9,Color("#d56a68"))
+		var sig: Dictionary = e.get("signature",{})
+		if not sig.is_empty():
+			draw_circle(_screen(sig.p),float(sig.radius)*SCALE,Color("#e78b9c"),false,2.0)
+		draw_circle(_screen(e.p),18 if e.boss else (13 if e.get("elite",false) else 9),Color("#d56a68"))
 		_draw_health(_screen(e.p),float(e.hp)/float(e.max_hp),14)
 	for shot in shots:
 		draw_circle(_screen(shot.p),4,Color("#f4de89"))
