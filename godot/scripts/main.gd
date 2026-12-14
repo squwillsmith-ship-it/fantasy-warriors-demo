@@ -15,6 +15,9 @@ var reroll_button: Button
 var offer_buttons: Array = []
 var reserve_buttons: Array = []
 var test_merchant_toggle: CheckButton
+var black_market = preload("res://scripts/black_market_preview.gd").new()
+var black_preview_button: Button
+var black_preview_label: Label
 var heroes_by_id: Dictionary = {}
 var rng = RandomNumberGenerator.new()
 var stage = 1
@@ -128,6 +131,11 @@ func _build_ui():
 	test_merchant_toggle.text = "Test all merchant products"
 	test_merchant_toggle.toggled.connect(_toggle_merchant_test)
 	panel.add_child(test_merchant_toggle)
+	black_preview_button = _button(panel,"Preview Black Market",_black_preview_pressed)
+	black_preview_label = Label.new()
+	black_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	black_preview_label.custom_minimum_size.x = 280
+	panel.add_child(black_preview_label)
 	start = _button(panel, "Start attempt", _start_or_continue)
 	pause_button = _button(panel, "Pause", _toggle_pause)
 	_button(panel, "Abandon attempt", _abandon)
@@ -240,12 +248,22 @@ func _prepare():
 	earned = 0
 	boss_spawned = false
 	boss_wait = 0.0
+	black_market.reset()
 	_roll_shop()
 	last_message = "Purchase offers or queue test heroes."
 	_refresh()
 
 func _merchant_enabled() -> bool:
-	return not sandbox or test_merchant
+	return (not sandbox or test_merchant) and not black_market.active
+
+func _black_preview_pressed():
+	if not sandbox or not test_merchant or mode != "prep" or not queue.is_empty():
+		return
+	if black_market.active:
+		black_market.return_to_normal()
+	else:
+		black_market.open_preview(rng)
+	_refresh()
 
 func _roll_shop():
 	var flags = owned.duplicate()
@@ -436,7 +454,7 @@ func _start_or_continue():
 			_save_progress()
 		_prepare()
 		return
-	if mode != "prep" or queue.is_empty() or (campaign_complete and not sandbox):
+	if mode != "prep" or queue.is_empty() or black_market.active or (campaign_complete and not sandbox):
 		return
 	var deployed = queue.filter(func(id): return id != "offer")
 	var result = merchant_rules.resolve([0,0,0,0,0] if sandbox else pity_ledger)
@@ -1333,10 +1351,15 @@ func _refresh():
 	reroll_button.disabled = mode != "prep" or not _merchant_enabled() or not merchant_rules.can_reroll(coins)
 	reroll_button.text = "Reroll (%d free / %d paid)"%[merchant_rules.stock.free,merchant_rules.stock.paid]
 	test_merchant_toggle.disabled = mode != "prep" or not sandbox
+	black_preview_button.visible = sandbox and test_merchant
+	black_preview_button.disabled = mode != "prep" or not queue.is_empty() or black_market.returned
+	black_preview_button.text = "Return to normal merchant" if black_market.active else "Preview Black Market"
+	black_preview_label.visible = black_market.active
+	black_preview_label.text = "BLACK MARKET — preview only\n"+"\n".join(PackedStringArray(black_market.offers))+"\nPrices and purchases pending."
 	for id in upgrade_buttons:
 		var node = _skill_node(id)
 		upgrade_buttons[id].disabled = sandbox or campaign_complete or mode != "prep" or id in owned or renown < _cost(node)
-	start.disabled = mode == "battle" or (mode == "prep" and (queue.is_empty() or (campaign_complete and not sandbox)))
+	start.disabled = mode == "battle" or (mode == "prep" and (queue.is_empty() or black_market.active or (campaign_complete and not sandbox)))
 	start.text = "Continue" if mode == "won" or mode == "lost" else "Start attempt"
 	pause_button.disabled = mode != "battle"
 	pause_button.text = "Resume" if paused else "Pause"
