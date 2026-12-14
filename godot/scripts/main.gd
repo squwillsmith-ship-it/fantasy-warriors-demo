@@ -25,6 +25,10 @@ var queue: Array = []
 var heroes: Array = []
 var enemies: Array = []
 var shots: Array = []
+var traps: Array = []
+var hazards: Array = []
+var pending_hits: Array = []
+var elapsed = 0.0
 var spawned = 0
 var kills = 0
 var boss_spawned = false
@@ -62,7 +66,7 @@ func _ready():
 
 func _build_ui():
 	var title = Label.new()
-	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.1"
+	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.2"
 	title.position = Vector2(24, 14)
 	title.add_theme_font_size_override("font_size", 25)
 	add_child(title)
@@ -103,7 +107,7 @@ func _build_ui():
 	panel.add_child(hero_picker)
 	add_test = _button(panel, "Queue selected test hero", _queue_test)
 	var note = Label.new()
-	note.text = "Aim with mouse or touch. Recruit abilities ported; later specials and full progression pending."
+	note.text = "Aim with mouse or touch. Recruit, Outlaw and Devotion abilities ported; later packs pending."
 	note.custom_minimum_size = Vector2(300, 0)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(note)
@@ -149,6 +153,10 @@ func _prepare():
 	heroes.clear()
 	enemies.clear()
 	shots.clear()
+	traps.clear()
+	hazards.clear()
+	pending_hits.clear()
+	elapsed = 0.0
 	spawned = 0
 	kills = 0
 	earned = 0
@@ -245,7 +253,7 @@ func _start_or_continue():
 		var id = _draw_pack() if queue[i] == "pack" else queue[i]
 		var base: Dictionary = heroes_by_id[id]
 		var angle = TAU * float(i) / float(queue.size())
-		heroes.append({"base":base, "p":Vector2.from_angle(angle)*2.0, "hp":float(base.hp), "cd":0.0,"charge":0.0})
+		heroes.append({"base":base, "p":Vector2.from_angle(angle)*2.0, "hp":float(base.hp), "cd":0.0,"charge":0.0,"uid":i+1,"combo":0,"shield":0.0,"shield_until":0.0,"frenzy_until":0.0,"invisible_until":0.0,"blessing_until":0.0,"sanctuary_until":0.0,"sanctuary_tick":0.0})
 	mode = "battle"
 	spawn_clock = 0.0
 	shot_clock = 0.0
@@ -311,9 +319,9 @@ func _nearby(origin: Vector2, radius: float) -> Array:
 	result.sort_custom(func(a,b): return origin.distance_squared_to(a.p) < origin.distance_squared_to(b.p))
 	return result
 
-func _recruit_special(h: Dictionary, delta: float):
+func _hero_special(h: Dictionary, delta: float):
 	var id: String = h.base.id
-	if not id in ["knight","archer","mage"]:
+	if not id in ["knight","archer","mage","hunter","barbarian","rogue","paladin","nun","priest"]:
 		return
 	var spec: Dictionary = balance.abilities[id]
 	var limit = float(spec.get("chargeSeconds",balance.combat.specialChargeSeconds))
@@ -321,7 +329,7 @@ func _recruit_special(h: Dictionary, delta: float):
 	if h.charge < limit:
 		return
 	var target = _nearest(h.p,enemies,maxf(float(balance.combat.acquisitionRange),maxf(float(h.base.range),5.0)))
-	if target.is_empty():
+	if target.is_empty() and not id in ["paladin","nun","priest"]:
 		return
 	match id:
 		"knight":
@@ -348,12 +356,170 @@ func _recruit_special(h: Dictionary, delta: float):
 					if not e in used:
 						current = e
 						break
+		"hunter":
+			traps.append({"p":target.p,"radius":float(spec.trapRadius),"until":elapsed+float(spec.trapDurationSeconds),"slow":float(spec.trapSlowMultiplier)})
+		"barbarian":
+			h.frenzy_until = elapsed+float(spec.frenzyDurationSeconds)
+		"rogue":
+			h.invisible_until = elapsed+float(spec.invisibilityDurationSeconds)
+		"paladin":
+			var allies = _allies_near(h.p,float(spec.shieldRadius))
+			if allies.is_empty():
+				return
+			for ally in allies:
+				var shield = float(ally.base.hp)*0.20
+				if shield >= float(ally.shield):
+					ally.shield = shield
+					ally.shield_until = elapsed+float(spec.shieldDurationSeconds)
+		"nun":
+			var candidates = _allies_near(h.p,float(spec.sanctuaryEligibilityRadius))
+			if not bool(spec.sanctuarySelfHealingAllowed):
+				candidates.erase(h)
+			if not candidates.any(func(a): return a.hp < float(a.base.hp)-0.001):
+				return
+			h.sanctuary_until = elapsed+float(spec.sanctuaryLifetimeSeconds)
+			h.sanctuary_tick = 0.0
+		"priest":
+			var allies = _allies_near(h.p,float(spec.blessingRadius))
+			if allies.is_empty():
+				return
+			for ally in allies:
+				ally.blessing_until = elapsed+float(spec.blessingDurationSeconds)
 	h.charge = 0.0
 	last_message = str(h.base.name)+" cast "+str(spec.name)
+
+func _allies_near(origin: Vector2, radius: float) -> Array:
+	return heroes.filter(func(h): return h.hp > 0 and origin.distance_to(h.p) <= radius)
+
+func _heal(h: Dictionary, amount: float):
+	if h.hp > 0:
+		h.hp = minf(float(h.base.hp),float(h.hp)+maxf(0.0,amount))
+
+func _hit_hero(h: Dictionary, amount: float):
+	if h.hp <= 0 or amount <= 0:
+		return
+	if float(h.shield_until) <= elapsed:
+		h.shield = 0.0
+	var absorbed = minf(float(h.shield),amount)
+	h.shield -= absorbed
+	h.hp = maxf(0.0,float(h.hp)-amount+absorbed)
+
+func _enemy_target(origin: Vector2) -> Dictionary:
+	return _nearest(origin,heroes.filter(func(h): return float(h.invisible_until) <= elapsed),float(balance.combat.enemyHeroDetection))
+
+func _slow_at(p: Vector2) -> float:
+	var mult = 1.0
+	for trap in traps:
+		if float(trap.until) > elapsed and p.distance_to(trap.p) <= float(trap.radius):
+			mult = minf(mult,float(trap.slow))
+	return mult
+
+func _bleed(target: Dictionary, h: Dictionary):
+	if target.hp <= 0:
+		return
+	var effects: Array = target.get("bleeds",[])
+	effects = effects.filter(func(b): return b.owner != h.uid)
+	effects.append({"owner":h.uid,"left":3.0,"clock":0.0,"damage":float(h.base.damage)*0.25/6.0})
+	target.bleeds = effects
+
+func _basic_attack(h: Dictionary, target: Dictionary):
+	var id: String = h.base.id
+	var damage = float(h.base.damage)
+	if float(h.blessing_until) > elapsed:
+		damage *= 1.0+float(balance.abilities.priest.blessingDamageBonus)
+	match id:
+		"mage":
+			_damage(target,damage,id)
+			var nearby = _nearby(target.p,1.05).filter(func(e): return e != target)
+			for i in range(mini(4,nearby.size())):
+				_damage(nearby[i],float(h.base.damage)*0.60,id)
+		"hunter":
+			_damage(target,damage,id)
+			_bleed(target,h)
+		"barbarian":
+			var direction = (Vector2(target.p)-Vector2(h.p)).normalized()
+			_damage(target,damage,id)
+			var count = 1
+			for e in _nearby(h.p,1.3):
+				if count >= 4:
+					break
+				if e != target and direction.dot((Vector2(e.p)-Vector2(h.p)).normalized()) >= cos(deg_to_rad(50.0)):
+					_damage(e,damage*0.7,id)
+					count += 1
+		"rogue":
+			h.combo = (int(h.combo)+1)%2
+			_damage(target,damage,id)
+		"paladin":
+			_damage(target,damage,id)
+			hazards.append({"p":target.p,"left":2.0,"clock":0.0,"radius":1.1,"dps":float(h.base.damage)*0.3/2.0,"hero":id})
+		"nun":
+			h.combo = (int(h.combo)+1)%3
+			_damage(target,damage,id)
+			if int(h.combo) == 0 and not target.boss:
+				var half = FIELD.size/SCALE/2.0-Vector2.ONE*0.8
+				var pushed = Vector2(target.p)+(Vector2(target.p)-Vector2(h.p)).normalized()*0.45
+				target.p = pushed.clamp(-half,half)
+		"priest":
+			for k in range(1,4):
+				pending_hits.append({"at":elapsed+k*0.3,"target":target,"damage":damage/3.0,"hero":id})
+		_:
+			_damage(target,damage,id)
+	var rate = float(h.base.speed)
+	if id == "barbarian" and float(h.frenzy_until) > elapsed:
+		rate *= float(balance.abilities.barbarian.frenzyAttackSpeedMultiplier)
+	h.cd = 1.0/maxf(0.01,rate)
+
+func _step_effects(delta: float):
+	# Delayed hits retain source credit even if their caster has died.
+	for i in range(pending_hits.size()-1,-1,-1):
+		var hit: Dictionary = pending_hits[i]
+		if float(hit.at) <= elapsed:
+			_damage(hit.target,float(hit.damage),hit.hero)
+			pending_hits.remove_at(i)
+	for e in enemies:
+		for b in e.get("bleeds",[]):
+			var active = minf(delta,float(b.left))
+			b.left -= active
+			b.clock += active
+			while float(b.clock)+0.000001 >= 0.5:
+				b.clock -= 0.5
+				_damage(e,float(b.damage),"hunter")
+		e.bleeds = e.get("bleeds",[]).filter(func(b): return float(b.left) > 0.000001)
+	for zone in hazards:
+		var active = minf(delta,float(zone.left))
+		zone.left -= active
+		zone.clock += active
+		while float(zone.clock)+0.000001 >= 0.25:
+			zone.clock -= 0.25
+			for e in _nearby(zone.p,float(zone.radius)):
+				_damage(e,float(zone.dps)*0.25,zone.hero)
+	hazards = hazards.filter(func(z): return float(z.left) > 0.000001)
+	traps = traps.filter(func(t): return float(t.until) > elapsed)
+	# Sanctuary follows its living owner, and overlapping healing never stacks.
+	var spec: Dictionary = balance.abilities.nun
+	var heals: Dictionary = {}
+	var tick = float(spec.sanctuaryTickIntervalSeconds)
+	for h in heroes:
+		if h.hp <= 0 or float(h.sanctuary_until) <= elapsed-delta:
+			continue
+		h.sanctuary_tick += minf(delta,maxf(0.0,float(h.sanctuary_until)-(elapsed-delta)))
+		var ticks = int(floor((float(h.sanctuary_tick)+0.000001)/tick))
+		if ticks <= 0:
+			continue
+		h.sanctuary_tick -= ticks*tick
+		for a in _allies_near(h.p,float(spec.sanctuaryRadius)):
+			if a == h and not bool(spec.sanctuarySelfHealingAllowed):
+				continue
+			heals[a.uid] = maxf(float(heals.get(a.uid,0.0)),float(spec.sanctuaryHealPerSecond)*tick*ticks)
+	for h in heroes:
+		if heals.has(h.uid):
+			_heal(h,float(heals[h.uid]))
 
 func _physics_process(delta):
 	if mode != "battle" or paused:
 		return
+	elapsed += delta
+	_step_effects(delta)
 	var slots = int(_stage_data().slots)
 	if spawned < slots:
 		spawn_clock -= delta
@@ -369,7 +535,7 @@ func _physics_process(delta):
 	for h in heroes:
 		if h.hp <= 0:
 			continue
-		_recruit_special(h,delta)
+		_hero_special(h,delta)
 		h.cd = maxf(0.0,h.cd-delta)
 		var target = _nearest(h.p,enemies,FIELD.size.length()/SCALE/2.0)
 		if target.is_empty():
@@ -378,30 +544,25 @@ func _physics_process(delta):
 		if distance > float(h.base.range):
 			h.p = h.p.move_toward(target.p,float(h.base.walk)*delta)
 		elif h.cd <= 0.0:
-			_damage(target,float(h.base.damage),h.base.id)
-			if h.base.id == "mage":
-				var nearby = _nearby(target.p,1.05).filter(func(e): return e != target)
-				for i in range(mini(4,nearby.size())):
-					_damage(nearby[i],float(h.base.damage)*0.60,h.base.id)
-			h.cd = 1.0/maxf(0.01,float(h.base.speed))
+			_basic_attack(h,target)
 	for e in enemies:
 		if e.hp <= 0:
 			continue
 		if float(e.get("stun",0.0)) > 0:
 			e.stun = maxf(0.0,float(e.stun)-delta)
 			continue
-		var target = _nearest(e.p,heroes,float(balance.combat.enemyHeroDetection))
+		var target = _enemy_target(e.p)
 		var goal = Vector2.ZERO if target.is_empty() else Vector2(target.p)
 		var reach = 1.1 if target.is_empty() else 0.75
 		if e.p.distance_to(goal) > reach:
-			e.p = e.p.move_toward(goal,float(e.speed)*delta)
+			e.p = e.p.move_toward(goal,float(e.speed)*delta*_slow_at(e.p))
 		else:
 			e.cd -= delta
 			if e.cd <= 0.0:
 				if target.is_empty():
 					tower_hp = maxf(0.0,tower_hp-float(e.damage))
 				else:
-					target.hp -= float(e.damage)
+					_hit_hero(target,float(e.damage))
 				e.cd += float(e.period)
 	shot_clock -= delta
 	if shot_clock <= 0.0:
@@ -486,8 +647,16 @@ func _draw():
 	draw_rect(FIELD,Color("#a89973"),false,2)
 	draw_circle(FIELD.get_center(),24,Color("#cab480"))
 	draw_line(FIELD.get_center(),FIELD.get_center()+aim*35,Color.WHITE,2)
+	for trap in traps:
+		draw_circle(_screen(trap.p),float(trap.radius)*SCALE,Color("#cba95b"),false,2.0)
+	for zone in hazards:
+		draw_circle(_screen(zone.p),float(zone.radius)*SCALE,Color(0.85,0.7,0.2,0.20))
 	for h in heroes:
 		if h.hp > 0:
+			if float(h.sanctuary_until) > elapsed:
+				draw_circle(_screen(h.p),float(balance.abilities.nun.sanctuaryRadius)*SCALE,Color(0.6,0.85,0.65,0.2))
+			if float(h.shield) > 0 and float(h.shield_until) > elapsed:
+				draw_circle(_screen(h.p),15,Color("#9ddaff"),false,2)
 			draw_circle(_screen(h.p),10,Color(h.base.color))
 			_draw_health(_screen(h.p),float(h.hp)/float(h.base.hp),12)
 	for e in enemies:
