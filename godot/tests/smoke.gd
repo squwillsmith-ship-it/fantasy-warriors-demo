@@ -539,7 +539,7 @@ func _run():
 	check(is_equal_approx(float(upgraded.hp),float(game.heroes_by_id.knight.hp)*1.5),"Hero health applied additively")
 	game._purchase("O-1-K-A1")
 	check(game.renown == old_renown-10,"Duplicate node purchase rejected")
-	check(game.progression.check(game,"O-1-K-A2") == "Effect pending","Unported combat effect cannot charge Renown")
+	check(game.progression.check(game,"O-3-P-A2") == "Effect pending","Unported combat effect cannot charge Renown")
 	check(not game.progression.can_gateway(game,1),"Stage clear required for next pack")
 	game.run_highest = 1
 	game._open_gateway(1)
@@ -572,6 +572,97 @@ func _run():
 	old_renown = game.renown
 	game._purchase("O-1-G2")
 	check(game.renown == old_renown and not "O-1-G2" in game.owned,"Progression edits blocked after shop purchase")
+	# Early-pack upgrade fixtures use isolated ownership, no campaign purchase shortcuts.
+	game._prepare()
+	game._toggle_test(true)
+	game.owned.clear()
+	game.legacy_owned.clear()
+	game.test_spell_nodes.clear()
+	game.test_prestige = 0
+	game.stage = 1
+	game._test_stage_changed(0)
+	for i in range(6):
+		game.hero_picker.select(i)
+		game._queue_test()
+	game._start_or_continue()
+	knight = game.heroes[0]
+	var archer: Dictionary = game.heroes[1]
+	var mage: Dictionary = game.heroes[2]
+	hunter = game.heroes[3]
+	barbarian = game.heroes[4]
+	rogue = game.heroes[5]
+	for h in game.heroes:
+		h.p = Vector2.ZERO
+	game.enemies.clear()
+	enemy = game._spawn(false)
+	enemy.p = Vector2(1,0)
+	enemy.hp = 1000.0
+	enemy.max_hp = 1000.0
+	second = game._spawn(false)
+	second.p = Vector2(1,0.2)
+	second.hp = 1000.0
+	second.max_hp = 1000.0
+	game.test_spell_nodes = ["R-KNI-B"]
+	knight.hp = 100.0
+	for i in range(5):
+		game._hit_hero(knight,2.0)
+	check(is_equal_approx(float(knight.hp),91.0),"Knight every fifth incoming hit reduced")
+	game.test_spell_nodes = ["O-1-K-A2","O-1-K-A3","O-1-K-A4","O-1-K-A5","V2-KNI-01"]
+	game.rng.seed = 1234
+	knight.hp = 100.0
+	var old_enemy_hp = float(enemy.hp)
+	for i in range(40):
+		game._hit_hero(knight,0.1,false,enemy)
+	check(enemy.hp < old_enemy_hp and knight.charge > 0,"Knight block retaliates and charges")
+	game.test_spell_nodes = ["R-ARC-B","R-ARC-D","V2-ARC-02"]
+	archer.basic_count = 3
+	old_enemy_hp = float(enemy.hp)
+	game._basic_attack(archer,enemy)
+	check(is_equal_approx(float(enemy.hp),old_enemy_hp-float(archer.base.damage)*1.5),"Archer fourth arrow bonus")
+	old_enemy_hp = float(enemy.hp)
+	game._basic_attack(archer,enemy)
+	check(is_equal_approx(float(enemy.hp),old_enemy_hp-float(archer.base.damage)*1.75) and game.early_upgrades.own(enemy,archer,"arrow_bleed").size() == 1,"Archer fifth arrow and bleed")
+	game.test_spell_nodes = ["O-1-MG-A2","O-1-MG-A4","O-1-MG-A5"]
+	game._basic_attack(mage,enemy)
+	check(game.early_upgrades.burning(enemy),"Mage ignition")
+	old_enemy_hp = float(enemy.hp)
+	game._basic_attack(mage,enemy)
+	check(is_equal_approx(float(enemy.hp),old_enemy_hp-float(mage.base.damage)*1.5),"Mage combustion")
+	enemy.hp = 0.0
+	old_enemy_hp = float(second.hp)
+	game._on_enemy_death(enemy)
+	check(is_equal_approx(float(second.hp),old_enemy_hp-float(mage.base.damage)*0.5),"Mage death burst")
+	game.enemies.erase(enemy)
+	game.test_spell_nodes = ["O-2-H-A2","O-2-H-A3","O-2-H-A4"]
+	for i in range(4):
+		game._bleed(second,hunter)
+	check(second.bleeds.size() == 3,"Hunter three-stack cap")
+	old_enemy_hp = float(second.hp)
+	game._step_effects(0.5)
+	check(float(second.hp) < old_enemy_hp-float(hunter.base.damage)*0.25/6.0*3.0,"Hunter enhanced stacked ticks")
+	game.test_spell_nodes = ["O-2-B-A3","O-2-B-A4","O-2-B-B3","O-2-B-B4","O-2-B-B5"]
+	barbarian.basic_count = 2
+	barbarian.hp = float(barbarian.base.hp)-10.0
+	barbarian.frenzy_until = game.elapsed+5.0
+	var old_health = float(barbarian.hp)
+	old_enemy_hp = float(second.hp)
+	game._basic_attack(barbarian,second)
+	check(is_equal_approx(float(second.hp),old_enemy_hp-float(barbarian.base.damage)*2.0),"Barbarian third cleave double damage")
+	check(float(barbarian.hp) > old_health,"Barbarian damage lifesteal")
+	old_health = float(barbarian.hp)
+	game._hit_hero(barbarian,4.0)
+	check(is_equal_approx(float(barbarian.hp),old_health-3.0),"Frenzy incoming reduction")
+	game.test_spell_nodes = ["O-2-R-A2","O-2-R-A4","O-2-R-A5","O-2-R-B5"]
+	rogue.invisible_until = game.elapsed+5.0
+	for i in range(3):
+		game._basic_attack(rogue,second)
+	check(game.early_upgrades.own(second,rogue,"poison").size() == 6,"Smoke applies two poison stacks, six cap")
+	old_enemy_hp = float(second.hp)
+	game._basic_attack(rogue,second)
+	check(game.early_upgrades.own(second,rogue,"poison").size() == 2 and float(second.hp) < old_enemy_hp-float(rogue.base.damage)*3.0,"Poison overload consumes six stacks")
+	for node in game.progression.nodes:
+		if node.begins_with("O-1-K-") or node.begins_with("O-2-R-"):
+			check(game.progression.supported(node),"Early branch enabled "+node)
 	game.enemies.clear()
 	game.queue_free()
 	if failures.is_empty():
