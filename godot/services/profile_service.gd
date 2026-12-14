@@ -64,12 +64,13 @@ static func _save_progress(g):
 		return
 	g._flush_progress()
 
-static func _flush_progress(g):
+static func _flush_progress(g,background: bool = false):
 	g.save_dirty = false
 	if g.sandbox or g.verification_mode:
 		return
 	var payload = {"schema": 1, "stage": mini(10,g.stage+1) if g.mode == "won" and not g.campaign_complete and not g._endless_active() else g.stage, "renown": g.renown,"owned":g.owned,"class_kills":g.class_kills,"campaign_complete":g.campaign_complete,"attempted_stages":g.attempted_stages,"pity":g.pity_ledger,"pack_opens":g.pack_opens,"gateways":g.gateways,"run_highest":g.run_highest,"prestige":g.prestige,"shards":g.shards,"legacy_owned":g.legacy_owned,"knowledge_remainder":g.knowledge_remainder,"renown_carry":g.renown_carry,"run_clears":g.run_clears,"discovered_heroes":g.discovered_heroes,"owned_skins":g.owned_skins,"skin_streak":g.skin_streak,"endless_wave":g.endless_wave,"endless_best":g.endless_best,"endless_seconds":g.endless_seconds,"endless_last":g.endless_last,"endless_battle":g._endless_active() and g.mode == "battle","pending_theft":g.pending_theft,"run_kills":g.run_kills,"pending_bounty":g.pending_bounty,"black_pending":g.black_pending,"preparation":g._preparation_snapshot(),"commission":g.commission,"spell_loadout":g.spell_loadout}
-	if not g.save_io.write(g.save_path,payload):
+	var ok = g.save_io.submit(g.save_path,payload) if background and g.mode=="battle" else g.save_io.write(g.save_path,payload)
+	if not ok:
 		if not g.save_failed:
 			push_warning("Campaign save could not be written. Previous valid save retained.")
 		g.save_failed = true
