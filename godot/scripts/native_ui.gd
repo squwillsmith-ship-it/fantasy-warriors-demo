@@ -8,8 +8,10 @@ var right_shop: VBoxContainer
 var right_lab: VBoxContainer
 var right_battle: VBoxContainer
 var right_common: VBoxContainer
+var right_meta: VBoxContainer
+var collection_selected = ""
 var nav: Dictionary = {}
-var page = "Campaign"
+var page = "Home"
 var old_mode = ""
 var last_key = ""
 var title_label: Label
@@ -104,7 +106,7 @@ func build(game):
 	root.add_child(header)
 	title_label = label(header,"FANTASY WARRIORS",23,GOLD)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for name in ["Campaign","Merchant","Skill tree","Collection","Developer"]:
+	for name in ["Home","Campaign","Merchant","Skill tree","Collection","Developer"]:
 		nav[name] = button(header,name,show_page.bind(name))
 	g.status.reparent(root,false)
 	g.status.position = Vector2(24,59)
@@ -149,9 +151,12 @@ func build(game):
 		c.reparent(right_shop,false)
 	for c in g.black_product_buttons:
 		c.reparent(right_shop,false)
-	g.prestige_button.reparent(right_shop,false)
-	g.endless_button.reparent(right_shop,false)
-	g.skin_button.reparent(right_shop,false)
+	right_meta = VBoxContainer.new()
+	rail.add_child(right_meta)
+	label(right_meta,"PROGRESSION",16,GOLD)
+	g.prestige_button.reparent(right_meta,false)
+	g.endless_button.reparent(right_meta,false)
+	g.skin_button.reparent(right_meta,false)
 	right_battle = VBoxContainer.new()
 	rail.add_child(right_battle)
 	label(right_battle,"SPELLS",17,GOLD)
@@ -175,7 +180,7 @@ func build(game):
 	body = Control.new()
 	body.size = g.FIELD.size
 	overlay.add_child(body)
-	show_page("Campaign")
+	show_page("Home")
 func enable_test():
 	if g.sandbox and g.mode=="prep":
 		g.test_spell_nodes = g.progression.nodes.keys()
@@ -203,11 +208,21 @@ func stage_name(i: int) -> String:
 func rebuild():
 	clear(body)
 	match page:
+		"Home": build_home()
 		"Campaign": build_map()
 		"Merchant": build_merchant()
 		"Skill tree": build_tree()
 		"Collection": build_collection()
 		"Developer": build_lab()
+func build_home():
+	art(body,"title",Rect2(0,0,780,520),0.66)
+	var menu = box(body,Vector2(28,255),Vector2(345,250))
+	label(menu,"FANTASY WARRIORS",28,GOLD)
+	label(menu,"Native design v1.21 · interim artwork",14)
+	button(menu,"Continue campaign",show_page.bind("Campaign"))
+	button(menu,"Hero collection",show_page.bind("Collection"))
+	button(menu,"Developer lab",show_page.bind("Developer"))
+	label(menu,"Prestige %d · Stage %d · %d Renown"%[g.prestige,g.stage,g.renown],15)
 func build_map():
 	art(body,"map",Rect2(0,0,780,380),0.8)
 	var route = Line2D.new()
@@ -363,6 +378,28 @@ func build_tree():
 		label(detail,"Select a tile to inspect the upgrade.",16,MUTED)
 func build_collection():
 	var top = box(body,Vector2(14,10),Vector2(750,500))
+	if collection_selected!="" and collection_selected in g.discovered_heroes:
+		var h: Dictionary = g.heroes_by_id[collection_selected]
+		button(top,"Back to collection",select_collection.bind(""))
+		label(top,str(h.name),24,GOLD)
+		var portrait = TextureRect.new()
+		portrait.custom_minimum_size.y = 150
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait.texture = g.native_art.portrait(h.id)
+		top.add_child(portrait)
+		label(top,"Base HP %s · Damage %s · Attack rate %s"%[h.hp,h.damage,h.speed],17)
+		label(top,"Skins · battlefield rolls use unlocked variants only",17,GOLD)
+		var rows = HBoxContainer.new()
+		top.add_child(rows)
+		for variant in g.campaign.VARIANTS:
+			var owned = variant.key=="default" or (str(h.id)+":"+str(variant.key)) in g.owned_skins
+			var col = VBoxContainer.new()
+			col.custom_minimum_size.x = 135
+			rows.add_child(col)
+			label(col,str(variant.key).capitalize(),15,GOLD if owned else MUTED)
+			label(col,("Unlocked · x%.1f"%float(variant.multiplier)) if owned else "Locked",13)
+		return
 	label(top,"HERO COLLECTION  ·  %d / 15 discovered"%g.discovered_heroes.size(),21,GOLD)
 	label(top,"%d skins unlocked · duplicate protection %d / 3"%[g.owned_skins.size(),g.skin_streak],15)
 	var scroll = ScrollContainer.new()
@@ -392,6 +429,10 @@ func build_collection():
 		label(col,("Base + "+str(owned.size())+" skins") if known else "Open its pack",12,MUTED)
 		if known:
 			card.tooltip_text = "HP %s · Damage %s · %s"%[h.hp,h.damage,", ".join(PackedStringArray(owned))]
+			button(col,"View",select_collection.bind(h.id))
+func select_collection(id: String):
+	collection_selected = id
+	rebuild()
 func build_lab():
 	art(body,"title",Rect2(0,0,780,520),0.22)
 	var info = box(body,Vector2(24,24),Vector2(728,450))
@@ -462,7 +503,9 @@ func refresh():
 	for name in nav:
 		nav[name].disabled = g.mode=="battle"
 		nav[name].modulate = GOLD if name==page else Color.WHITE
-	right_shop.visible = page!="Developer" and g.mode=="prep"
+	right_shop.visible = page=="Merchant" and g.mode=="prep"
+	right_meta.visible = page in ["Campaign","Merchant","Collection"] and g.mode=="prep"
+	g.start.visible = g.mode!="prep" or page in ["Merchant","Developer"]
 	right_lab.visible = page=="Developer" and g.mode=="prep"
 	right_battle.visible = g.mode=="battle" or page=="Merchant"
 	g.pause_button.visible = g.mode=="battle"
@@ -474,6 +517,12 @@ func refresh():
 		var alive = g.heroes.filter(func(h): return h.hp>0 and h.summon=="").size()
 		var captured = g.heroes.filter(func(h): return not h.get("capture",{}).is_empty()).size()
 		hero_status.text = "Tower: %d / %d HP\nLiving warriors: %d\nCaptured: %d\nDefeated: %d / %d\nRenown earned: %d\nTime: %02d:%02d"%[ceil(g.tower_hp),ceil(g._tower_max()),alive,captured,g.scheduled_kills,g._wave_slots(),g.earned,int(g.elapsed/60),int(g.elapsed)%60]
+		for e in g.enemies:
+			if e.boss and e.hp>0:
+				hero_status.text += "\nBOSS · %d / %d HP"%[ceil(e.hp),ceil(e.max_hp)]
+		for h in g.heroes:
+			if h.summon=="" and (h.hp>0 or not h.get("capture",{}).is_empty()):
+				hero_status.text += "\n"+str(h.base.name)+" · "+("%d HP"%ceil(h.hp) if h.hp>0 else "CAPTURED")
 	else:
 		hero_status.text = "Equip available spells before battle."
 		var key = str([page,g.stage,g.mode,g.coins,g.owned,g.legacy_owned,g.discovered_heroes,g.owned_skins,g.renown,g.shards,g.queue,g.merchant_rules.stock.get("offers",[]),g.black_market.active,g.run_kills,g.class_kills,g.prestige,g.test_spell_nodes.size()])
