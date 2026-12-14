@@ -7,6 +7,7 @@ signal tree_changed
 signal hud_changed
 signal frame_changed
 signal visual_event(kind: String,p: Vector2,data: Dictionary)
+var visual_events_enabled: bool = false
 
 const FIELD = Rect2(24, 108, 780, 520)
 const SCALE = 26.0
