@@ -12,6 +12,8 @@ func _run():
 	world.verification_mode = true
 	world.simulation_mode = true
 	check(world.initialize_catalogue(),"Standalone catalogue")
+	for hero in world.balance.heroes:
+		check(ResourceLoader.exists("res://combat/heroes/"+str(hero.id)+".gd"),"Dedicated class module "+str(hero.id))
 	world.rng.seed = 4197
 	world.initialize_session()
 	check(world.mode=="prep" and world.coins==2 and world._slot_cap()==1,"Headless initial state")
