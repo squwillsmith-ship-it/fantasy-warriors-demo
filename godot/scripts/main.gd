@@ -5,6 +5,7 @@ const SCALE = 26.0
 const SAVE_PATH = "user://native_migration_v1.json"
 var catalog: Dictionary
 var progression = preload("res://scripts/progression_rules.gd").new()
+var early_upgrades = preload("res://scripts/recruit_outlaw_upgrades.gd").new()
 var gateways: Array = []
 var run_highest = 0
 var shards = 0.0
@@ -108,7 +109,7 @@ func _ready():
 
 func _build_ui():
 	var title = Label.new()
-	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.7"
+	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.8"
 	title.position = Vector2(24, 14)
 	title.add_theme_font_size_override("font_size", 25)
 	add_child(title)
@@ -684,21 +685,29 @@ func _nearest(origin: Vector2, group: Array, limit: float) -> Dictionary:
 			best = item
 	return best
 
-func _damage(e: Dictionary, amount: float, hero_id: String):
+func _damage(e: Dictionary, amount: float, hero_id: String, owner: int = -1, kind: String = "direct") -> float:
 	if e.hp <= 0 or amount <= 0:
-		return
+		return 0.0
 	if bool(e.get("ethereal",false)) and float(e.get("vulnerable_until",0.0)) <= elapsed:
-		return
+		return 0.0
 	if bool(e.get("first_shield",false)):
 		e.first_shield = false
-		return
+		return 0.0
 	if int(e.get("stage",0)) == 10 and not e.boss and not e.get("elite",false) and not e.get("generated",false):
 		var nearby = enemies.filter(func(a): return a != e and a.hp > 0 and int(a.get("stage",0)) == 10 and not a.boss and not a.get("elite",false) and not a.get("generated",false) and Vector2(a.p).distance_to(e.p) <= 1.7)
-		amount *= 1.0-minf(0.4,0.1*nearby.size())
+		amount *= 1.0-minf(0.4,0.1*nearby.size())*(0.75 if kind == "hunterBleed" and _owns("V2-HUN-01") else 1.0)
 	if e.boss and hero_id != "" and _owns("O-5-G2"):
 		amount *= 1.25
+	var actual = minf(float(e.hp),amount)
 	e.hp -= amount
 	e.last_hero = hero_id
+	e.last_owner = owner
+	e.last_kind = kind
+	if hero_id != "" and kind == "direct":
+		var hits: Dictionary = e.get("direct_hits",{})
+		hits[owner if owner >= 0 else hero_id] = elapsed
+		e.direct_hits = hits
+	return actual
 
 func _nearby(origin: Vector2, radius: float) -> Array:
 	var result: Array = []
@@ -730,10 +739,21 @@ func _hero_special(h: Dictionary, delta: float):
 					_damage(e,float(h.base.damage)*0.5,id)
 			if _owns("O-1-K-B5"):
 				h.bash_strikes = 2
+			if _owns("R-KNI-D"):
+				early_upgrades.shield(self,h,float(h.base.hp)*0.15,4)
+			if _owns("V2-KNI-02") and (int(h.get("casts",0))+1)%3 == 0:
+				for ally in heroes:
+					if ally.uid != h.uid and ally.hp > 0 and ally.summon == "":
+						ally.banner_until = elapsed+5.0
 		"archer":
 			var nearby = _nearby(target.p,float(spec.volleyRadius))
 			for i in range(mini(nearby.size(),int(spec.volleyArrowCount))):
-				_damage(nearby[i],float(spec.volleyDamage),id)
+				var e: Dictionary = nearby[i]
+				var crossfire = _owns("V2-ARC-01") and e.get("direct_hits",{}).keys().any(func(owner): return owner != h.uid and elapsed-float(e.direct_hits[owner]) <= 2.0)
+				var damage = float(spec.volleyDamage)*(2.0 if _owns("O-1-A-B5") and early_upgrades.crit(self) else 1.0)*(1.5 if crossfire else 1.0)
+				_damage(e,damage,id,h.uid)
+				if _owns("O-1-A-B4"):
+					early_upgrades.status(e,h,"volley_bleed",damage*0.5,3)
 		"mage":
 			var current = target
 			var used: Array = []
@@ -743,18 +763,27 @@ func _hero_special(h: Dictionary, delta: float):
 					break
 				used.append(current)
 				var origin = current.p
-				_damage(current,float(spec.chainDamage)*multipliers[i],id)
+				_damage(current,float(spec.chainDamage)*multipliers[i]*(2.0 if _owns("O-1-MG-B4") and (int(h.get("casts",0))+1)%3 == 0 else 1.0)*(1.5 if _owns("O-1-MG-B5") and early_upgrades.burning(current) else 1.0),id,h.uid)
 				current = {}
 				for e in _nearby(origin,float(spec.chainJumpRange)):
 					if not e in used:
 						current = e
 						break
+			if _owns("V2-MAG-02"):
+				h.furnace_shots = 2
 		"hunter":
-			traps.append({"p":target.p,"radius":float(spec.trapRadius),"until":elapsed+float(spec.trapDurationSeconds),"slow":float(spec.trapSlowMultiplier)})
+			traps.append({"p":target.p,"radius":float(spec.trapRadius),"until":elapsed+float(spec.trapDurationSeconds),"slow":float(spec.trapSlowMultiplier),"owner":h.uid,"seen":[]})
 		"barbarian":
 			h.frenzy_until = elapsed+float(spec.frenzyDurationSeconds)
+			h.frenzy_active = true
+			h.frenzy_attacks = 0
+			h.frenzy_kills = 0
+			h.frenzy_extra = 0.0
 		"rogue":
 			h.invisible_until = elapsed+float(spec.invisibilityDurationSeconds)
+			h.smoke_active = true
+			h.smoke_heals = 0
+			h.smoke_targets = []
 		"paladin":
 			var allies = _allies_near(h.p,float(spec.shieldRadius))
 			if allies.is_empty():
@@ -806,6 +835,7 @@ func _hero_special(h: Dictionary, delta: float):
 			if count == 0:
 				return
 	h.charge = 0.0
+	h.casts = int(h.get("casts",0))+1
 	last_message = str(h.base.name)+" cast "+str(spec.name)
 
 func _allies_near(origin: Vector2, radius: float) -> Array:
@@ -818,6 +848,7 @@ func _heal(h: Dictionary, amount: float):
 func _hit_hero(h: Dictionary, amount: float, linked: bool = false, source: Dictionary = {}):
 	if h.hp <= 0 or amount <= 0 or float(h.get("rescue_until",0.0)) > elapsed:
 		return
+	amount = early_upgrades.incoming(self,h,amount,source)
 	if h.base.id == "druid" and float(h.bear_until) > elapsed:
 		amount *= 0.60 if _owns("O-4-D-B5") else 0.85
 	if h.base.id == "dragonkin" and _owns("O-5-DR-A4"):
@@ -906,6 +937,7 @@ func _beam(h: Dictionary, target: Dictionary, delta: float):
 		_damage(target,float(h.base.damage)*float(h.base.speed)*interval*mini(ticks,8)*mult,"necromancer")
 
 func _on_enemy_death(e: Dictionary):
+	early_upgrades.death(self,e)
 	if not bool(e.get("no_doom_proc",false)):
 		for mark in e.get("doom_marks",[]):
 			if float(mark.until) <= elapsed or not heroes.any(func(h): return h.uid == mark.owner and h.hp > 0):
@@ -940,11 +972,17 @@ func _bleed(target: Dictionary, h: Dictionary):
 	if target.hp <= 0:
 		return
 	var effects: Array = target.get("bleeds",[])
-	effects = effects.filter(func(b): return b.owner != h.uid)
+	var matches = effects.filter(func(b): return b.owner == h.uid)
+	if matches.size() >= (3 if _owns("O-2-H-A3") else 1):
+		matches.sort_custom(func(a,b): return a.left < b.left)
+		effects.erase(matches[0])
 	effects.append({"owner":h.uid,"left":3.0,"clock":0.0,"damage":float(h.base.damage)*0.25/6.0*(1.5 if _owns("O-2-H-A2") else 1.0)})
 	target.bleeds = effects
 
 func _basic_attack(h: Dictionary, target: Dictionary):
+	if target.hp <= 0:
+		return
+	h.basic_count = int(h.get("basic_count",0))+1
 	var id: String = h.base.id
 	var damage = float(h.base.damage)
 	if h.summon == "":
@@ -962,7 +1000,7 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 	if float(h.blessing_until) > elapsed:
 		damage *= 1.0+float(progression.special(self,"priest").blessingDamageBonus)
 	if h.summon != "":
-		_damage(target,damage,h.owner_hero)
+		_damage(target,damage,h.owner_hero,int(h.owner))
 		h.cd = 1.0/maxf(0.01,float(h.base.speed))
 		return
 	match id:
@@ -970,28 +1008,18 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 			if int(h.get("bash_strikes",0)) > 0:
 				damage *= 1.5
 				h.bash_strikes -= 1
-			_damage(target,damage,id)
+			_damage(target,damage,id,h.uid)
+		"archer":
+			early_upgrades.archer(self,h,target,damage)
 		"mage":
-			_damage(target,damage,id)
-			var nearby = _nearby(target.p,1.05*(1.4 if _owns("O-1-MG-A3") else 1.0)).filter(func(e): return e != target)
-			for i in range(mini(4,nearby.size())):
-				_damage(nearby[i],float(h.base.damage)*0.60,id)
+			early_upgrades.mage(self,h,target,damage)
 		"hunter":
-			_damage(target,damage,id)
+			_damage(target,damage,id,h.uid)
 			_bleed(target,h)
 		"barbarian":
-			var direction = (Vector2(target.p)-Vector2(h.p)).normalized()
-			_damage(target,damage,id)
-			var count = 1
-			for e in _nearby(h.p,1.3):
-				if count >= 4:
-					break
-				if e != target and direction.dot((Vector2(e.p)-Vector2(h.p)).normalized()) >= cos(deg_to_rad(50.0)):
-					_damage(e,damage*0.7,id)
-					count += 1
+			early_upgrades.barbarian(self,h,target,damage)
 		"rogue":
-			h.combo = (int(h.combo)+1)%2
-			_damage(target,damage,id)
+			early_upgrades.rogue(self,h,target,damage)
 		"paladin":
 			_damage(target,damage,id)
 			hazards.append({"p":target.p,"left":2.0,"clock":0.0,"radius":1.1,"dps":float(h.base.damage)*0.3/2.0,"hero":id})
@@ -1044,7 +1072,7 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 				target.p = (Vector2(target.p)+(Vector2(target.p)-Vector2(h.p)).normalized()*0.6).clamp(-half,half)
 		_:
 			_damage(target,damage,id)
-	var rate = float(h.base.speed)
+	var rate = float(h.base.speed)*(1.25 if float(h.get("banner_until",0.0)) > elapsed else 1.0)
 	if id == "druid" and float(h.bear_until) > elapsed:
 		rate *= 0.8/0.65
 	if id == "barbarian" and float(h.frenzy_until) > elapsed:
@@ -1052,6 +1080,7 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 	h.cd = 1.0/maxf(0.01,rate)
 
 func _step_effects(delta: float):
+	early_upgrades.tick(self,delta)
 	# Delayed hits retain source credit even if their caster has died.
 	for i in range(pending_hits.size()-1,-1,-1):
 		var hit: Dictionary = pending_hits[i]
@@ -1059,13 +1088,19 @@ func _step_effects(delta: float):
 			_damage(hit.target,float(hit.damage),hit.hero)
 			pending_hits.remove_at(i)
 	for e in enemies:
+		var bleed_counts: Dictionary = {}
+		for stack in e.get("bleeds",[]):
+			bleed_counts[stack.owner] = int(bleed_counts.get(stack.owner,0))+1
 		for b in e.get("bleeds",[]):
 			var active = minf(delta,float(b.left))
 			b.left -= active
 			b.clock += active
 			while float(b.clock)+0.000001 >= 0.5:
 				b.clock -= 0.5
-				_damage(e,float(b.damage),"hunter")
+				var mult = (1.25 if _owns("O-2-H-A4") and int(bleed_counts.get(b.owner,0)) >= 3 else 1.0)*(1.25 if _owns("R-HUN-B") and e.boss else 1.0)
+				if _owns("O-2-H-B5") and traps.any(func(t): return t.get("owner",-1) == b.owner and Vector2(t.p).distance_to(e.p) <= t.radius):
+					mult *= 1.5
+				_damage(e,float(b.damage)*mult,"hunter",b.owner,"hunterBleed")
 		e.bleeds = e.get("bleeds",[]).filter(func(b): return float(b.left) > 0.000001)
 	for zone in hazards:
 		var active = minf(delta,float(zone.left))
@@ -1077,6 +1112,16 @@ func _step_effects(delta: float):
 				_damage(e,float(zone.dps)*0.25,zone.hero)
 	hazards = hazards.filter(func(z): return float(z.left) > 0.000001)
 	traps = traps.filter(func(t): return float(t.until) > elapsed)
+	if _owns("O-2-H-B3"):
+		for t in traps:
+			var owner = early_upgrades.actor(self,int(t.get("owner",-1)))
+			if owner.is_empty():
+				continue
+			for e in _nearby(t.p,float(t.radius)):
+				var key = e.get("uid",e.p)
+				if not key in t.seen:
+					t.seen.append(key)
+					_bleed(e,owner)
 	# Sanctuary follows its living owner, and overlapping healing never stacks.
 	var spec: Dictionary = progression.special(self,"nun")
 	var heals: Dictionary = {}
@@ -1202,6 +1247,10 @@ func _resolve_deaths():
 			e.cd = 0.5
 			e.last_hero = ""
 			e.bleeds = []
+			e.statuses = []
+			e.direct_hits = {}
+			e.no_burn_burst = false
+			e.no_bleed_burst = false
 			e.doom_marks = []
 			e.no_doom_proc = false
 			boss_rules.init(self,e)
