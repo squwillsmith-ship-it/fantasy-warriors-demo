@@ -175,6 +175,8 @@ static func _prestige_now(g):
 	g._save_progress()
 	g.last_message = "Prestige %d started."%g.prestige
 	g._refresh()
+	if not g.simulation_mode and g.visual_event.has_connections():
+		g.visual_event.emit("prestige",Vector2.ZERO,{"prestige":g.prestige})
 
 static func _toggle_endless(g):
 	if not g._can_edit_progress() or not g.campaign_complete:
@@ -198,6 +200,8 @@ static func _open_skin_box(g):
 	g.last_message = "Skin box: "+str(result.skin.id)+(" (duplicate, 0.05 Shard refund)" if result.duplicate else " unlocked")
 	g._save_progress()
 	g._refresh()
+	if not g.simulation_mode and g.visual_event.has_connections():
+		g.visual_event.emit("skin_box",Vector2.ZERO,{"skin":str(result.skin.id),"duplicate":bool(result.duplicate)})
 
 static func _toggle_test(g, on: bool):
 	if g.mode != "prep" or on==g.sandbox:
