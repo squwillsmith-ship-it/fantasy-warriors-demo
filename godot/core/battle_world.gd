@@ -15,8 +15,7 @@ var save_io = preload("res://scripts/save_io.gd").new()
 var save_failed = false
 var catalog: Dictionary
 var progression = preload("res://scripts/progression_rules.gd").new()
-var early_upgrades = preload("res://scripts/recruit_outlaw_upgrades.gd").new()
-var mid_upgrades = preload("res://scripts/devotion_occult_upgrades.gd").new()
+var early_upgrades = preload("res://combat/effect_helpers.gd").new()
 var campaign = preload("res://scripts/campaign_rules.gd").new()
 var design_rules = preload("res://scripts/design_hero_rules.gd").new()
 var run_kills = 0
