@@ -6,6 +6,7 @@ const CREATURE_ATLAS = preload("res://art/creature_atlas.svg")
 const TERRAIN_ATLAS = preload("res://art/terrain_atlas.svg")
 const HERO_ACTION_ATLAS = preload("res://art/hero_action_atlas.svg")
 const CREATURE_ACTION_ATLAS = preload("res://art/creature_action_atlas.svg")
+const PORTRAIT_ATLAS = preload("res://art/portrait_atlas.svg")
 const INTERFACE_ATLAS = preload("res://art/interface_atlas.svg")
 const UI_IDS = ["recruit","outlaw","devotion","occult","mythic","golden","mixed","box","coin","renown","shard","lightning","healing","frost","ember","tower","quest","upgrade","hero","prestige","settings","victory","defeat","lock","heart","capture","rescue","reroll","shop","map","skin","shiny","mercenary","phoenix","cursed","royal_guard","blood_moon","lucky_dice","royal_loot","shard_pouch"]
 const BLACK_ICONS = {"Golden Pack":"golden","Mercenary Company":"mercenary","Phoenix Feather":"phoenix","Cursed Idol":"cursed","Royal Guard":"royal_guard","Blood Moon":"blood_moon","Lucky Dice":"lucky_dice","Royal Loot Box":"royal_loot","Shard Pouch":"shard_pouch"}
@@ -58,9 +59,10 @@ func load_art():
 		terrain_frames.append(_cell(TERRAIN_ATLAS,0,i,Vector2i(156,104)))
 	for i in range(IDS.size()):
 		textures[IDS[i]] = hero_frames[i*3][0]
-		# Existing approved portrait illustrations remain distinct from battlefield sprites.
-		if not textures.has("portrait_"+IDS[i]):
-			textures["portrait_"+IDS[i]] = hero_frames[i*3][0]
+		var key = "portrait_"+IDS[i]
+		if textures.has(key):
+			textures["legacy_"+key] = textures[key]
+		textures[key] = _cell(PORTRAIT_ATLAS,i%5,floori(i/5.0),Vector2i(64,80))
 
 func icon(id: String) -> Texture2D:
 	return icons.get(id,icons.get("upgrade"))
@@ -123,6 +125,12 @@ func draw_background(g):
 func enemy_row(e) -> int:
 	if e.faction:
 		return 30+clampi(e.faction_index,0,2)
+	if str(e.kind).contains("skeleton"):
+		return int(SPECIAL.undead)
+	if e.kind=="decoy":
+		return 1
+	if e.kind=="king-split":
+		return 0
 	return clampi(e.stage-1,0,9)*3+(2 if e.boss else (1 if e.elite else 0))
 
 func draw_creature(g,row: int,p: Vector2,size: float,frame: int=0,facing: int=1,tint: Color=Color.WHITE):
