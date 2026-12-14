@@ -77,6 +77,14 @@ var campaign_complete = false
 var verification_mode = false
 # Headless simulation suppresses presentation work only, never combat or economy.
 var simulation_mode = false
+# A physics tick is one transaction; combat tuning is immutable within it.
+var in_combat_tick = false
+var save_dirty = false
+var hud_clock = 0.0
+var enemy_index = preload("res://scripts/combat_index.gd").new()
+var hero_index = preload("res://scripts/combat_index.gd").new()
+var enemy_index_active = false
+var hero_index_active = false
 var coins = 0
 var tower_hp = 0.0
 var mode = "prep"
@@ -318,6 +326,15 @@ func _load_progress():
 func _save_progress():
 	if sandbox or verification_mode:
 		return
+	if in_combat_tick:
+		save_dirty = true
+		return
+	_flush_progress()
+
+func _flush_progress():
+	save_dirty = false
+	if sandbox or verification_mode:
+		return
 	var payload = {"schema": 1, "stage": mini(10,stage+1) if mode == "won" and not campaign_complete and not _endless_active() else stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete,"attempted_stages":attempted_stages,"pity":pity_ledger,"pack_opens":pack_opens,"gateways":gateways,"run_highest":run_highest,"prestige":prestige,"shards":shards,"legacy_owned":legacy_owned,"knowledge_remainder":knowledge_remainder,"renown_carry":renown_carry,"run_clears":run_clears,"discovered_heroes":discovered_heroes,"owned_skins":owned_skins,"skin_streak":skin_streak,"endless_wave":endless_wave,"endless_best":endless_best,"endless_seconds":endless_seconds,"endless_last":endless_last,"endless_battle":_endless_active() and mode == "battle","pending_theft":pending_theft,"run_kills":run_kills,"pending_bounty":pending_bounty,"black_pending":black_pending,"preparation":_preparation_snapshot(),"commission":commission,"spell_loadout":spell_loadout}
 	if not save_io.write(save_path,payload):
 		if not save_failed:
@@ -468,6 +485,11 @@ func _restore_preparation(snapshot: Dictionary) -> bool:
 	return true
 
 func _prepare(persist: bool = true):
+	hud_clock = 0.0
+	enemy_index_active = false
+	hero_index_active = false
+	enemy_index.rebuild([])
+	hero_index.rebuild([])
 	mode = "prep"
 	if _endless_active():
 		stage = int(campaign.wave(endless_wave).family)
@@ -732,6 +754,8 @@ func _toggle_test(on: bool):
 		_save_progress()
 
 func _owns(id: String) -> bool:
+	if progression.tick_active:
+		return progression.cached_owned.has(id)
 	return id in owned or id in legacy_owned or (sandbox and id in test_spell_nodes)
 
 func _toggle_test_magic(on: bool):
@@ -1064,7 +1088,7 @@ func _damage(e: Dictionary, amount: float, hero_id: String, owner: int = -1, kin
 
 func _nearby(origin: Vector2, radius: float) -> Array:
 	var result: Array = []
-	for e in enemies:
+	for e in (enemy_index.radius(origin,radius) if enemy_index_active else enemies):
 		if e.hp > 0 and origin.distance_to(e.p) <= radius:
 			result.append(e)
 	result.sort_custom(func(a,b): return origin.distance_squared_to(a.p) < origin.distance_squared_to(b.p))
@@ -1128,7 +1152,21 @@ func _hit_hero(h: Dictionary, amount: float, linked: bool = false, source: Dicti
 		boss_rules.share(self,h,maxf(0.0,before-float(h.hp)))
 
 func _enemy_target(origin: Vector2) -> Dictionary:
-	return _nearest(origin,heroes.filter(func(h): return float(h.invisible_until) <= elapsed),float(balance.combat.enemyHeroDetection))
+	var best: Dictionary = {}
+	var distance = float(balance.combat.enemyHeroDetection)
+	var candidates = hero_index.radius(origin,distance) if hero_index_active else heroes
+	for h in candidates:
+		if h.hp<=0 or float(h.invisible_until)>elapsed:
+			continue
+		var d = origin.distance_to(h.p)
+		if d<distance:
+			distance = d
+			best = h
+	return best
+
+func _enemy_moved(e: Dictionary):
+	if enemy_index_active:
+		enemy_index.moved(e)
 
 func _totem_target(origin: Vector2) -> Dictionary:
 	var best: Dictionary = {}
@@ -1143,9 +1181,14 @@ func _totem_target(origin: Vector2) -> Dictionary:
 func _hero_target(h: Dictionary) -> Dictionary:
 	# A living target stays committed until death; do not abandon it just because another is nearer.
 	var committed = int(h.get("target_uid",-1))
-	for e in enemies:
-		if int(e.get("uid",-2)) == committed and e.hp > 0:
-			return e
+	if enemy_index_active:
+		var target: Dictionary = enemy_index.lookup(committed)
+		if not target.is_empty() and target.hp>0:
+			return target
+	else:
+		for e in enemies:
+			if int(e.get("uid",-2)) == committed and e.hp > 0:
+				return e
 	var best: Dictionary = {}
 	var distance = float(balance.combat.acquisitionRange)
 	for e in enemies:
@@ -1441,6 +1484,8 @@ func _enemy_special(e: Dictionary,delta: float) -> bool:
 						h.p = Vector2(rng.randf_range(-half.x,half.x),rng.randf_range(-half.y,half.y))
 						if Vector2(h.p).length() < 2.0:
 							h.p = Vector2(2.0,0.0)
+						if hero_index_active:
+							hero_index.moved(h)
 				e.teleport_at = 0.0
 				e.next_ability = elapsed+10.0
 		_:
@@ -1529,6 +1574,24 @@ func _resolve_deaths():
 func _physics_process(delta):
 	if mode != "battle" or paused:
 		return
+	progression.begin_tick(self)
+	in_combat_tick = true
+	_simulate_tick(delta)
+	in_combat_tick = false
+	progression.end_tick()
+	enemy_index_active = false
+	hero_index_active = false
+	if save_dirty:
+		_flush_progress()
+	if not simulation_mode:
+		queue_redraw()
+		if mode=="battle":
+			hud_clock -= delta
+			if hud_clock<=0.0:
+				hud_clock = 0.1
+				_refresh_combat_hud()
+
+func _simulate_tick(delta):
 	elapsed += delta
 	actions.tick(self,delta)
 	boss_rules.tick(self,delta)
@@ -1568,7 +1631,12 @@ func _physics_process(delta):
 			else:
 				_spawn(true)
 				boss_spawned = true
-	for h in heroes.duplicate():
+	enemy_index.rebuild(enemies)
+	enemy_index_active = true
+	# Snapshot only the count: newly summoned actors begin acting next tick, as before.
+	var hero_count = heroes.size()
+	for i in range(hero_count):
+		var h: Dictionary = heroes[i]
 		if h.hp <= 0:
 			continue
 		if float(h.get("root_until",0.0)) > elapsed:
@@ -1597,7 +1665,12 @@ func _physics_process(delta):
 			_beam(h,target,delta)
 		elif h.cd <= 0.0:
 			_basic_attack(h,target)
-	for e in enemies.duplicate():
+	enemy_index_active = false
+	hero_index.rebuild(heroes)
+	hero_index_active = true
+	var enemy_count = enemies.size()
+	for i in range(enemy_count):
+		var e: Dictionary = enemies[i]
 		if e.hp <= 0 or int(e.get("capturing",0)) > 0:
 			continue
 		if float(e.get("stun",0.0)) > 0:
@@ -1639,7 +1712,13 @@ func _physics_process(delta):
 				else:
 					_hit_hero(target,amount,false,e)
 				e.cd += float(e.period)
+	hero_index_active = false
+	# Enemy movement has finished; rebuild before projectile collision queries.
+	if not shots.is_empty() or shot_clock<=delta:
+		enemy_index.rebuild(enemies)
+		enemy_index_active = true
 	_step_tower(delta)
+	enemy_index_active = false
 	_resolve_deaths()
 	if tower_hp <= 0.0:
 		_finish(false)
@@ -1651,7 +1730,6 @@ func _physics_process(delta):
 			if not sandbox and _endless_active():
 				shards += 1.0
 		_finish(true)
-	_refresh()
 
 func _fire_tower():
 	var t = _tower_tuning()
@@ -1673,10 +1751,14 @@ func _step_tower(delta: float):
 		var segment = next-origin
 		var chosen: Dictionary = {}
 		var nearest = INF
-		for e in enemies:
+		var margin = float(balance.towerFire.projectileRadius)+0.75
+		var bounds = Rect2(origin,Vector2.ZERO).expand(next).grow(margin)
+		var candidates = enemy_index.query(bounds) if enemy_index_active else enemies
+		var segment_sq = maxf(0.000001,segment.length_squared())
+		for e in candidates:
 			if e.hp <= 0 or int(e.get("uid",-1)) in shot.hits:
 				continue
-			var fraction = clampf((Vector2(e.p)-origin).dot(segment)/maxf(0.000001,segment.length_squared()),0.0,1.0)
+			var fraction = clampf((Vector2(e.p)-origin).dot(segment)/segment_sq,0.0,1.0)
 			var radius = 0.75 if e.boss else (0.48 if e.get("elite",false) else 0.35)
 			if Vector2(e.p).distance_to(origin+segment*fraction) <= float(balance.towerFire.projectileRadius)+radius and fraction < nearest:
 				nearest = fraction
@@ -1772,6 +1854,16 @@ func _unhandled_input(event):
 		return
 	if actions.armed == "" and p.distance_to(FIELD.get_center()) > 1:
 		aim = (p-FIELD.get_center()).normalized()
+
+func _refresh_combat_hud():
+	status.text = "Tower %d / %d HP   |   Renown earned %d   |   %d defeated" % [ceil(tower_hp),ceil(_tower_max()),earned,kills]
+	message.text = ("SAVE FAILED — previous save retained. " if save_failed else "")+last_message
+	for key in spell_buttons:
+		var equipped = key in actions.loadout(self)
+		var left = maxf(0.0,float(actions.ready_at.get(key,0.0))-elapsed)
+		spell_buttons[key].text = str(key).capitalize()+(" [armed]" if actions.armed==key else (" %.1fs"%left if left>0 else ""))
+		spell_buttons[key].disabled = not actions.known(self,key) or paused or not equipped or left>0.000001
+	native_ui.refresh_battle_hud()
 
 func _refresh():
 	if simulation_mode:
