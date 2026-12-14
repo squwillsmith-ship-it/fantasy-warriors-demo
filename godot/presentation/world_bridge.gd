@@ -714,10 +714,10 @@ func _draw_pack() -> String:
 func _start_or_continue():
 	world._start_or_continue()
 
-func _new_actor(base: Dictionary, p: Vector2) -> Dictionary:
+func _new_actor(base: Dictionary, p: Vector2) -> RefCounted:
 	return world._new_actor(base,p)
 
-func _spawn_summon(owner: Dictionary, kind: String, p: Vector2, cap: int, temporary: bool = false) -> Dictionary:
+func _spawn_summon(owner, kind: String, p: Vector2, cap: int, temporary: bool = false) -> RefCounted:
 	return world._spawn_summon(owner,kind,p,cap,temporary)
 
 func _toggle_pause():
@@ -744,16 +744,16 @@ func _spaced(pool: Array, count: int) -> Array:
 func _plan_wave(family: int,total: int,p: int,protected: bool) -> Array:
 	return world._plan_wave(family,total,p,protected)
 
-func _spawn(boss: bool, kind: String = "basic") -> Dictionary:
+func _spawn(boss: bool, kind: String = "basic") -> RefCounted:
 	return world._spawn(boss,kind)
 
-func _spawn_faction(index: int) -> Dictionary:
+func _spawn_faction(index: int) -> RefCounted:
 	return world._spawn_faction(index)
 
-func _make_enemy(stats: Dictionary,p: Vector2,boss: bool,kind: String) -> Dictionary:
+func _make_enemy(stats: Dictionary,p: Vector2,boss: bool,kind: String) -> RefCounted:
 	return world._make_enemy(stats,p,boss,kind)
 
-func _spawn_generated(owner: Dictionary,raw: Dictionary,kind: String,offset: Vector2) -> Dictionary:
+func _spawn_generated(owner,raw: Dictionary,kind: String,offset: Vector2) -> RefCounted:
 	return world._spawn_generated(owner,raw,kind,offset)
 
 func _scheduled_kind(index: int) -> String:
@@ -765,64 +765,64 @@ func _interval() -> float:
 func _endless_interval(value: float) -> float:
 	return world._endless_interval(value)
 
-func _nearest(origin: Vector2, group: Array, limit: float) -> Dictionary:
+func _nearest(origin: Vector2, group: Array, limit: float):
 	return world._nearest(origin,group,limit)
 
-func _damage(e: Dictionary, amount: float, hero_id: String, owner: int = -1, kind: String = "direct") -> float:
+func _damage(e, amount: float, hero_id: String, owner: int = -1, kind: String = "direct") -> float:
 	return world._damage(e,amount,hero_id,owner,kind)
 
 func _nearby(origin: Vector2, radius: float) -> Array:
 	return world._nearby(origin,radius)
 
-func _timed_damage(h: Dictionary,amount: float) -> float:
+func _timed_damage(h,amount: float) -> float:
 	return world._timed_damage(h,amount)
 
-func _hero_special(h: Dictionary, delta: float):
+func _hero_special(h, delta: float):
 	world._hero_special(h,delta)
 
 func _allies_near(origin: Vector2, radius: float) -> Array:
 	return world._allies_near(origin,radius)
 
-func _heal(h: Dictionary, amount: float) -> float:
+func _heal(h, amount: float) -> float:
 	return world._heal(h,amount)
 
-func _hit_hero(h: Dictionary, amount: float, linked: bool = false, source: Dictionary = {}):
+func _hit_hero(h, amount: float, linked: bool = false, source = {}):
 	world._hit_hero(h,amount,linked,source)
 
-func _enemy_target(origin: Vector2) -> Dictionary:
+func _enemy_target(origin: Vector2):
 	return world._enemy_target(origin)
 
-func _enemy_moved(e: Dictionary):
+func _enemy_moved(e):
 	world._enemy_moved(e)
 
 func _totem_target(origin: Vector2) -> Dictionary:
 	return world._totem_target(origin)
 
-func _hero_target(h: Dictionary) -> Dictionary:
+func _hero_target(h):
 	return world._hero_target(h)
 
-func _summon_target(h: Dictionary) -> Dictionary:
+func _summon_target(h):
 	return world._summon_target(h)
 
-func _beam(h: Dictionary, target: Dictionary, delta: float):
+func _beam(h, target, delta: float):
 	world._beam(h,target,delta)
 
-func _on_enemy_death(e: Dictionary):
+func _on_enemy_death(e):
 	world._on_enemy_death(e)
 
 func _slow_at(p: Vector2) -> float:
 	return world._slow_at(p)
 
-func _bleed(target: Dictionary, h: Dictionary):
+func _bleed(target, h):
 	world._bleed(target,h)
 
-func _basic_attack(h: Dictionary,target: Dictionary):
+func _basic_attack(h,target):
 	world._basic_attack(h,target)
 
 func _step_effects(delta: float):
 	world._step_effects(delta)
 
-func _enemy_special(e: Dictionary,delta: float) -> bool:
+func _enemy_special(e,delta: float) -> bool:
 	return world._enemy_special(e,delta)
 
 func _resolve_deaths():
