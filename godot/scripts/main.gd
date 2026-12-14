@@ -72,6 +72,8 @@ var slots_left = 0
 var upgrade_buttons: Dictionary = {}
 var campaign_complete = false
 var verification_mode = false
+# Headless simulation suppresses presentation work only, never combat or economy.
+var simulation_mode = false
 var coins = 0
 var tower_hp = 0.0
 var mode = "prep"
@@ -1684,6 +1686,8 @@ func _unhandled_input(event):
 		aim = (p-FIELD.get_center()).normalized()
 
 func _refresh():
+	if simulation_mode:
+		return
 	status.text = "Stage %02d / 10   |   Coins %d   |   Renown %d   |   Tower %d HP   |   %d defeated" % [stage,coins,renown,ceil(tower_hp),kills]
 	message.text = ("Campaign cleared. " if campaign_complete and not sandbox else "")+last_message
 	prestige_button.text = "Prestige (+%d Shards)"%_prestige_payout()
