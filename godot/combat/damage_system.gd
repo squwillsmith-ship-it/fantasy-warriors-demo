@@ -12,9 +12,7 @@ static func _damage(g, e, amount: float, hero_id: String, owner: int = -1, kind:
 		return 0.0
 	if int(ActorFields.read_field(e,"stage",0)) == 10 and not e.boss and not ActorFields.read_field(e,"elite",false) and not ActorFields.read_field(e,"generated",false):
 		var nearby = g.enemies.filter(func(a): return a != e and a.hp > 0 and int(ActorFields.read_field(a,"stage",0)) == 10 and not a.boss and not ActorFields.read_field(a,"elite",false) and not ActorFields.read_field(a,"generated",false) and Vector2(a.p).distance_to(e.p) <= 1.7)
-		amount *= 1.0-minf(0.4,0.1*nearby.size())*(0.75 if kind == "hunterBleed" and g._owns("V2-HUN-01") else 1.0)
-	if e.boss and hero_id != "" and g._owns("O-5-G2"):
-		amount *= 1.25
+		amount *= 1.0-minf(0.4,0.1*nearby.size())
 	amount *= 1.0+g.design_rules.mark_value(g,e,"amp")
 	if float(ActorFields.read_field(e,"bash_until",0))>g.elapsed:
 		amount *= 1.25
@@ -33,12 +31,12 @@ static func _damage(g, e, amount: float, hero_id: String, owner: int = -1, kind:
 	return actual
 
 static func _timed_damage(g, h,amount: float) -> float:
-	return amount*(1.5 if g._owns("O-4-G3") and (int(ActorFields.read_field(h,"damaging_specials",0))+1)%5 == 0 else 1.0)*float(h.base.get("skin_multiplier",1.0))
+	return amount*float(h.base.get("skin_multiplier",1.0))
 
 static func _heal(g, h, amount: float) -> float:
 	if h.hp <= 0:
 		return 0.0
-	var actual = minf(maxf(0.0,float(h.base.hp)-float(h.hp)),maxf(0.0,amount)*(1.25 if g._owns("O-3-G2") and h.summon == "" else 1.0))
+	var actual = minf(maxf(0.0,float(h.base.hp)-float(h.hp)),maxf(0.0,amount))
 	h.hp += actual
 	return actual
 
