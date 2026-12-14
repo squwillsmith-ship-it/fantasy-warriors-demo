@@ -187,6 +187,7 @@ func _build_ui():
 	black_pack_picker = OptionButton.new()
 	for pack in merchant.packs:
 		black_pack_picker.add_item(str(pack.name))
+	black_pack_picker.item_selected.connect(func(_value): _refresh())
 	panel.add_child(black_pack_picker)
 	for i in range(3):
 		black_product_buttons.append(_button(panel,"",_black_buy.bind(i)))
@@ -691,6 +692,8 @@ func _spell_pressed(key: String):
 			spell_loadout.append(key)
 	elif mode == "battle":
 		actions.arm(self,key)
+	if mode=="prep":
+		_save_progress()
 	_refresh()
 
 func _tower_max() -> float:
@@ -747,6 +750,7 @@ func _start_or_continue():
 		base = black_market.apply_hero(self,base)
 		var angle = TAU * float(i) / float(deployed.size())
 		heroes.append(_new_actor(base,Vector2.from_angle(angle)*rng.randf_range(1.8,7.2)))
+	design_rules.start_eggs(self)
 	var protected = false if _endless_active() else (test_protected if sandbox else not stage in attempted_stages)
 	wave_plan = _plan_wave(stage,_wave_slots(),_effective_prestige(),protected)
 	faction_eligible = campaign.invasion(stage,_effective_prestige(),protected,endless_wave if _endless_active() else 0)
@@ -980,9 +984,10 @@ func _damage(e: Dictionary, amount: float, hero_id: String, owner: int = -1, kin
 		amount *= 1.25 if design_rules.has(self,"priest",19) else 1.15
 	var actual = minf(float(e.hp),amount)
 	e.hp -= amount
-	e.last_hero = hero_id
+	var spectral = owner>=0 and heroes.any(func(h): return h.uid==owner and h.summon=="spectral")
+	e.last_hero = "" if spectral else hero_id
 	e.last_owner = owner
-	e.last_kind = kind
+	e.last_kind = "spectral" if spectral else kind
 	if hero_id != "" and kind == "direct":
 		var hits: Dictionary = e.get("direct_hits",{})
 		hits[owner if owner >= 0 else hero_id] = elapsed
@@ -1074,7 +1079,7 @@ func _hero_target(h: Dictionary) -> Dictionary:
 		if int(e.get("uid",-2)) == committed and e.hp > 0:
 			return e
 	var best: Dictionary = {}
-	var distance = FIELD.size.length()/SCALE/2.0
+	var distance = float(balance.combat.acquisitionRange)
 	for e in enemies:
 		if e.hp <= 0 or (e.get("ethereal",false) and float(e.get("vulnerable_until",0.0)) <= elapsed):
 			continue
@@ -1173,6 +1178,11 @@ func _basic_attack(h: Dictionary,target: Dictionary):
 	h.basic_count = int(h.get("basic_count",0))+1
 	var id: String = h.base.id
 	var damage = float(h.base.damage)
+	if h.summon=="young_dragon":
+		_damage(target,damage,"dragonkin",int(h.owner),"summon_young_dragon")
+		early_upgrades.status(self,target,h,"burn",damage*(0.5 if design_rules.has(self,"dragonkin",18) else 0.25),4)
+		h.cd = 1.0
+		return
 	if h.summon == "hound" or h.summon == "undead":
 		var owner = early_upgrades.actor(self,int(h.owner))
 		if h.summon == "hound":
@@ -1195,7 +1205,7 @@ func _basic_attack(h: Dictionary,target: Dictionary):
 		if classes.size()>=3:
 			bonus += 0.15
 	if target.boss or target.get("elite",false):
-		bonus += _sum("eliteBoss",id)
+		bonus += _sum("eliteBoss",id)+(0.25 if id=="hunter" else 0.0)
 	if h.invisible_until>elapsed:
 		bonus += _sum("smokeDamage",id)
 	damage *= 1.0+bonus
@@ -1689,7 +1699,7 @@ func _refresh():
 		reserve_buttons[i].text = "Held" if o.reserved else "Hold"
 		reserve_buttons[i].disabled = mode != "prep" or not _merchant_enabled() or o.sold or o.anchor != ""
 	reroll_button.disabled = mode != "prep" or (not black_market.active and (not _merchant_enabled() or not merchant_rules.can_reroll(coins)))
-	reroll_button.text = "Reroll (%d free / %d paid)"%[merchant_rules.stock.free,merchant_rules.stock.paid]
+	reroll_button.text = "Return to ordinary shop" if black_market.active else "Reroll (%d free / %d paid)"%[merchant_rules.stock.free,merchant_rules.stock.paid]
 	commission_picker.visible = _owns("D-T5-3") and not sandbox
 	commission_picker.disabled = not _can_edit_progress()
 	if commission_picker.visible:
@@ -1710,6 +1720,8 @@ func _refresh():
 	black_preview_label.text = "BLACK MARKET — provisional pricing\nModifiers: "+", ".join(PackedStringArray(black_market.modifiers))+"\nQueued Shards: "+str(black_market.preview_shards)
 	black_pack_picker.visible = black_market.active
 	black_pack_picker.disabled = mode != "prep"
+	for tier in range(black_pack_picker.item_count):
+		black_pack_picker.set_item_disabled(tier,not tier in merchant_rules.stock.tiers)
 	for i in range(black_product_buttons.size()):
 		var button: Button = black_product_buttons[i]
 		button.visible = black_market.active and i < black_market.offers.size()
