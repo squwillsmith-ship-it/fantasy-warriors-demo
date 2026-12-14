@@ -5,6 +5,20 @@ var g
 var root: Control
 var overlay: Panel
 var body: Control
+var page_host: Control
+var pages: Dictionary = {}
+var graph_key = ""
+var graph_buttons: Dictionary = {}
+var graph_edges: Array = []
+const PAGE_SCENES = {
+	"Home":preload("res://presentation/pages/home.tscn"),
+	"Campaign":preload("res://presentation/pages/campaign.tscn"),
+	"Merchant":preload("res://presentation/pages/merchant.tscn"),
+	"Skill tree":preload("res://presentation/pages/skill_tree.tscn"),
+	"Collection":preload("res://presentation/pages/collection.tscn"),
+	"Developer":preload("res://presentation/pages/developer.tscn")
+}
+const OfferCard = preload("res://presentation/pages/offer_card.tscn")
 var right_shop: VBoxContainer
 var right_lab: VBoxContainer
 var right_battle: VBoxContainer
@@ -121,7 +135,12 @@ func build(game):
 	button(right_lab,"Enable all registered upgrades",enable_test)
 	button(right_lab,"Clear test upgrades",clear_test)
 	overlay = root.get_node("PageOverlay")
-	body = overlay.get_node("Body")
+	page_host = overlay.get_node("Body")
+	for name in PAGE_SCENES:
+		var view = PAGE_SCENES[name].instantiate()
+		page_host.add_child(view)
+		view.hide()
+		pages[name] = view
 	show_page("Home")
 func enable_test():
 	if g.world.sandbox and g.world.mode=="prep":
@@ -141,14 +160,16 @@ func show_page(name: String):
 	last_key = ""
 	if is_instance_valid(overlay):
 		overlay.visible = name!="Battle"
-		if overlay.visible:
-			rebuild()
 		refresh()
 func stage_name(i: int) -> String:
 	var s: Dictionary = g.world.balance.stages[i-1]
 	return str(s.get("name",s.get("title","Stage "+str(i))))
 func rebuild():
-	clear(body)
+	if not pages.has(page):
+		return
+	for name in pages:
+		pages[name].visible = name==page
+	body = pages[page]
 	match page:
 		"Home": build_home()
 		"Campaign": build_map()
@@ -157,8 +178,9 @@ func rebuild():
 		"Collection": build_collection()
 		"Developer": build_lab()
 func build_home():
-	art(body,"title",Rect2(0,0,780,520),0.66)
-	var menu = box(body,Vector2(28,255),Vector2(345,250))
+	body.get_node("Background").texture = g.native_art.textures.get("title")
+	var menu = body.get_node("Menu")
+	clear(menu)
 	label(menu,"FANTASY WARRIORS",28,GOLD)
 	label(menu,"Native design v1.21 · interim artwork",14)
 	button(menu,"Continue campaign",show_page.bind("Campaign"))
@@ -166,23 +188,24 @@ func build_home():
 	button(menu,"Developer lab",show_page.bind("Developer"))
 	label(menu,"Prestige %d · Stage %d · %d Renown"%[g.world.prestige,g.world.stage,g.world.renown],15)
 func build_map():
-	art(body,"map",Rect2(0,0,780,380),0.8)
-	var route = Line2D.new()
-	route.width = 3
-	route.default_color = GOLD
-	body.add_child(route)
+	body.get_node("Background").texture = g.native_art.textures.get("map")
+	var route = body.get_node("Route")
+	route.clear_points()
+	var pins = body.get_node("Pins")
+	clear(pins)
 	for i in range(10):
 		var p = Vector2(780,380)*COORDS[i]
 		if i<g.world.stage or g.world.campaign_complete:
 			route.add_point(p)
-		var pin = button(body,str(i+1),select_stage.bind(i+1))
+		var pin = button(pins,str(i+1),select_stage.bind(i+1))
 		pin.position = p-Vector2(23,20)
 		pin.size = Vector2(46,40)
 		pin.disabled = i+1>g.world.stage and not g.world.campaign_complete
 		pin.tooltip_text = stage_name(i+1)
 		if i+1==g.world.stage:
 			pin.add_theme_stylebox_override("normal",style(Color("#695638"),GOLD))
-	var info = box(body,Vector2(16,390),Vector2(748,120))
+	var info = body.get_node("Info")
+	clear(info)
 	label(info,"CHAPTER %02d   /   %s"%[map_selected,stage_name(map_selected).to_upper()],20,GOLD)
 	label(info,"Current campaign: stage %d · Prestige %d · %d scheduled kills"%( [g.world.stage,g.world.prestige,g.world.run_kills] ),15)
 	button(info,"Prepare current stage",show_page.bind("Merchant"))
@@ -190,41 +213,47 @@ func select_stage(i: int):
 	map_selected = i
 	rebuild()
 func build_merchant():
-	art(body,"merchant",Rect2(0,0,780,520),0.25)
-	var info = box(body,Vector2(18,14),Vector2(744,492))
-	label(info,"BLACK MARKET" if g.world.black_market.active else "THE MERCHANT",26,GOLD)
-	label(info,"%d coins   •   %d queued purchases   •   %d available slots"%[g.world.coins,g.world.queue.size(),g.world.slots_left],17)
-	if g.world.black_market.active:
-		label(info,"Exclusive opening offers. Use the right-hand panel to buy or return to ordinary stock.",16)
+	body.get_node("Background").texture = g.native_art.textures.get("merchant")
+	var info = body.get_node("Info")
+	var active = g.world.black_market.active
+	var heading = info.get_node("Heading")
+	heading.text = "BLACK MARKET" if active else "THE MERCHANT"
+	heading.add_theme_color_override("font_color",GOLD)
+	info.get_node("Wallet").text = "%d coins   •   %d queued purchases   •   %d available slots"%[g.world.coins,g.world.queue.size(),g.world.slots_left]
+	var black = info.get_node("BlackStock")
+	var scroll = info.get_node("StockScroll")
+	var grid = scroll.get_node("Grid")
+	black.visible = active
+	scroll.visible = not active
+	clear(black)
+	if active:
+		label(black,"Exclusive opening offers. Use the right-hand panel to buy or return to ordinary stock.",16)
 		for p in g.world.black_market.offers:
-			label(info,str(p),20,GOLD)
+			label(black,str(p),20,GOLD)
 	else:
-		var sc = ScrollContainer.new()
-		sc.custom_minimum_size.y = 320
-		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		info.add_child(sc)
-		var grid = GridContainer.new()
-		grid.columns = 3
-		grid.add_theme_constant_override("h_separation",10)
-		grid.add_theme_constant_override("v_separation",10)
-		sc.add_child(grid)
-		for i in range(g.world.merchant_rules.stock.offers.size()):
-			var o: Dictionary = g.world.merchant_rules.stock.offers[i]
-			var card = PanelContainer.new()
-			card.custom_minimum_size = Vector2(230,136)
+		var old_scroll = scroll.scroll_vertical
+		var stock = g.world.merchant_rules.stock.get("offers",[])
+		# Reuse cards whenever the slot count stays constant.
+		while grid.get_child_count()>stock.size():
+			var child = grid.get_child(grid.get_child_count()-1)
+			grid.remove_child(child)
+			child.queue_free()
+		while grid.get_child_count()<stock.size():
+			var i = grid.get_child_count()
+			var card = OfferCard.instantiate()
 			grid.add_child(card)
-			var col = VBoxContainer.new()
-			card.add_child(col)
-			var pic = TextureRect.new()
-			pic.custom_minimum_size = Vector2(0,62)
-			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			card.get_node("Content/Purchase").pressed.connect(g.world._buy_offer.bind(i))
+		for i in range(stock.size()):
+			var o: Dictionary = stock[i]
+			var card = grid.get_child(i)
+			var pic = card.get_node("Content/Artwork")
 			pic.texture = g.native_art.sprite(str(o.hero)) if o.type in ["individual","double","triple"] else g.native_art.textures.get("pack")
-			col.add_child(pic)
-			var b = button(col,g.world.merchant_rules.label(o)+(" • SOLD" if o.sold else " • %dc"%g.world.merchant_rules.price(o)),g.world._buy_offer.bind(i))
-			b.disabled = o.sold or g.world.coins<g.world.merchant_rules.price(o) or not g.world._merchant_enabled() or g.world.mode!="prep" or (g.world.campaign_complete and not g.world.sandbox and not g.world._endless_active())
-			b.tooltip_text = "Finite offer. Actual hero draws are revealed when the attempt starts."
-	label(info,"Purchases reveal their actual heroes at deployment. Unspent coins do not carry into battle.",14,MUTED)
+			var buy_button = card.get_node("Content/Purchase")
+			buy_button.text = g.world.merchant_rules.label(o)+(" • SOLD" if o.sold else " • %dc"%g.world.merchant_rules.price(o))
+			buy_button.disabled = o.sold or g.world.coins<g.world.merchant_rules.price(o) or not g.world._merchant_enabled() or g.world.mode!="prep" or (g.world.campaign_complete and not g.world.sandbox and not g.world._endless_active())
+			buy_button.tooltip_text = "Finite offer. Actual hero draws are revealed when the attempt starts."
+		scroll.set_deferred("scroll_vertical",old_scroll)
+
 func tree_change(i: int):
 	tree_category = i
 	tree_selected = ""
@@ -237,69 +266,77 @@ func select_node(id: String):
 	tree_selected = id
 	rebuild()
 func build_tree():
-	var top = HBoxContainer.new()
-	top.position = Vector2(12,10)
-	top.size = Vector2(750,38)
-	body.add_child(top)
-	var select = OptionButton.new()
-	for n in ["Campaign trunk","Hero branches","Tower / spells","Legacy"]:
-		select.add_item(n)
-	select.select(tree_category)
-	select.item_selected.connect(tree_change)
-	top.add_child(select)
-	if tree_category==1:
-		var heroes = OptionButton.new()
+	var top = body.get_node("Top")
+	var select = top.get_node("Category")
+	var heroes = top.get_node("Hero")
+	if select.item_count==0:
+		for n in ["Campaign trunk","Hero branches","Tower / spells","Legacy"]:
+			select.add_item(n)
+		select.item_selected.connect(tree_change)
+	if heroes.item_count==0:
 		for h in g.world.balance.heroes:
 			heroes.add_item(str(h.name))
-		heroes.select(tree_hero)
 		heroes.item_selected.connect(hero_change)
-		top.add_child(heroes)
-	label(top,"Renown %d   Shards %.2f   P%d"%[g.world.renown,g.world.shards,g.world.prestige],15,GOLD)
-	var nodes: Array = []
-	for n in g.world.progression.nodes.values():
-		var id = str(n.id)
-		if (tree_category==0 and id.begins_with("D-T")) or (tree_category==1 and n.get("hero","")==g.world.balance.heroes[tree_hero].id) or (tree_category==2 and (id.begins_with("O-TW") or id.begins_with("O-SP"))) or (tree_category==3 and id.begins_with("R-")):
-			nodes.append(n)
-	var scroll = ScrollContainer.new()
-	scroll.position = Vector2(12,54)
-	scroll.size = Vector2(756,304)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body.add_child(scroll)
-	var canvas = Control.new()
-	canvas.custom_minimum_size = Vector2(732,ceil(nodes.size()/4.0)*82+12)
-	scroll.add_child(canvas)
-	var positions: Dictionary = {}
-	for i in range(nodes.size()):
-		positions[nodes[i].id] = Vector2(8+(i%4)*181,8+floori(i/4.0)*82)
-	for n in nodes:
-		var edges: Array = []
-		for group in g.world.progression.compile_requirements(str(n.prerequisites)):
-			for id in group:
-				if id!=n.id and positions.has(id) and not id in edges:
-					edges.append(id)
-		for id in edges:
-			if positions.has(id):
-				var line = Line2D.new()
-				line.width = 2
-				line.default_color = GOLD if g.world._owns(id) else Color("#4c5361")
-				line.add_point(positions[id]+Vector2(83,32))
-				line.add_point(positions[n.id]+Vector2(83,32))
-				canvas.add_child(line)
-	for n in nodes:
-		var reason = g.world.progression.check(g.world,n.id)
-		var b = button(canvas,str(n.name)+"\n"+str(n.cost)+(" S" if str(n.id).begins_with("R-") else " R"),select_node.bind(n.id))
-		b.position = positions[n.id]
-		b.size = Vector2(166,65)
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.add_theme_font_size_override("font_size",13)
-		b.tooltip_text = reason if reason!="" else str(n.effect)
-		if g.world._owns(n.id):
-			b.add_theme_stylebox_override("normal",style(Color("#304f42"),Color("#82b697")))
+	select.select(tree_category)
+	heroes.select(tree_hero)
+	heroes.visible = tree_category==1
+	top.get_node("Currency").text = "Renown %d   Shards %.2f   P%d"%[g.world.renown,g.world.shards,g.world.prestige]
+	var scroll = body.get_node("Scroll")
+	var canvas = scroll.get_node("Graph")
+	var key = str([tree_category,tree_hero if tree_category==1 else 0])
+	if key!=graph_key:
+		graph_key = key
+		clear(canvas)
+		graph_buttons.clear()
+		graph_edges.clear()
+		var nodes: Array = []
+		for n in g.world.progression.nodes.values():
+			var id = str(n.id)
+			if (tree_category==0 and id.begins_with("D-T")) or (tree_category==1 and n.get("hero","")==g.world.balance.heroes[tree_hero].id) or (tree_category==2 and (id.begins_with("O-TW") or id.begins_with("O-SP"))) or (tree_category==3 and id.begins_with("R-")):
+				nodes.append(n)
+		canvas.custom_minimum_size = Vector2(732,ceil(nodes.size()/4.0)*82+12)
+		var positions: Dictionary = {}
+		for i in range(nodes.size()):
+			positions[nodes[i].id] = Vector2(8+(i%4)*181,8+floori(i/4.0)*82)
+		for n in nodes:
+			var edges: Array = []
+			for group in g.world.progression.compile_requirements(str(n.prerequisites)):
+				for id in group:
+					if id!=n.id and positions.has(id) and not id in edges:
+						edges.append(id)
+			for id in edges:
+				if positions.has(id):
+					var line = Line2D.new()
+					line.width = 2
+					line.default_color = GOLD if g.world._owns(id) else Color("#4c5361")
+					line.add_point(positions[id]+Vector2(83,32))
+					line.add_point(positions[n.id]+Vector2(83,32))
+					canvas.add_child(line)
+					graph_edges.append({"line":line,"source":id})
+		for node in nodes:
+			var tile = button(canvas,str(node.name)+"\n"+str(node.cost)+(" S" if str(node.id).begins_with("R-") else " R"),select_node.bind(node.id))
+			tile.position = positions[node.id]
+			tile.size = Vector2(166,65)
+			tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			tile.add_theme_font_size_override("font_size",13)
+			graph_buttons[node.id] = tile
+		scroll.scroll_vertical = 0
+	for edge in graph_edges:
+		edge.line.default_color = GOLD if g.world._owns(edge.source) else Color("#4c5361")
+	for id in graph_buttons:
+		var tile = graph_buttons[id]
+		var node = g.world.progression.nodes[id]
+		var reason = g.world.progression.check(g.world,id)
+		tile.tooltip_text = reason if reason!="" else str(node.effect)
+		tile.remove_theme_stylebox_override("normal")
+		if g.world._owns(id):
+			tile.add_theme_stylebox_override("normal",style(Color("#304f42"),Color("#82b697")))
 		elif reason=="":
-			b.add_theme_stylebox_override("normal",style(Color("#51442d"),GOLD))
-		if n.id==tree_selected:
-			b.add_theme_stylebox_override("normal",style(Color("#655638"),GOLD))
-	var detail = box(body,Vector2(14,367),Vector2(748,143))
+			tile.add_theme_stylebox_override("normal",style(Color("#51442d"),GOLD))
+		if id==tree_selected:
+			tile.add_theme_stylebox_override("normal",style(Color("#655638"),GOLD))
+	var detail = body.get_node("Detail")
+	clear(detail)
 	if tree_selected!="" and g.world.progression.nodes.has(tree_selected):
 		var n: Dictionary = g.world.progression.nodes[tree_selected]
 		var reason = g.world.progression.check(g.world,tree_selected)
@@ -324,8 +361,13 @@ func build_tree():
 	else:
 		label(detail,"Select a tile to inspect the upgrade.",16,MUTED)
 func build_collection():
-	var top = box(body,Vector2(14,10),Vector2(750,500))
-	if collection_selected!="" and collection_selected in g.world.discovered_heroes:
+	var list = body.get_node("List")
+	var top = body.get_node("Detail")
+	var in_detail = collection_selected!="" and collection_selected in g.world.discovered_heroes
+	list.visible = not in_detail
+	top.visible = in_detail
+	clear(top)
+	if in_detail:
 		var h = g.world.heroes_by_id[collection_selected]
 		button(top,"Back to collection",select_collection.bind(""))
 		label(top,str(h.name),24,GOLD)
@@ -347,16 +389,13 @@ func build_collection():
 			label(col,str(variant.key).capitalize(),15,GOLD if owned else MUTED)
 			label(col,("Unlocked · x%.1f"%float(variant.multiplier)) if owned else "Locked",13)
 		return
-	label(top,"HERO COLLECTION  ·  %d / 15 discovered"%g.world.discovered_heroes.size(),21,GOLD)
-	label(top,"%d skins unlocked · duplicate protection %d / 3"%[g.world.owned_skins.size(),g.world.skin_streak],15)
-	var scroll = ScrollContainer.new()
-	scroll.custom_minimum_size.y = 420
-	top.add_child(scroll)
-	var grid = GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation",5)
-	grid.add_theme_constant_override("v_separation",7)
-	scroll.add_child(grid)
+	list.get_node("Heading").text = "HERO COLLECTION  ·  %d / 15 discovered"%g.world.discovered_heroes.size()
+	list.get_node("Heading").add_theme_color_override("font_color",GOLD)
+	list.get_node("Count").text = "%d skins unlocked · duplicate protection %d / 3"%[g.world.owned_skins.size(),g.world.skin_streak]
+	var scroll = list.get_node("Scroll")
+	var grid = scroll.get_node("Grid")
+	var old_scroll = scroll.scroll_vertical
+	clear(grid)
 	for h in g.world.balance.heroes:
 		var known = h.id in g.world.discovered_heroes
 		var card = PanelContainer.new()
@@ -377,12 +416,14 @@ func build_collection():
 		if known:
 			card.tooltip_text = "HP %s · Damage %s · %s"%[h.hp,h.damage,", ".join(PackedStringArray(owned))]
 			button(col,"View",select_collection.bind(h.id))
+	scroll.set_deferred("scroll_vertical",old_scroll)
 func select_collection(id: String):
 	collection_selected = id
 	rebuild()
 func build_lab():
-	art(body,"title",Rect2(0,0,780,520),0.22)
-	var info = box(body,Vector2(24,24),Vector2(728,450))
+	body.get_node("Background").texture = g.native_art.textures.get("title")
+	var info = body.get_node("Info")
+	clear(info)
 	label(info,"DEVELOPER LAB",28,GOLD)
 	label(info,"Isolated sandbox. Select stage, prestige and heroes from the right rail, then start a test battle. Campaign Renown, Shards and discovery are not changed.",18)
 	label(info,"Queued heroes: "+str(g.world.queue),17)
