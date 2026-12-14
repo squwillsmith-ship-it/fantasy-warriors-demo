@@ -1,37 +1,78 @@
 extends RefCounted
 # Structural progression and verified effect registry from audit-v1.20.2.
-const KINDS = ["flatSpecial","summonRate","fieldMedic","designHook","slots","coins","chargeStart","rate","walk","firstBlood","discount","hp","startShield","chargeRate","damage","extraUP","summonAll","fullCharge","towerHP","towerDamage","towerRate","towerFlat","pierce","splash","twin","overload","merchant","special","summonHP","summonDamage","lowEnemy","smokeDamage","eliteBoss","bearDamage","rampRate","rampBonus","frenzyBonus","spell"]
-const COMBAT = ["O-3-G2","O-5-G2","O-5-G4","O-1-K-B3","O-1-K-B5","O-1-MG-A3","O-2-H-A2","O-3-P-B2","O-3-P-B3","O-4-S-A4","O-4-D-B5","O-4-W-B2","O-5-BM-B5","O-5-NE-B5","O-5-DR-A4","O-1-K-A1","O-1-K-A2","O-1-K-A3","O-1-K-A4","O-1-K-A5","O-1-K-B1","O-1-K-B2","O-1-K-B4","O-1-A-A1","O-1-A-A2","O-1-A-A3","O-1-A-A4","O-1-A-A5","O-1-A-B1","O-1-A-B2","O-1-A-B3","O-1-A-B4","O-1-A-B5","O-1-MG-A1","O-1-MG-A2","O-1-MG-A4","O-1-MG-A5","O-1-MG-B1","O-1-MG-B2","O-1-MG-B3","O-1-MG-B4","O-1-MG-B5","O-2-H-A1","O-2-H-A3","O-2-H-A4","O-2-H-A5","O-2-H-B1","O-2-H-B2","O-2-H-B3","O-2-H-B4","O-2-H-B5","O-2-B-A1","O-2-B-A2","O-2-B-A3","O-2-B-A4","O-2-B-A5","O-2-B-B1","O-2-B-B2","O-2-B-B3","O-2-B-B4","O-2-B-B5","O-2-R-A1","O-2-R-A2","O-2-R-A3","O-2-R-A4","O-2-R-A5","O-2-R-B1","O-2-R-B2","O-2-R-B3","O-2-R-B4","O-2-R-B5","V2-KNI-01","V2-KNI-02","V2-ARC-01","V2-ARC-02","V2-MAG-01","V2-MAG-02","V2-HUN-01","V2-HUN-02","V2-BAR-01","V2-BAR-02","V2-ROG-01","V2-ROG-02","R-KNI-A","R-KNI-B","R-KNI-C","R-KNI-D","R-KNI-E","R-ARC-A","R-ARC-B","R-ARC-C","R-ARC-D","R-ARC-E","R-MAG-A","R-MAG-B","R-MAG-C","R-MAG-D","R-MAG-E","R-HUN-A","R-HUN-B","R-HUN-C","R-HUN-D","R-HUN-E","R-BAR-A","R-BAR-B","R-BAR-C","R-BAR-D","R-BAR-E","R-ROG-A","R-ROG-B","R-ROG-C","R-ROG-D","R-ROG-E","O-3-P-A1","O-3-P-A2","O-3-P-A3","O-3-P-A4","O-3-P-A5","O-3-P-B1","O-3-P-B4","O-3-P-B5","O-3-N-A1","O-3-N-A2","O-3-N-A3","O-3-N-A4","O-3-N-A5","O-3-N-B1","O-3-N-B2","O-3-N-B3","O-3-N-B4","O-3-N-B5","O-3-PR-A1","O-3-PR-A2","O-3-PR-A3","O-3-PR-A4","O-3-PR-A5","O-3-PR-B1","O-3-PR-B2","O-3-PR-B3","O-3-PR-B4","O-3-PR-B5","O-4-S-A1","O-4-S-A2","O-4-S-A3","O-4-S-A5","O-4-S-B1","O-4-S-B2","O-4-S-B3","O-4-S-B4","O-4-S-B5","O-4-D-A1","O-4-D-A2","O-4-D-A3","O-4-D-A4","O-4-D-A5","O-4-D-B1","O-4-D-B2","O-4-D-B3","O-4-D-B4","O-4-W-A1","O-4-W-A2","O-4-W-A3","O-4-W-A4","O-4-W-A5","O-4-W-B1","O-4-W-B3","O-4-W-B4","O-4-W-B5","V2-PAL-01","V2-PAL-02","V2-NUN-01","V2-NUN-02","V2-PRI-01","V2-PRI-02","V2-SHA-01","V2-SHA-02","V2-DRU-01","V2-DRU-02","V2-WAR-01","V2-WAR-02","R-PAL-A","R-PAL-B","R-PAL-C","R-PAL-D","R-PAL-E","R-NUN-A","R-NUN-B","R-NUN-C","R-NUN-D","R-NUN-E","R-PRI-A","R-PRI-B","R-PRI-C","R-PRI-D","R-PRI-E","R-SHA-A","R-SHA-B","R-SHA-C","R-SHA-D","R-SHA-E","R-DRU-A","R-DRU-B","R-DRU-C","R-DRU-D","R-DRU-E","R-WAR-A","R-WAR-B","R-WAR-C","R-WAR-D","R-WAR-E","O-2-G4","O-4-G2","O-4-G3","O-4-G5","O-5-BM-A3","O-5-BM-A4","O-5-BM-A5","O-5-BM-B4","O-5-NE-A3","O-5-NE-A5","O-5-NE-B4","O-5-DR-A3","O-5-DR-A5","O-5-DR-B2","O-5-DR-B4","O-5-DR-B5","V2-BEA-01","V2-BEA-02","V2-NEC-01","V2-NEC-02","V2-DRA-01","V2-DRA-02","R-G06","R-G08","R-G10","R-BEA-B","R-BEA-C","R-BEA-D","R-BEA-E","R-NEC-B","R-NEC-C","R-NEC-D","R-NEC-E","R-DRA-B","R-DRA-C","R-DRA-D","R-DRA-E","R-E02","R-E03","R-E05","R-E06","R-E07","R-E08","R-E10","R-E11"]
+const KINDS = ["slots","merchant","coins","fieldMedic","fullCharge","hp","damage","designHook","special","rate","chargeRate","flatSpecial","eliteBoss","smokeDamage","bearDamage","rampRate","summonRate","towerFlat","towerHP","towerRate","pierce","splash","twin","overload","spell","walk","diversity","combat","income","startingUP","scholarship","frugal","towerDamage"]
 var nodes: Dictionary = {}
 var gates: Dictionary = {}
 var effects: Dictionary = {}
 var gateway_stages: Array
 var gateway_costs: Array
 var design: Dictionary = {}
-# Cache is enabled only during a synchronous physics tick. External editing and tests remain live.
+# Compile a stable attempt loadout; only rebuild when source arrays actually change.
+# Directly edited developer fixtures remain supported.
 var tick_active = false
 var cached_ids: Array = []
 var cached_owned: Dictionary = {}
 var sum_cache: Dictionary = {}
 var special_cache: Dictionary = {}
 var cache_valid = false
+var owned_snapshot: Array = []
+var legacy_snapshot: Array = []
+var test_snapshot: Array = []
+var sandbox_snapshot = false
+var rank_masks: Dictionary = {}
+var rank_ids: Dictionary = {}
+var prerequisite_groups: Dictionary = {}
+var compile_count = 0
 
 func begin_tick(g):
-	var ids = g._active_upgrade_ids()
-	if not cache_valid or ids!=cached_ids:
-		cached_ids = ids
+	if not cache_valid or owned_snapshot!=g.owned or legacy_snapshot!=g.legacy_owned or sandbox_snapshot!=g.sandbox or (g.sandbox and test_snapshot!=g.test_spell_nodes):
+		owned_snapshot = g.owned.duplicate()
+		legacy_snapshot = g.legacy_owned.duplicate()
+		test_snapshot = g.test_spell_nodes.duplicate() if g.sandbox else []
+		sandbox_snapshot = g.sandbox
+		cached_ids = g._active_upgrade_ids()
 		cached_owned.clear()
-		for id in ids:
+		rank_masks.clear()
+		for id in cached_ids:
 			cached_owned[id] = true
+			var node: Dictionary = nodes.get(id,{})
+			if node.has("hero") and node.has("rank"):
+				rank_masks[node.hero] = int(rank_masks.get(node.hero,0)) | (1 << int(node.rank))
 		sum_cache.clear()
 		special_cache.clear()
 		cache_valid = true
+		compile_count += 1
 	tick_active = true
+
+func has_rank(g,hero: String,rank: int) -> bool:
+	if rank<1 or rank>24:
+		return false
+	if tick_active:
+		return (int(rank_masks.get(hero,0)) & (1 << rank))!=0
+	var id = rank_ids.get(hero,{}).get(rank,"")
+	return id!="" and g._owns(id)
+
+func compile_requirements(expression: String) -> Array:
+	if prerequisite_groups.has(expression):
+		return prerequisite_groups[expression]
+	var groups: Array = []
+	for token in expression.split(" + "):
+		if token.begins_with("ANY(") and token.ends_with(")"):
+			groups.append(Array(token.substr(4,token.length()-5).split(",")))
+		else:
+			groups.append([token])
+	prerequisite_groups[expression] = groups
+	return groups
 
 func end_tick():
 	tick_active = false
 
 func setup(catalog: Dictionary):
+	cache_valid = false
+	nodes.clear()
+	gates.clear()
+	rank_ids.clear()
+	prerequisite_groups.clear()
 	design = catalog.get("design",{})
 	effects = catalog.skills.supported
 	gateway_stages = catalog.skills.gateways.stages
@@ -39,6 +80,11 @@ func setup(catalog: Dictionary):
 	for section in ["ordinary","legacy"]:
 		for n in catalog.skills[section]:
 			nodes[n.id] = n
+			compile_requirements(str(n.prerequisites))
+			if n.has("hero") and n.has("rank"):
+				if not rank_ids.has(n.hero):
+					rank_ids[n.hero] = {}
+				rank_ids[n.hero][int(n.rank)] = n.id
 	for i in range(catalog.skills.heroes.size()):
 		var hero = catalog.skills.heroes[i]
 		var tier = int(floor(i/3.0))+1
@@ -46,7 +92,7 @@ func setup(catalog: Dictionary):
 		gates[id] = {"hero":hero,"tier":tier,"goal":int(catalog.skills.gateGoals[hero])}
 
 func supported(id: String) -> bool:
-	return effects.has(id) and (str(effects[id].kind) in KINDS or (id in COMBAT and str(effects[id].kind) != "pending"))
+	return effects.has(id) and str(effects[id].kind) in KINDS
 
 func tier_open(g,tier: int) -> bool:
 	return tier == 1 or tier in g.gateways
@@ -72,15 +118,13 @@ func has(g,id: String) -> bool:
 	return id in g.owned or id in g.legacy_owned
 
 func requirements(g,expression: String) -> bool:
-	for token in expression.split(" + "):
-		if token.begins_with("ANY(") and token.ends_with(")"):
-			var any = false
-			for option in token.substr(4,token.length()-5).split(","):
-				if has(g,option):
-					any = true
-			if not any:
-				return false
-		elif not has(g,token):
+	for group in compile_requirements(expression):
+		var satisfied = false
+		for option in group:
+			if has(g,option):
+				satisfied = true
+				break
+		if not satisfied:
 			return false
 	return true
 
