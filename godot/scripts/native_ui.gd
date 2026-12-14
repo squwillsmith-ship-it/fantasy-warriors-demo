@@ -43,8 +43,9 @@ var theme: Theme
 const GOLD = Color("#d7b977")
 const INK = Color("#141821")
 const MUTED = Color("#aeb6bf")
+const RARITY_COLORS = {"Common":Color("#a3a6ad"),"Uncommon":Color("#78b88d"),"Rare":Color("#658bcf"),"Epic":Color("#ac72d0"),"Legendary":Color("#e6bc65")}
 const COORDS = [Vector2(.12,.40),Vector2(.22,.58),Vector2(.41,.76),Vector2(.62,.60),Vector2(.82,.71),Vector2(.92,.44),Vector2(.90,.19),Vector2(.70,.20),Vector2(.51,.22),Vector2(.31,.18)]
-func style(bg: Color,border: Color=Color("#515260"),radius: int=4) -> StyleBoxFlat:
+func style(bg: Color,border: Color=Color("#515260"),radius: int=0) -> StyleBoxFlat:
 	var s = StyleBoxFlat.new()
 	s.bg_color = bg
 	s.border_color = border
@@ -80,6 +81,10 @@ func button(parent: Control,text: String,cb: Callable) -> Button:
 	var b = g._button(parent,text,cb)
 	b.custom_minimum_size.y = 34
 	return b
+func set_icon(b: Button,key: String):
+	b.icon = g.native_art.icon(key)
+	b.expand_icon = true
+	b.add_theme_constant_override("icon_max_width",24)
 func box(parent: Node,pos: Vector2,size: Vector2) -> VBoxContainer:
 	var b = VBoxContainer.new()
 	b.position = pos
@@ -109,6 +114,13 @@ func build(game):
 	root.theme = theme
 	g.add_child(root)
 	g._build_ui(root)
+	set_icon(g.start,"hero")
+	set_icon(g.pause_button,"settings")
+	set_icon(g.reroll_button,"reroll")
+	set_icon(g.prestige_button,"prestige")
+	set_icon(g.skin_button,"box")
+	for key in g.spell_buttons:
+		set_icon(g.spell_buttons[key],key)
 	var header = root.get_node("Header")
 	title_label = label(header,"FANTASY WARRIORS",23,GOLD)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -182,7 +194,7 @@ func build_home():
 	var menu = body.get_node("Menu")
 	clear(menu)
 	label(menu,"FANTASY WARRIORS",28,GOLD)
-	label(menu,"Native design v1.21 · interim artwork",14)
+	label(menu,"Native design v1.21 · visual candidate",14)
 	button(menu,"Continue campaign",show_page.bind("Campaign"))
 	button(menu,"Hero collection",show_page.bind("Collection"))
 	button(menu,"Developer lab",show_page.bind("Developer"))
@@ -202,6 +214,9 @@ func build_map():
 		pin.size = Vector2(46,40)
 		pin.disabled = i+1>g.world.stage and not g.world.campaign_complete
 		pin.tooltip_text = stage_name(i+1)
+		pin.icon = g.native_art.stage_icon(i+1)
+		pin.expand_icon = true
+		pin.add_theme_constant_override("icon_max_width",18)
 		if i+1==g.world.stage:
 			pin.add_theme_stylebox_override("normal",style(Color("#695638"),GOLD))
 	var info = body.get_node("Info")
@@ -229,7 +244,15 @@ func build_merchant():
 	if active:
 		label(black,"Exclusive opening offers. Use the right-hand panel to buy or return to ordinary stock.",16)
 		for p in g.world.black_market.offers:
-			label(black,str(p),20,GOLD)
+			var row = HBoxContainer.new()
+			black.add_child(row)
+			var pic = TextureRect.new()
+			pic.custom_minimum_size = Vector2(32,32)
+			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			pic.texture = g.native_art.black_art(str(p))
+			row.add_child(pic)
+			label(row,str(p),20,GOLD)
 	else:
 		var old_scroll = scroll.scroll_vertical
 		var stock = g.world.merchant_rules.stock.get("offers",[])
@@ -247,7 +270,7 @@ func build_merchant():
 			var o: Dictionary = stock[i]
 			var card = grid.get_child(i)
 			var pic = card.get_node("Content/Artwork")
-			pic.texture = g.native_art.sprite(str(o.hero)) if o.type in ["individual","double","triple"] else g.native_art.textures.get("pack")
+			pic.texture = g.native_art.offer_art(o)
 			var buy_button = card.get_node("Content/Purchase")
 			buy_button.text = g.world.merchant_rules.label(o)+(" • SOLD" if o.sold else " • %dc"%g.world.merchant_rules.price(o))
 			buy_button.disabled = o.sold or g.world.coins<g.world.merchant_rules.price(o) or not g.world._merchant_enabled() or g.world.mode!="prep" or (g.world.campaign_complete and not g.world.sandbox and not g.world._endless_active())
@@ -319,6 +342,7 @@ func build_tree():
 			tile.size = Vector2(166,65)
 			tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			tile.add_theme_font_size_override("font_size",13)
+			set_icon(tile,"tower" if str(node.id).begins_with("O-TW") else ("lightning" if str(node.id).begins_with("O-SP") else ("prestige" if str(node.id).begins_with("R-") else ("hero" if node.has("hero") else "upgrade"))))
 			graph_buttons[node.id] = tile
 		scroll.scroll_vertical = 0
 	for edge in graph_edges:
@@ -386,6 +410,13 @@ func build_collection():
 			var col = VBoxContainer.new()
 			col.custom_minimum_size.x = 135
 			rows.add_child(col)
+			var preview = TextureRect.new()
+			preview.custom_minimum_size = Vector2(72,58)
+			preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			preview.texture = g.native_art.sprite(h.id,0,g.native_art.skin_rank(str(variant.key)))
+			preview.modulate = Color.WHITE if owned else Color("#242631")
+			col.add_child(preview)
 			label(col,str(variant.key).capitalize(),15,GOLD if owned else MUTED)
 			label(col,("Unlocked · x%.1f"%float(variant.multiplier)) if owned else "Locked",13)
 		return
@@ -401,18 +432,19 @@ func build_collection():
 		var card = PanelContainer.new()
 		card.custom_minimum_size = Vector2(142,140)
 		grid.add_child(card)
+		card.add_theme_stylebox_override("panel",style(Color("#202530"),RARITY_COLORS.get(str(h.rarity),GOLD) if known else Color("#41414b")))
 		var col = VBoxContainer.new()
 		card.add_child(col)
 		var pic = TextureRect.new()
 		pic.custom_minimum_size = Vector2(0,76)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.texture = g.native_art.portrait(h.id)
-		pic.modulate = Color.WHITE if known else Color("#242631")
+		pic.texture = g.native_art.sprite(h.id)
+		pic.modulate = Color.WHITE if known else Color("#161820")
 		col.add_child(pic)
 		label(col,str(h.name) if known else "Undiscovered",15,GOLD if known else MUTED)
 		var owned = g.world.owned_skins.filter(func(s): return str(s).begins_with(str(h.id)+":"))
-		label(col,("Base + "+str(owned.size())+" skins") if known else "Open its pack",12,MUTED)
+		label(col,str(h.rarity) if known else "Open its pack",12,RARITY_COLORS.get(str(h.rarity),MUTED) if known else MUTED)
 		if known:
 			card.tooltip_text = "HP %s · Damage %s · %s"%[h.hp,h.damage,", ".join(PackedStringArray(owned))]
 			button(col,"View",select_collection.bind(h.id))
@@ -457,14 +489,31 @@ func open_reveal():
 		pic.custom_minimum_size.y = 72
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.texture = g.native_art.portrait(h.base.id)
+		pic.texture = g.native_art.sprite(h.base.id,0,g.native_art.skin_rank(str(h.base.get("skin",""))))
+		card.add_theme_stylebox_override("panel",style(Color("#202530"),RARITY_COLORS.get(str(h.base.get("rarity","Common")),GOLD)))
+		card.modulate.a = 0.0
+		var card_tween = card.create_tween()
+		card_tween.tween_interval(minf(0.35,float(grid.get_child_count()-1)*0.035))
+		card_tween.tween_property(card,"modulate:a",1.0,0.2)
 		v.add_child(pic)
 		label(v,str(h.base.name),15,GOLD)
 		label(v,str(h.base.get("skin","default")).get_slice(":",1).capitalize(),12,MUTED)
 	button(col,"Begin battle",close_reveal)
 	reveal.modulate.a = 0
-	var tween = g.create_tween()
-	tween.tween_property(reveal,"modulate:a",1.0,0.25)
+	var tween = reveal.create_tween()
+	tween.tween_property(reveal,"modulate:a",1.0,0.15)
+	for i in range(10):
+		var spark = TextureRect.new()
+		spark.texture = g.native_art.icon("renown")
+		spark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		spark.position = Vector2(380,35)
+		spark.size = Vector2(14,14)
+		reveal.add_child(spark)
+		var motion = spark.create_tween().set_parallel(true)
+		motion.tween_property(spark,"position",spark.position+Vector2.from_angle(float(i)*TAU/10.0)*Vector2(105,33),0.4)
+		motion.tween_property(spark,"modulate:a",0.0,0.4)
+		motion.chain().tween_callback(spark.queue_free)
 func close_reveal():
 	if is_instance_valid(reveal):
 		reveal.queue_free()
@@ -472,6 +521,34 @@ func close_reveal():
 	if g.world.mode=="battle":
 		g.world.paused = false
 	g._refresh()
+func show_outcome(won: bool):
+	if g.world.verification_mode:
+		return
+	var panel = PanelContainer.new()
+	panel.position = g.FIELD.get_center()-Vector2(190,48)
+	panel.size = Vector2(380,96)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel",style(Color("#202530"),GOLD if won else Color("#b87878")))
+	root.add_child(panel)
+	var row = HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(row)
+	var pic = TextureRect.new()
+	pic.texture = g.native_art.icon("victory" if won else "defeat")
+	pic.custom_minimum_size = Vector2(64,64)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(pic)
+	var title = label(row,"VICTORY" if won else "DEFEAT",28,GOLD if won else Color("#e6a1a1"))
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.modulate.a = 0.0
+	var tween = panel.create_tween()
+	tween.tween_property(panel,"modulate:a",1.0,0.15)
+	tween.tween_interval(0.4)
+	tween.tween_property(panel,"modulate:a",0.0,0.2)
+	tween.tween_callback(panel.queue_free)
+
 func refresh():
 	if not is_instance_valid(overlay):
 		return
@@ -486,6 +563,8 @@ func refresh():
 			reveal_active = false
 		page = "Merchant"
 		overlay.show()
+		if g.world.mode in ["won","lost"]:
+			show_outcome(g.world.mode=="won")
 		last_key = ""
 	old_mode = g.world.mode
 	for name in nav:
