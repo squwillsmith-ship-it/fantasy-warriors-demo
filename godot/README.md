@@ -1,8 +1,8 @@
-# Fantasy Warriors — Godot v1.21 native presentation milestone
+# Fantasy Warriors — Godot v1.21 modernised native architecture
 
 **Major design-reconciliation milestone; candidate, not final balance or release.** The previous tested audit implementation remains on `godot-migration` (0.10). The browser branches are unchanged. This branch uses its own native save, `user://native_design_v121.json`, to avoid silently interpreting old purchases as new effects.
 
-Open `godot/project.godot` in Godot 4.3 or newer (GDScript, compatibility renderer). F5 runs the project.
+Open `godot/project.godot` in Godot 4.3 or newer (GDScript, compatibility renderer). F5 runs the project. See [ARCHITECTURE.md](ARCHITECTURE.md) for the new gameplay modules, typed records, native scene shell, import guidance, replay measurements and remaining limitations.
 
 ## Source and reconciliation
 
