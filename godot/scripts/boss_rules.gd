@@ -1,4 +1,5 @@
 extends RefCounted
+const ActorFields = preload("res://core/entities/actor_state.gd")
 # Baseline campaign signatures ported from audit-v1.20.2 boss-abilities.js.
 const RULES = {
 	2:{"cooldown":10.0,"duration":2.0,"count":2},
@@ -20,10 +21,10 @@ func reset():
 	drains.clear()
 	pulses.clear()
 
-func rule(e: Dictionary) -> Dictionary:
-	return PHASES[int(e.get("phase",1))-1] if int(e.stage) == 10 else RULES.get(int(e.stage),{})
+func rule(e) -> Dictionary:
+	return PHASES[int(ActorFields.read_field(e,"phase",1))-1] if int(e.stage) == 10 else RULES.get(int(e.stage),{})
 
-func init(g, e: Dictionary):
+func init(g, e):
 	var r = rule(e)
 	e.signature = {}
 	e.next_signature = g.elapsed+float(r.cooldown) if not r.is_empty() else INF
@@ -36,7 +37,7 @@ func nearest(g,p: Vector2) -> Array:
 	result.sort_custom(func(a,b): return p.distance_squared_to(a.p) < p.distance_squared_to(b.p))
 	return result
 
-func step(g,e: Dictionary) -> bool:
+func step(g,e) -> bool:
 	var r = rule(e)
 	if r.is_empty():
 		return false
@@ -64,7 +65,7 @@ func step(g,e: Dictionary) -> bool:
 	match int(e.stage):
 		2:
 			for i in range(mini(2,targets.size())):
-				var h: Dictionary = targets[i]
+				var h = targets[i]
 				h.root_until = now+float(r.duration)
 				g._beam(h,{},0.0)
 		3:
@@ -74,7 +75,7 @@ func step(g,e: Dictionary) -> bool:
 			var used: Array = []
 			var previous = Vector2(e.p)
 			for i in range(r.damage.size()):
-				var next: Dictionary = {}
+				var next = {}
 				for h in nearest(g,previous):
 					if not h.uid in used and (i == 0 or previous.distance_to(h.p) <= float(r.range)):
 						next = h
@@ -94,7 +95,7 @@ func step(g,e: Dictionary) -> bool:
 			for i in range(mini(3,targets.size())):
 				drains.append({"owner":e,"hero":targets[i],"end":now+float(r.duration),"dps":float(r.dps)*scale,"heal":r.heal})
 		8:
-			var live = g.enemies.filter(func(a): return a.hp > 0 and a.get("kind","") == "lich-skeleton" and a.get("owner",-1) == e.uid).size()
+			var live = g.enemies.filter(func(a): return a.hp > 0 and ActorFields.read_field(a,"kind","") == "lich-skeleton" and ActorFields.read_field(a,"owner",-1) == e.uid).size()
 			var count = mini(int(r.count),maxi(0,int(r.cap)-live))
 			for i in range(count):
 				g._spawn_generated(e,{"hp":8,"damage":2,"speed":1.1,"attackPeriod":1},"lich-skeleton",Vector2.from_angle(TAU*i/count)*1.2)
@@ -133,23 +134,23 @@ func tick(g,delta: float):
 			g._tower_hit(float(p.tower_damage))
 	pulses = pulses.filter(func(p): return float(p.radius) < float(p.max_radius))
 
-func die(g,e: Dictionary):
+func die(g,e):
 	if int(e.stage) == 8:
 		for a in g.enemies:
-			if a.get("kind","") == "lich-skeleton" and a.get("owner",-1) == e.uid:
+			if ActorFields.read_field(a,"kind","") == "lich-skeleton" and ActorFields.read_field(a,"owner",-1) == e.uid:
 				a.hp = 0.0
 				a.expired = true
 	drains = drains.filter(func(d): return d.owner.uid != e.uid)
 	for h in g.heroes:
-		if h.get("covenant_owner",-1) == e.uid:
+		if ActorFields.read_field(h,"covenant_owner",-1) == e.uid:
 			h.covenant_until = 0.0
 
-func share(g,h: Dictionary,actual: float):
-	var owner = int(h.get("covenant_owner",-1))
-	if actual <= 0 or float(h.get("covenant_until",0.0)) <= g.elapsed:
+func share(g,h,actual: float):
+	var owner = int(ActorFields.read_field(h,"covenant_owner",-1))
+	if actual <= 0 or float(ActorFields.read_field(h,"covenant_until",0.0)) <= g.elapsed:
 		return
 	if not g.enemies.any(func(e): return e.uid == owner and e.hp > 0):
 		return
 	for a in active(g):
-		if a.uid != h.uid and int(a.get("covenant_owner",-1)) == owner and float(a.get("covenant_until",0.0)) > g.elapsed:
+		if a.uid != h.uid and int(ActorFields.read_field(a,"covenant_owner",-1)) == owner and float(ActorFields.read_field(a,"covenant_until",0.0)) > g.elapsed:
 			g._hit_hero(a,actual*0.3,true)
