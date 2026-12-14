@@ -1,4 +1,5 @@
 extends SceneTree
+const ActorFields = preload("res://core/entities/actor_state.gd")
 # Exploratory native campaign simulation: no artificial kills, currency, stage skips or prestige grants.
 # Fixed 30 Hz, auto-target tower, auto-rescue, a deterministic affordable-purchase policy.
 const SEEDS = [1729,2718,31415]
@@ -85,7 +86,7 @@ func fight(g):
 				g.aim = Vector2(nearest.p).normalized()
 		if steps%4==0:
 			for h in g.heroes:
-				if not h.get("capture",{}).is_empty():
+				if not ActorFields.read_field(h,"capture",{}).is_empty():
 					g.actions.press(g,h)
 		g._physics_process(DT)
 		steps += 1
