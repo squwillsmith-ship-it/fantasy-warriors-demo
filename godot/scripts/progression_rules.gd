@@ -8,6 +8,28 @@ var effects: Dictionary = {}
 var gateway_stages: Array
 var gateway_costs: Array
 var design: Dictionary = {}
+# Cache is enabled only during a synchronous physics tick. External editing and tests remain live.
+var tick_active = false
+var cached_ids: Array = []
+var cached_owned: Dictionary = {}
+var sum_cache: Dictionary = {}
+var special_cache: Dictionary = {}
+var cache_valid = false
+
+func begin_tick(g):
+	var ids = g._active_upgrade_ids()
+	if not cache_valid or ids!=cached_ids:
+		cached_ids = ids
+		cached_owned.clear()
+		for id in ids:
+			cached_owned[id] = true
+		sum_cache.clear()
+		special_cache.clear()
+		cache_valid = true
+	tick_active = true
+
+func end_tick():
+	tick_active = false
 
 func setup(catalog: Dictionary):
 	design = catalog.get("design",{})
@@ -63,11 +85,17 @@ func requirements(g,expression: String) -> bool:
 	return true
 
 func sum(g,kind: String,key = null) -> float:
+	var token = [kind,key]
+	if tick_active and sum_cache.has(token):
+		return sum_cache[token]
 	var result = 0.0
-	for id in g._active_upgrade_ids():
+	var ids = cached_ids if tick_active else g._active_upgrade_ids()
+	for id in ids:
 		var entry: Dictionary = effects.get(id,{})
 		if entry.get("kind","") == kind and (entry.get("key") == null or entry.get("key") == key):
 			result += float(entry.amount)
+	if tick_active:
+		sum_cache[token] = result
 	return result
 
 func cost(g,id: String) -> int:
@@ -104,10 +132,13 @@ func base(g,original: Dictionary) -> Dictionary:
 	return out
 
 func special(g,id: String) -> Dictionary:
+	if tick_active and special_cache.has(id):
+		return special_cache[id]
 	var spec: Dictionary = g.balance.abilities[id].duplicate(true)
 	var additive: Dictionary = {}
 	var flat: Dictionary = {}
-	for node in g._active_upgrade_ids():
+	var ids = cached_ids if tick_active else g._active_upgrade_ids()
+	for node in ids:
 		var x: Dictionary = effects.get(node,{})
 		if x.get("key") != id:
 			continue
@@ -121,4 +152,8 @@ func special(g,id: String) -> Dictionary:
 		spec[field] = float(spec[field])+float(flat[field])
 	if id == "necromancer":
 		spec.beamRampSeconds /= 1.0+sum(g,"rampRate",id)
+	if tick_active:
+		# Callers read tuning only; freeze to expose accidental mutation.
+		spec.make_read_only()
+		special_cache[id] = spec
 	return spec
