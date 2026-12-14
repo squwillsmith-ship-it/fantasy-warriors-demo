@@ -2,9 +2,9 @@ extends SceneTree
 # Exploratory native campaign simulation: no artificial kills, currency, stage skips or prestige grants.
 # Fixed 30 Hz, auto-target tower, auto-rescue, a deterministic affordable-purchase policy.
 const SEEDS = [1729,2718,31415]
-const ATTEMPTS = 10
+const ATTEMPTS = 60
 const DT = 1.0/30.0
-const LIMIT = 150.0
+const LIMIT = 240.0
 var failures: Array = []
 func _initialize():
 	call_deferred("_run")
@@ -42,6 +42,20 @@ func upgrades(g):
 		if g.progression.can_gateway(g,t):
 			g._open_gateway(t)
 	return bought
+func legacy_upgrades(g):
+	for i in range(3):
+		var best = ""
+		var best_score = -INF
+		for id in g.progression.nodes:
+			if not id.begins_with("R-") or g.progression.check(g,id)!="":
+				continue
+			var score = (100.0 if id.begins_with("R-E") else (80.0 if id.begins_with("R-G") else 60.0))-float(g.progression.cost(g,id))*5.0
+			if score>best_score:
+				best_score = score
+				best = id
+		if best=="":
+			break
+		g._purchase(best)
 func buy_stock(g):
 	if g.black_market.active:
 		g._black_preview_pressed()
@@ -87,7 +101,14 @@ func _run():
 		g.rng.seed = seed
 		g._prepare(false)
 		var rows: Array = []
+		var stall = 0
+		var highest_lifetime = 0
+		var first_clear = 0
 		for attempt in range(1,ATTEMPTS+1):
+			if g.run_highest>0 and g.prestige<5 and (stall>=5 or g.run_highest>=mini(9,3+g.prestige)):
+				g._prestige_now()
+				stall=0
+			legacy_upgrades(g)
 			var spent = upgrades(g)
 			var before = g.renown
 			var stage = g.stage
@@ -99,8 +120,15 @@ func _run():
 			var timed_out = outcome=="battle"
 			if timed_out:
 				g._abandon()
-			var row = {"attempt":attempt,"stage":stage,"outcome":"timeout" if timed_out else outcome,"seconds":snappedf(g.elapsed,0.1),"kills":g.scheduled_kills,"renown_earned":g.renown-before,"upgrades":spent,"tower_hp":snappedf(g.tower_hp,0.1)}
+			var row = {"attempt":attempt,"stage":stage,"prestige":g.prestige,"outcome":"timeout" if timed_out else outcome,"seconds":snappedf(g.elapsed,0.1),"kills":g.scheduled_kills,"renown_earned":g.renown-before,"upgrades":spent,"tower_hp":snappedf(g.tower_hp,0.1)}
 			rows.append(row)
+			if outcome=="won":
+				highest_lifetime=maxi(highest_lifetime,stage)
+				stall=0
+				if first_clear==0:
+					first_clear=attempt
+			else:
+				stall+=1
 			if not timed_out:
 				check(g.renown>before,"Resolved attempt earns Renown")
 			check(g.coins>=0 and g.renown>=0,"Nonnegative economy")
@@ -108,7 +136,7 @@ func _run():
 				break
 			g._start_or_continue()
 			await process_frame
-		report.append({"seed":seed,"highest_stage":g.run_highest,"renown":g.renown,"owned":g.owned.size(),"attempts":rows})
+		report.append({"seed":seed,"highest_stage":highest_lifetime,"first_clear_attempt":first_clear,"prestiges":g.prestige,"renown":g.renown,"owned":g.owned.size(),"legacy_owned":g.legacy_owned.size(),"attempts":rows})
 		g.queue_free()
 		await process_frame
 	print("CAMPAIGN_REPORT "+JSON.stringify(report))
