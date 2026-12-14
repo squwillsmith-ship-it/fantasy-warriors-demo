@@ -52,6 +52,8 @@ var test_merchant_toggle: CheckButton
 var black_market = preload("res://scripts/black_market_preview.gd").new()
 var black_preview_button: Button
 var black_preview_label: Label
+var black_product_buttons: Array = []
+var black_pack_picker: OptionButton
 var heroes_by_id: Dictionary = {}
 var rng = RandomNumberGenerator.new()
 var stage = 1
@@ -176,6 +178,12 @@ func _build_ui():
 	black_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	black_preview_label.custom_minimum_size.x = 280
 	panel.add_child(black_preview_label)
+	black_pack_picker = OptionButton.new()
+	for pack in merchant.packs:
+		black_pack_picker.add_item(str(pack.name))
+	panel.add_child(black_pack_picker)
+	for i in range(3):
+		black_product_buttons.append(_button(panel,"",_black_buy.bind(i)))
 	start = _button(panel, "Start attempt", _start_or_continue)
 	pause_button = _button(panel, "Pause", _toggle_pause)
 	_button(panel, "Abandon attempt", _abandon)
@@ -440,13 +448,21 @@ func _merchant_enabled() -> bool:
 	return (not sandbox or test_merchant) and not black_market.active
 
 func _black_preview_pressed():
-	if not sandbox or not test_merchant or mode != "prep" or not queue.is_empty():
+	if not sandbox or not test_merchant or mode != "prep":
 		return
 	if black_market.active:
 		black_market.return_to_normal()
-	else:
+	elif queue.is_empty():
 		black_market.open_preview(rng)
 	_refresh()
+
+func _black_buy(index: int):
+	var before = black_market.units.size()
+	if black_market.buy_test(self,index,black_pack_picker.selected):
+		if black_market.units.size() > before and not "black" in queue:
+			queue.append("black")
+		last_message = "Test purchase: "+str(black_market.offers[index])+"."
+		_refresh()
 
 func _roll_shop():
 	var flags = owned+legacy_owned
@@ -673,9 +689,12 @@ func _start_or_continue():
 			_save_progress()
 		_prepare()
 		return
-	if mode != "prep" or queue.is_empty() or black_market.active or (campaign_complete and not sandbox and not _endless_active()):
+	if mode != "prep" or queue.is_empty() or (campaign_complete and not sandbox and not _endless_active()):
 		return
-	var deployed = queue.filter(func(id): return id != "offer")
+	var deployed = queue.filter(func(id): return id != "offer" and id != "black")
+	if sandbox:
+		deployed.append_array(black_market.units)
+		black_market.begin(_tower_max())
 	var result = merchant_rules.resolve([0,0,0,0,0] if sandbox else pity_ledger)
 	deployed.append_array(result.heroes)
 	if not sandbox:
@@ -689,6 +708,8 @@ func _start_or_continue():
 		var base: Dictionary = progression.base(self,heroes_by_id[id])
 		if not sandbox:
 			base = campaign.deploy_skin(self,base)
+		else:
+			base = black_market.apply_hero(self,base)
 		var angle = TAU * float(i) / float(deployed.size())
 		heroes.append(_new_actor(base,Vector2.from_angle(angle)*2.0))
 	var protected = false if _endless_active() else (test_protected if sandbox else not stage in attempted_stages)
@@ -779,7 +800,7 @@ func _scaled(stats: Dictionary, mutated: bool = false) -> Dictionary:
 	var mult = pow(1.08,_effective_prestige())*(2.0 if mutated else 1.0)
 	var w = campaign.wave(endless_wave) if _endless_active() else {"hp":1.0,"damage":1.0,"speed":1.0}
 	var rate = pow(1.02,_effective_prestige())*float(w.speed)
-	out.hp = float(stats.hp)*mult*float(w.hp)
+	out.hp = float(stats.hp)*mult*float(w.hp)*(1.5 if sandbox and black_market.owns("Blood Moon") else 1.0)
 	out.damage = float(stats.damage)*mult*float(w.damage)
 	out.speed = float(stats.speed)*rate
 	out.attackPeriod = float(stats.get("attackPeriod",1.0))/rate
@@ -1115,6 +1136,8 @@ func _hit_hero(h: Dictionary, amount: float, linked: bool = false, source: Dicti
 	if h.hp > 0 and h.hp < float(h.base.hp)*0.25 and not h.get("resolve_used",false) and h.summon == "" and _owns("O-5-G4"):
 		h.resolve_used = true
 		h.resolve_until = elapsed+5.0
+	if h.hp <= 0 and sandbox and black_market.revive(h):
+		last_message = "Phoenix Feather revived "+str(h.base.name)
 	if h.hp <= 0:
 		if not sandbox and h.summon == "" and not source.is_empty() and source.get("elite",false) and int(source.get("stage",0)) == 3:
 			pending_theft += 1
@@ -1444,7 +1467,7 @@ func _enemy_special(e: Dictionary,delta: float) -> bool:
 			if float(e.get("bomb_at",0.0)) > 0 and elapsed >= float(e.bomb_at):
 				e.bomb_at = 0.0
 				e.next_ability = elapsed+12.0
-				tower_hp = maxf(0.0,tower_hp-12.0*_signature_scale())
+				_tower_hit(12.0*_signature_scale())
 		else:
 			e.p = Vector2(e.p).move_toward(Vector2.ZERO,float(e.speed)*delta)
 		return true
@@ -1674,7 +1697,7 @@ func _physics_process(delta):
 					e.vulnerable_until = elapsed+1.05
 				var amount = float(e.damage)*((0.775 if _owns("O-4-S-A4") else 0.85) if float(e.get("weak_until",0.0)) > elapsed else 1.0)*(1.5 if float(e.get("ritual_until",0.0)) > elapsed else 1.0)
 				if target.is_empty():
-					tower_hp = maxf(0.0,tower_hp-amount)
+					_tower_hit(amount)
 				elif not totem.is_empty():
 					mid_upgrades.hit_totem(self,totem,amount)
 				else:
@@ -1738,8 +1761,13 @@ func _step_tower(delta: float):
 		if int(shot.remaining) <= 0 or not FIELD.grow(SCALE).has_point(_screen(shot.p)):
 			shots.erase(shot)
 
+func _tower_hit(amount: float):
+	if sandbox:
+		amount = black_market.absorb(amount)
+	tower_hp = maxf(0.0,tower_hp-maxf(0.0,amount))
+
 func _income_reward(amount: int):
-	var total = float(amount)*(1.0+_sum("income"))+renown_carry
+	var total = float(amount)*(1.0+_sum("income"))*(2.0 if sandbox and black_market.owns("Blood Moon") else 1.0)+renown_carry
 	var gain = int(floor(total+0.000001))
 	if not sandbox:
 		renown_carry = total-gain
@@ -1841,14 +1869,22 @@ func _refresh():
 				commission_picker.select(i)
 	test_merchant_toggle.disabled = mode != "prep" or not sandbox
 	black_preview_button.visible = sandbox and test_merchant
-	black_preview_button.disabled = mode != "prep" or not queue.is_empty() or black_market.returned
+	black_preview_button.disabled = mode != "prep" or (not queue.is_empty() and not black_market.active) or black_market.returned
 	black_preview_button.text = "Return to normal merchant" if black_market.active else "Preview Black Market"
-	black_preview_label.visible = black_market.active
-	black_preview_label.text = "BLACK MARKET — preview only\n"+"\n".join(PackedStringArray(black_market.offers))+"\nPrices and purchases pending."
+	black_preview_label.visible = sandbox and test_merchant and (black_market.active or black_market.returned)
+	black_preview_label.text = "BLACK MARKET — developer pricing only\nModifiers: "+", ".join(PackedStringArray(black_market.modifiers))+"\nTest Shards: "+str(black_market.preview_shards)+" · Test skins: "+str(black_market.temporary_skins.size())
+	black_pack_picker.visible = black_market.active
+	black_pack_picker.disabled = mode != "prep"
+	for i in range(black_product_buttons.size()):
+		var button: Button = black_product_buttons[i]
+		button.visible = black_market.active and i < black_market.offers.size()
+		button.disabled = mode != "prep" or i in black_market.sold or coins < black_market.TEST_PRICE
+		if i < black_market.offers.size():
+			button.text = str(black_market.offers[i])+(" [Sold]" if i in black_market.sold else " · 1 test coin")
 	for id in upgrade_buttons:
 		var node = _skill_node(id)
 		upgrade_buttons[id].disabled = progression.check(self,id) != ""
-	start.disabled = mode == "battle" or (mode == "prep" and (queue.is_empty() or black_market.active or (campaign_complete and not sandbox and not _endless_active())))
+	start.disabled = mode == "battle" or (mode == "prep" and (queue.is_empty() or (campaign_complete and not sandbox and not _endless_active())))
 	start.text = "Continue" if mode == "won" or mode == "lost" else "Start attempt"
 	pause_button.disabled = mode != "battle"
 	pause_button.text = "Resume" if paused else "Pause"
