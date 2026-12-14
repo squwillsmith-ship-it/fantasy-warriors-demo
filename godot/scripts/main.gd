@@ -1,4 +1,5 @@
 extends "res://presentation/world_bridge.gd"
+const ActorFields = preload("res://core/entities/actor_state.gd")
 # Godot scene and input adapter. Gameplay lives in res://core/.
 var native_art = preload("res://scripts/native_art.gd").new()
 var native_ui = preload("res://scripts/native_ui.gd").new()
@@ -303,7 +304,7 @@ func _draw():
 	for cloud in design_rules.clouds:
 		draw_circle(_screen(cloud.p),1.5*SCALE,Color(.42,.55,.44,.25))
 	for h in heroes:
-		var c: Dictionary = h.get("capture",{})
+		var c: Dictionary = ActorFields.read_field(h,"capture",{})
 		if not c.is_empty():
 			draw_circle(_screen(h.p),18,Color("#d49c62"),false,3)
 			draw_arc(_screen(h.p),22,-PI/2,-PI/2+TAU*clampf((float(c.expires)-elapsed)/5.0,0,1),24,Color("#f4e3b2"),2)
@@ -327,7 +328,7 @@ func _draw():
 				tint = Color("#d6b8ff")
 			elif str(h.base.get("skin","")).contains(":legendary"):
 				tint = Color("#ffe4a0")
-			var actor_scale = 1.35 if h.bear_until>elapsed or h.get("werewolf",false) or h.get("demon",false) else (0.7 if h.summon!="" else 1.0)
+			var actor_scale = 1.35 if h.bear_until>elapsed or ActorFields.read_field(h,"werewolf",false) or ActorFields.read_field(h,"demon",false) else (0.7 if h.summon!="" else 1.0)
 			var sprite_id = str(h.summon) if h.summon in ["hound","undead","young_dragon"] else str(h.base.id)
 			var bob = sin(elapsed*8.0+float(h.uid))*1.0 if mode=="battle" else 0.0
 			native_art.draw_actor(self,sprite_id,p+Vector2(0,bob),actor_scale,tint)
@@ -337,7 +338,7 @@ func _draw():
 	for pulse in boss_rules.pulses:
 		draw_circle(_screen(pulse.p),float(pulse.radius)*SCALE,Color("#e5a5d6"),false,2.0)
 	for e in enemies:
-		var sig: Dictionary = e.get("signature",{})
+		var sig: Dictionary = ActorFields.read_field(e,"signature",{})
 		if not sig.is_empty():
 			draw_circle(_screen(sig.p),float(sig.radius)*SCALE,Color("#e78b9c"),false,2.0)
 		native_art.draw_enemy(self,e,_screen(e.p))
