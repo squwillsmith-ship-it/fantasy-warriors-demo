@@ -11,8 +11,6 @@ var endless_button: Button
 var skin_button: Button
 var prestige_confirm: ConfirmationDialog
 var commission_picker: OptionButton
-var tree_list: VBoxContainer
-var tree_search: LineEdit
 var merchant_list: VBoxContainer
 var reroll_button: Button
 var offer_buttons: Array = []
@@ -34,7 +32,6 @@ var pause_button: Button
 var test_toggle: CheckButton
 var hero_picker: OptionButton
 var add_test: Button
-var tree_panel: Window
 
 func _ready():
 	if not world.initialize_catalogue():
@@ -44,7 +41,6 @@ func _ready():
 	native_ui.build(self)
 	world.changed.connect(_refresh)
 	world.stock_changed.connect(_rebuild_shop)
-	world.tree_changed.connect(_refresh_tree)
 	world.frame_changed.connect($Battlefield.queue_redraw)
 	world.hud_changed.connect(_refresh_combat_hud)
 	world.initialize_session()
@@ -245,64 +241,6 @@ func _refresh():
 	test_protected_toggle.disabled = world.mode != "prep" or not world.sandbox
 	native_ui.refresh()
 	$Battlefield.queue_redraw()
-
-func _show_tree():
-	if not is_instance_valid(tree_panel):
-		tree_panel = Window.new()
-		tree_panel.title = "Skill tree — v1.21 design candidate"
-		tree_panel.size = Vector2i(850,620)
-		tree_panel.close_requested.connect(tree_panel.hide)
-		add_child(tree_panel)
-		var layout = VBoxContainer.new()
-		layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		tree_panel.add_child(layout)
-		tree_search = LineEdit.new()
-		tree_search.placeholder_text = "Filter by hero, node name or ID"
-		tree_search.text_changed.connect(func(_value): _refresh_tree())
-		layout.add_child(tree_search)
-		var scroll = ScrollContainer.new()
-		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		layout.add_child(scroll)
-		tree_list = VBoxContainer.new()
-		tree_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		scroll.add_child(tree_list)
-	_refresh_tree()
-	tree_panel.popup_centered()
-
-func _refresh_tree():
-	if not is_instance_valid(tree_list):
-		return
-	for child in tree_list.get_children():
-		tree_list.remove_child(child)
-		child.queue_free()
-	var query = tree_search.text.to_lower()
-	var info = Label.new()
-	info.text = "Renown %d   |   Shards %.2f   |   Prestige %d"%[world.renown,world.shards,world.prestige]
-	tree_list.add_child(info)
-	for tier in range(1,5):
-		var btn = _button(tree_list,"Open "+str(world.merchant.packs[tier].name)+" · "+"Free · "+str(world.run_kills)+"/"+str(world.catalog.design.killGoals[tier-1])+" kills · Stage "+str(world.progression.gateway_stages[tier-1])+" clear",world._open_gateway.bind(tier))
-		btn.disabled = not world.progression.can_gateway(world,tier)
-	for id in world.progression.gates:
-		var gate: Dictionary = world.progression.gates[id]
-		if not world.progression.tier_open(world,int(gate.tier)):
-			continue
-		var line = str(world.heroes_by_id[gate.hero].name)+" kill challenge: %d / %d"%[int(world.class_kills.get(gate.hero,0)),gate.goal]
-		if query == "" or query in line.to_lower() or query in id.to_lower():
-			var lbl = Label.new()
-			lbl.text = line+(" · complete (+2 coins)" if world.progression.has(world,id) else "")
-			tree_list.add_child(lbl)
-	for id in world.progression.nodes:
-		var n: Dictionary = world.progression.nodes[id]
-		if not world.progression.tier_open(world,int(n.get("tier",1))) or int(n.get("p",0))>world.prestige:
-			continue
-		if query != "" and not query in (str(n.name)+" "+str(n.id)+" "+str(n.effect)).to_lower():
-			continue
-		var reason = world.progression.check(world,id)
-		var text = "%s · %s %d\n%s\n%s"%[n.name,"Shards" if id.begins_with("R-") else "Renown",world.progression.cost(world,id),n.effect,reason if reason != "" else "Available"]
-		var btn = _button(tree_list,text,world._purchase.bind(id))
-		btn.disabled = reason != ""
-		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		btn.custom_minimum_size.y = 70
 
 func _black_buy(index: int):
 	world._black_buy(index,black_pack_picker.selected)
