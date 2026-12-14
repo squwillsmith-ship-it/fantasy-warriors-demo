@@ -114,11 +114,15 @@ func _run():
 	check(float(hunter.blessing_until) > game.elapsed,"Priest blessing")
 	game._basic_attack(priest,enemy)
 	check(game.pending_hits.size() == 3,"Priest delayed three-part attack")
+	game.hazards.clear()
+	for e in game.enemies:
+		e.bleeds = []
+		e.statuses = []
 	var before_ray = float(enemy.hp)
 	priest.hp = 0
 	game.elapsed += 1.0
 	game._step_effects(1.0)
-	check(game.pending_hits.is_empty() and float(enemy.hp) < before_ray,"Delayed hits resolve after caster death")
+	check(game.pending_hits.is_empty() and is_equal_approx(float(enemy.hp),before_ray),"Delayed ray cancels after caster death")
 	# Occult/Mythic fixtures: full actor records with stable unique identities.
 	game._abandon()
 	game._start_or_continue()
@@ -539,7 +543,7 @@ func _run():
 	check(is_equal_approx(float(upgraded.hp),float(game.heroes_by_id.knight.hp)*1.5),"Hero health applied additively")
 	game._purchase("O-1-K-A1")
 	check(game.renown == old_renown-10,"Duplicate node purchase rejected")
-	check(game.progression.check(game,"O-3-P-A2") == "Effect pending","Unported combat effect cannot charge Renown")
+	check(game.progression.check(game,"O-5-DR-A3") == "Effect pending","Unported combat effect cannot charge Renown")
 	check(not game.progression.can_gateway(game,1),"Stage clear required for next pack")
 	game.run_highest = 1
 	game._open_gateway(1)
@@ -663,6 +667,103 @@ func _run():
 	for node in game.progression.nodes:
 		if node.begins_with("O-1-K-") or node.begins_with("O-2-R-"):
 			check(game.progression.supported(node),"Early branch enabled "+node)
+	# Devotion / Occult upgrade fixtures, with deterministic direct combat events.
+	game._prepare()
+	game.test_spell_nodes.clear()
+	for i in range(6,12):
+		game.hero_picker.select(i)
+		game._queue_test()
+	game._start_or_continue()
+	paladin = game.heroes[0]
+	nun = game.heroes[1]
+	priest = game.heroes[2]
+	shaman = game.heroes[3]
+	druid = game.heroes[4]
+	warlock = game.heroes[5]
+	for h in game.heroes:
+		h.p = Vector2.ZERO
+	game.enemies.clear()
+	enemy = game._spawn(false)
+	enemy.p = Vector2(1,0)
+	enemy.hp = 1000.0
+	enemy.max_hp = 1000.0
+	second = game._spawn(false)
+	second.p = Vector2(1,0.2)
+	second.hp = 1000.0
+	second.max_hp = 1000.0
+	game.test_spell_nodes = ["O-3-P-B2","O-3-P-B5","R-PAL-D","O-3-P-A5","V2-PAL-01"]
+	game._hero_special(paladin,20.0)
+	check(is_equal_approx(float(nun.shield),float(nun.base.hp)*0.27),"Aegis absorption upgrade")
+	var prior_charge = float(paladin.charge)
+	game._hit_hero(nun,float(nun.shield))
+	check(nun.aegis_guard_until > game.elapsed and paladin.charge > prior_charge,"Aegis break grants guard and owner charge")
+	paladin.basic_count = 2
+	game._basic_attack(paladin,enemy)
+	check(is_equal_approx(float(game.hazards.back().left),4.0) and is_equal_approx(float(game.hazards.back().dps),float(paladin.base.damage)*0.3),"Empowered extended hammer patch")
+	game.hazards.clear()
+	game.test_spell_nodes = ["O-3-N-A3","O-3-N-A4","O-3-N-A5","O-3-N-B4","O-3-N-B5","V2-NUN-02"]
+	nun.combo = 2
+	nun.hp = float(nun.base.hp)*0.5
+	old_enemy_hp = float(enemy.hp)
+	game._basic_attack(nun,enemy)
+	check(is_equal_approx(float(enemy.hp),old_enemy_hp-float(nun.base.damage)*2.0) and nun.combo_boost == 1.25,"Nun enhanced third hit and next combo")
+	priest.hp = float(priest.base.hp)*0.2
+	game._hero_special(nun,20.0)
+	var heal_before = float(priest.hp)
+	game.elapsed += 0.5
+	game._step_effects(0.5)
+	check(is_equal_approx(float(priest.hp),heal_before+1.5),"Sanctuary doubles low-health healing")
+	game.elapsed = float(nun.sanctuary_until)
+	game._step_effects(0.1)
+	check(float(priest.shield) >= float(priest.base.hp)*0.15,"Sanctuary expiry shield")
+	game.test_spell_nodes = ["O-3-PR-A3","O-3-PR-A4","O-3-PR-B4","V2-PRI-02"]
+	priest.casts = 2
+	game._hero_special(priest,20.0)
+	check(is_equal_approx(float(nun.blessing_until)-game.elapsed,float(game.balance.abilities.priest.blessingDurationSeconds)*2.0),"Third blessing lasts twice as long")
+	game._basic_attack(priest,enemy)
+	game.elapsed += 1.0
+	game._step_effects(1.0)
+	check(enemy.priest_brand_until > game.elapsed,"Priest marks enemy")
+	old_enemy_hp = float(enemy.hp)
+	game._damage(enemy,10.0,"nun",nun.uid)
+	check(is_equal_approx(float(enemy.hp),old_enemy_hp-11.5),"Marked enemy amplifies other hero damage")
+	game.test_spell_nodes = ["O-4-S-A2","O-4-S-B3","O-4-S-B5","V2-SHA-02"]
+	game._hero_special(shaman,20.0)
+	var totem: Dictionary = game.totems[0]
+	for i in range(5):
+		game.mid_upgrades.hit_totem(game,totem,0.1)
+	check(shaman.charge > 0,"Totem hit charge")
+	game.mid_upgrades.hit_totem(game,totem,1000.0)
+	check(totem.reformed and is_equal_approx(float(totem.hp),float(totem.max_hp)*0.3) and shaman.totem_vengeance,"Totem reforms once and primes vengeance")
+	game.mid_upgrades.hit_totem(game,totem,1000.0)
+	check(totem.hp <= 0,"Totem cannot reform twice")
+	game._basic_attack(shaman,enemy)
+	check(not shaman.totem_vengeance and game.early_upgrades.own(enemy,shaman,"corrosion").size() == 1,"Vial consumes vengeance and applies corrosion")
+	game.test_spell_nodes = ["O-4-D-A2","O-4-D-B4","O-4-D-B5","V2-DRU-01","V2-DRU-02","R-DRU-D"]
+	druid.casts = 2
+	game._hero_special(druid,20.0)
+	check(is_equal_approx(float(druid.bear_until)-game.elapsed,float(game.balance.abilities.druid.bearFormDurationSeconds)*2.0) and is_equal_approx(float(druid.shield),float(druid.base.hp)*0.25),"Bear duration and shield")
+	druid.hp = float(druid.base.hp)*0.5
+	druid.claws = 2
+	heal_before = float(druid.hp)
+	game._basic_attack(druid,enemy)
+	check(druid.hp > heal_before and game.early_upgrades.own(enemy,druid,"thorns").size() == 1,"Third claw triggers vine and lifesteal")
+	game.elapsed = float(druid.bear_until)
+	heal_before = float(druid.hp)
+	game.mid_upgrades.tick(game)
+	check(is_equal_approx(float(druid.hp),heal_before+float(druid.base.hp)*0.1),"Bear exit healing")
+	game.test_spell_nodes = ["O-4-W-A2","O-4-W-A3","O-4-W-A4","O-4-W-A5","O-4-W-B4","O-4-W-B5","V2-WAR-01","V2-WAR-02"]
+	game._basic_attack(warlock,enemy)
+	var mark: Dictionary = enemy.doom_marks.back()
+	check(is_equal_approx(float(mark.until)-game.elapsed,7.5),"Doom duration")
+	enemy.hp = 1.0
+	game.mid_upgrades.siphon(game,warlock,enemy,game.balance.abilities.warlock)
+	old_enemy_hp = float(second.hp)
+	game.mid_upgrades.death(game,enemy)
+	check(float(second.hp) < old_enemy_hp and is_equal_approx(float(warlock.doom_bonus),0.05) and game.hazards.back().no_doom,"Siphon kill triggers doom bonus and dark flames")
+	for node in game.progression.nodes:
+		if node.begins_with("O-3-P-") or node.begins_with("O-4-W-"):
+			check(game.progression.supported(node),"Mid branch enabled "+node)
 	game.enemies.clear()
 	game.queue_free()
 	if failures.is_empty():
