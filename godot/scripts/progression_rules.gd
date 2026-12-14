@@ -1,0 +1,115 @@
+extends RefCounted
+# Structural progression and verified effect registry from audit-v1.20.2.
+const KINDS = ["slots","coins","chargeStart","rate","walk","firstBlood","discount","hp","startShield","chargeRate","damage","extraUP","summonAll","fullCharge","towerHP","towerDamage","towerRate","towerFlat","pierce","splash","twin","overload","merchant","special","summonHP","summonDamage","lowEnemy","smokeDamage","eliteBoss","bearDamage","rampRate","rampBonus","frenzyBonus","spell"]
+const COMBAT = ["O-3-G2","O-5-G2","O-5-G4","O-1-K-B3","O-1-K-B5","O-1-MG-A3","O-2-H-A2","O-3-P-B2","O-3-P-B3","O-4-S-A4","O-4-D-B5","O-4-W-B2","O-5-BM-B5","O-5-NE-B5","O-5-DR-A4"]
+var nodes: Dictionary = {}
+var gates: Dictionary = {}
+var effects: Dictionary = {}
+var gateway_stages: Array
+var gateway_costs: Array
+
+func setup(catalog: Dictionary):
+	effects = catalog.skills.supported
+	gateway_stages = catalog.skills.gateways.stages
+	gateway_costs = catalog.balance.skill.tierGatewayUP
+	for section in ["ordinary","legacy"]:
+		for n in catalog.skills[section]:
+			nodes[n.id] = n
+	for i in range(catalog.skills.heroes.size()):
+		var hero = catalog.skills.heroes[i]
+		var tier = int(floor(i/3.0))+1
+		var id = "T%d-%s-GATE"%[tier,catalog.skills.codes[i]]
+		gates[id] = {"hero":hero,"tier":tier,"goal":int(catalog.skills.gateGoals[hero])}
+
+func supported(id: String) -> bool:
+	return effects.has(id) and (str(effects[id].kind) in KINDS or id in COMBAT)
+
+func tier_open(g,tier: int) -> bool:
+	return tier == 1 or tier in g.gateways
+
+func has(g,id: String) -> bool:
+	if id == "ROOT":
+		return true
+	if id.begins_with("P>="):
+		return g.prestige >= int(id.substr(3))
+	if gates.has(id):
+		var gate: Dictionary = gates[id]
+		return tier_open(g,gate.tier) and int(g.class_kills.get(gate.hero,0)) >= gate.goal
+	if id.begins_with("T"):
+		var parts = id.split("-")
+		if parts.size() == 2:
+			var tier = int(parts[0].substr(1))
+			if tier < 1 or tier > 5:
+				return false
+			match parts[1]:
+				"ROOT": return tier_open(g,tier)
+				"M1": return tier_open(g,tier) and g.run_highest >= ([1,3,5,7,10][tier-1])
+				"EXIT": return g.run_highest == 10 if tier == 5 else tier_open(g,tier+1)
+	return id in g.owned or id in g.legacy_owned
+
+func requirements(g,expression: String) -> bool:
+	for token in expression.split(" + "):
+		if token.begins_with("ANY(") and token.ends_with(")"):
+			var any = false
+			for option in token.substr(4,token.length()-5).split(","):
+				if has(g,option):
+					any = true
+			if not any:
+				return false
+		elif not has(g,token):
+			return false
+	return true
+
+func sum(g,kind: String,key = null) -> float:
+	var result = 0.0
+	for id in g._active_upgrade_ids():
+		var entry: Dictionary = effects.get(id,{})
+		if entry.get("kind","") == kind and (entry.get("key") == null or entry.get("key") == key):
+			result += float(entry.amount)
+	return result
+
+func cost(g,id: String) -> int:
+	if not nodes.has(id):
+		return 0
+	return int(nodes[id].cost) if id.begins_with("R-") else int(g.balance.skill.ordinaryCosts.get(id,nodes[id].cost))
+
+func check(g,id: String) -> String:
+	if not nodes.has(id):
+		return "Unknown"
+	if has(g,id):
+		return "Owned"
+	if not supported(id):
+		return "Effect pending"
+	if not requirements(g,str(nodes[id].prerequisites)):
+		return "Requires "+str(nodes[id].prerequisites)
+	if (g.shards if id.begins_with("R-") else g.renown) < cost(g,id):
+		return "Insufficient currency"
+	if not g._can_edit_progress():
+		return "Preparation before purchases only"
+	return ""
+
+func gateway_cost(g,tier: int) -> int:
+	return 0 if g.prestige >= tier else int(gateway_costs[tier-1])
+
+func can_gateway(g,tier: int) -> bool:
+	return tier >= 1 and tier <= 4 and g._can_edit_progress() and has(g,"T%d-M1"%tier) and not tier_open(g,tier+1) and g.renown >= gateway_cost(g,tier)
+
+func base(g,original: Dictionary) -> Dictionary:
+	var out = original.duplicate(true)
+	for field in ["hp","damage","speed","walk"]:
+		var kind = "rate" if field == "speed" else field
+		out[field] = float(original[field])*(1.0+sum(g,kind,original.id))
+	return out
+
+func special(g,id: String) -> Dictionary:
+	var spec: Dictionary = g.balance.abilities[id].duplicate(true)
+	for node in g._active_upgrade_ids():
+		var x: Dictionary = effects.get(node,{})
+		if x.get("kind") == "special" and x.get("key") == id:
+			spec[x.field] = float(g.balance.abilities[id][x.field])*(1.0+float(x.amount))
+	if id == "necromancer":
+		spec.beamRampSeconds /= 1.0+sum(g,"rampRate",id)
+		spec.beamMaxRampMultiplier = 1.0+(float(spec.beamMaxRampMultiplier)-1.0)*(1.0+sum(g,"rampBonus",id))
+	elif id == "barbarian":
+		spec.frenzyAttackSpeedMultiplier = 1.0+(float(spec.frenzyAttackSpeedMultiplier)-1.0)*(1.0+sum(g,"frenzyBonus",id))
+	return spec
