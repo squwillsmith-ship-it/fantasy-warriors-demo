@@ -115,7 +115,7 @@ func vial(g,h: Dictionary,target: Dictionary,damage: float):
 		e.weak_until = g.elapsed+3.0
 		var amount = damage*(1.0 if e == target else 0.6)
 		if g._owns("O-4-S-A2"):
-			g.early_upgrades.status(e,h,"corrosion",amount*0.3,4)
+			g.early_upgrades.status(g,e,h,"corrosion",amount*0.3,4)
 		g._damage(e,amount,"shaman",h.uid)
 		if g._owns("O-4-S-A3") and h.basic_count%4 == 0:
 			g._damage(e,amount*0.5,"shaman",h.uid,"derived")
@@ -157,7 +157,7 @@ func vine(g,h: Dictionary,target: Dictionary,damage: float,derived: bool = false
 	for e in [target]+nearby.slice(0,3):
 		var amount = damage*(1.0 if e == target else 0.7)
 		if g._owns("O-4-D-A2"):
-			g.early_upgrades.status(e,h,"thorns",amount*0.25,4)
+			g.early_upgrades.status(g,e,h,"thorns",amount*0.25,4)
 		g._damage(e,amount,"druid",h.uid,"derived" if derived else "direct")
 
 func druid(g,h: Dictionary,target: Dictionary,damage: float):
@@ -185,7 +185,7 @@ func warlock(g,h: Dictionary,target: Dictionary,damage: float):
 
 func siphon(g,h: Dictionary,target: Dictionary,spec: Dictionary):
 	var marked = target.get("doom_marks",[]).any(func(m): return m.owner == h.uid and m.until > g.elapsed)
-	var actual = g._damage(target,float(spec.siphonDamage)*(1.5 if g._owns("O-4-W-B2") else 1.0),"warlock",h.uid,"siphon")
+	var actual = g._damage(target,g._timed_damage(h,float(spec.siphonDamage))*(1.5 if g._owns("O-4-W-B2") else 1.0),"warlock",h.uid,"siphon")
 	var healing = actual*0.5*(1.25 if marked and g._owns("R-WAR-B") else 1.0)
 	var healed = g._heal(h,healing)
 	if g._owns("O-4-W-B4") and healing > healed:
