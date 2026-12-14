@@ -20,9 +20,10 @@ func crit(g) -> bool:
 func own(e: Dictionary,h: Dictionary,kind: String) -> Array:
 	return e.get("statuses",[]).filter(func(s): return s.owner == h.uid and s.kind == kind and s.left > 0)
 
-func status(e: Dictionary,h: Dictionary,kind: String,total: float,duration: float,cap: int = 1):
+func status(g,e: Dictionary,h: Dictionary,kind: String,total: float,duration: float,cap: int = 1):
 	if e.hp <= 0 or total <= 0:
 		return
+	duration *= 1.25 if g._owns("O-4-G2") else 1.0
 	var list: Array = e.get("statuses",[])
 	var matches = own(e,h,kind)
 	if matches.size() >= cap:
@@ -72,7 +73,7 @@ func archer(g,h: Dictionary,target: Dictionary,damage: float):
 	if critical and g._owns("O-1-A-A5"):
 		charge(g,h,0.1)
 	if g._owns("R-ARC-D") and h.basic_count%5 == 0:
-		status(target,h,"arrow_bleed",float(h.base.damage)*0.25,2)
+		status(g,target,h,"arrow_bleed",float(h.base.damage)*0.25,2)
 	if g._owns("V2-ARC-02") and h.basic_count%5 == 0:
 		g._damage(target,float(h.base.damage)*0.75,"archer",h.uid,"derived")
 
@@ -84,7 +85,7 @@ func mage(g,h: Dictionary,target: Dictionary,damage: float):
 	var splash = float(h.base.damage)*0.6*(1.5 if furnace else 1.0)*(1.5 if g._owns("R-MAG-B") and h.basic_count == 1 else 1.0)
 	var nearby = g._nearby(target.p,1.05*(1.4 if g._owns("O-1-MG-A3") else 1.0)).filter(func(e): return e != target)
 	if g._owns("O-1-MG-A2"):
-		status(target,h,"burn",direct*0.25,3)
+		status(g,target,h,"burn",direct*0.25,3)
 	g._damage(target,direct,"mage",h.uid)
 	if target.hp <= 0 and g._owns("R-MAG-D") and cooldown(g,h,"last_primary_charge",2):
 		charge(g,h,0.1)
@@ -92,7 +93,7 @@ func mage(g,h: Dictionary,target: Dictionary,damage: float):
 		charge(g,h,0.1)
 	for i in range(mini(4,nearby.size())):
 		if g._owns("O-1-MG-A2"):
-			status(nearby[i],h,"burn",splash*0.25,3)
+			status(g,nearby[i],h,"burn",splash*0.25,3)
 		g._damage(nearby[i],splash,"mage",h.uid)
 
 func barbarian(g,h: Dictionary,target: Dictionary,damage: float):
@@ -131,7 +132,7 @@ func rogue(g,h: Dictionary,target: Dictionary,damage: float):
 	g._damage(target,damage,"rogue",h.uid)
 	if g._owns("O-2-R-A2"):
 		for i in range(2 if g._owns("O-2-R-B5") and h.invisible_until > g.elapsed else 1):
-			status(target,h,"poison",float(h.base.damage)*0.35,4,6 if g._owns("O-2-R-A4") else 3)
+			status(g,target,h,"poison",float(h.base.damage)*0.35,4,6 if g._owns("O-2-R-A4") else 3)
 	if g._owns("R-ROG-D") and h.invisible_until > g.elapsed and int(h.get("smoke_heals",0)) < 2:
 		var targets: Array = h.get("smoke_targets",[])
 		var key = target.get("uid",target.get("p"))
@@ -149,6 +150,15 @@ func tick(g,delta: float):
 			var active = minf(delta,float(s.left))
 			s.left -= active
 			var actual = g._damage(e,float(s.dps)*active,s.hero,int(s.owner),s.kind)
+			if actual > 0 and s.kind == "burn" and s.hero == "dragonkin" and g._owns("V2-DRA-01"):
+				var dragon = actor(g,s.owner)
+				if not dragon.is_empty():
+					if g.elapsed-float(dragon.get("burn_window",-INF)) >= 2.0:
+						dragon.burn_window = g.elapsed
+						dragon.burn_charge = 0.0
+					if float(dragon.get("burn_charge",0)) < 0.1:
+						charge(g,dragon,0.05)
+						dragon.burn_charge = float(dragon.get("burn_charge",0))+0.05
 			if s.kind == "poison" and g._owns("V2-ROG-01"):
 				var owner = actor(g,s.owner)
 				if not owner.is_empty():
