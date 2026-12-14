@@ -38,3 +38,7 @@ All 180 attempts resolved and earned positive Renown; 28 victories. None complet
 - Demonstrate a complete campaign using organic progression and approximately five prestiges; compare alternative purchase/aiming policies and class performance.
 - Validate individual and combined upgrade effects, merchant reroll and save/reload transaction behavior, protected attempts, all bosses and Endless.
 - Resolve provisional costs, Duo Pack and final skill-tree/tower/spell design; visual and device acceptance remain outstanding.
+
+## Bug-fix verification — December 14, 2026
+
+Final Godot 4.3 run [49334151622](https://github.com/squwillsmith-ship-it/fantasy-warriors-demo/actions/runs/49334151622) passed project import, native design/UI smoke tests, native scene launch and focused bugfix verification. The focused suite exercises actual file saves, reload of sold merchant stock, prevention of duplicate purchases, reroll accounting, backup recovery after corrupt JSON, stage advancement, sandbox isolation, spectral copy attack and summon isolation, capture and rescue. Initial disk reload failures were diagnosed and fixed by normalizing decoded merchant tier/offer integer IDs before validation. Touch input and boss phase attribution were patched, but hardware touch and exhaustive individual combat interactions are not certified. No balance or design values changed. Campaign exploration was deliberately skipped. Import `godot/project.godot` and run F5 on the target PC; full graphical/device acceptance remains outstanding.
