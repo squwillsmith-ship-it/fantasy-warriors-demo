@@ -94,11 +94,11 @@ func fight(g):
 func _run():
 	var report: Array = []
 	for seed in SEEDS:
-		var g = load("res://main.tscn").instantiate()
+		var g = load("res://core/battle_world.gd").new()
 		g.verification_mode = true
-		root.add_child(g)
-		g.set_physics_process(false)
 		g.simulation_mode = true
+		g.initialize_catalogue()
+		g.initialize_session()
 		g.rng.seed = seed
 		g._prepare(false)
 		var rows: Array = []
@@ -138,7 +138,6 @@ func _run():
 			g._start_or_continue()
 			await process_frame
 		report.append({"seed":seed,"highest_stage":highest_lifetime,"first_clear_attempt":first_clear,"prestiges":g.prestige,"renown":g.renown,"owned":g.owned.size(),"legacy_owned":g.legacy_owned.size(),"attempts":rows})
-		g.queue_free()
 		await process_frame
 	print("CAMPAIGN_REPORT "+JSON.stringify(report))
 	if failures.is_empty():
