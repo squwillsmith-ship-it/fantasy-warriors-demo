@@ -130,7 +130,7 @@ func tick(g,delta: float):
 				g._hit_hero(h,float(p.hero_damage))
 		if not p.tower_hit and Vector2(p.p).length() <= float(p.radius):
 			p.tower_hit = true
-			g.tower_hp = maxf(0.0,g.tower_hp-float(p.tower_damage))
+			g._tower_hit(float(p.tower_damage))
 	pulses = pulses.filter(func(p): return float(p.radius) < float(p.max_radius))
 
 func die(g,e: Dictionary):
