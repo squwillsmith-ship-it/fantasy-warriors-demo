@@ -7,7 +7,7 @@ static func basic(rules,g,h,target,damage: float):
 	var critical = rules.crit(g)
 	var amount = damage*(2.5 if rules.has(g,id,22) else 2.0) if critical else damage
 	var actual = g._damage(target,amount,id,h.uid)
-	if critical and actual>0.0 and not g.simulation_mode and g.visual_event.has_connections():
+	if critical and actual>0.0 and not g.simulation_mode and g.visual_events_enabled:
 		g.visual_event.emit("critical",target.p,{"hero":id,"amount":actual})
 	if critical and rules.has(g,id,16):
 		g.early_upgrades.charge(g,h,0.1)
