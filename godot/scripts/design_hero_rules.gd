@@ -11,17 +11,27 @@ const HOOKS = {
 	"rogue":[6,7,8,12,14,16,18,19,20,21,23,24],
 	"paladin":[6,7,8,12,13,14,16,19,20,21,22,23,24],
 	"nun":[11,12,16,19,20,22,23,24],
-	"priest":[11,12,16,18,19,20,23],
+	"priest":[11,12,16,18,19,20,23,24],
 	"shaman":[6,7,12,13,14,16,17,19,20,21,23,24],
 	"druid":[5,6,10,11,12,14,15,16,19,20,21,22,23,24],
 	"warlock":[6,7,8,11,12,13,15,16,17,18,20,22,23,24],
 	"beastmaster":[11,12,15,16,19,20,22,23,24],
 	"necromancer":[12,16,19,20,23,24],
-	"dragonkin":[9,10,11,13,14,16,18,20,22,23]
+	"dragonkin":[9,10,11,13,14,16,18,20,22,23,24]
 }
 var clouds: Array = []
+var eggs: Array = []
 func reset():
 	clouds.clear()
+	eggs.clear()
+
+func start_eggs(g):
+	if not has(g,"dragonkin",24):
+		return
+	for h in g.heroes:
+		if h.base.id=="dragonkin" and h.summon=="":
+			var p = Vector2.from_angle(eggs.size()*1.7)*1.8
+			eggs.append({"p":p,"owner":h.uid,"base":h.base.duplicate(true),"hatch":g.elapsed+30.0})
 
 func has(g,id: String,n: int) -> bool:
 	return g._owns("D-H-%s-%02d"%[CODES[id],n])
@@ -64,6 +74,8 @@ func dogs(g,h: Dictionary) -> Array:
 
 func incoming(g,h: Dictionary,amount: float,source: Dictionary) -> float:
 	var id = str(h.base.id)
+	if h.summon!="":
+		return amount
 	if id == "knight" and has(g,id,4) and g.rng.randf() < 0.25+0.1*count(g,id,[8,15]):
 		amount *= 0.35 if has(g,id,13) else 0.5
 		if has(g,id,10) and not source.is_empty() and source.hp > 0 and source in g.enemies and g.early_upgrades.cooldown(g,h,"last_counter",1):
@@ -88,8 +100,10 @@ func bash(g,h: Dictionary,spec: Dictionary):
 		if has(g,"knight",3):
 			g._damage(e,float(h.base.damage)*(0.75 if has(g,"knight",14) else 0.5),"knight",h.uid)
 	if has(g,"knight",16):
-		g.early_upgrades.shield(g,h,float(h.base.hp)*(0.25 if has(g,"knight",23) else 0.15),4)
-		h.bash_shield = true
+		var amount = float(h.base.hp)*(0.25 if has(g,"knight",23) else 0.15)
+		if h.shield_until<=g.elapsed or amount>=float(h.shield):
+			g.early_upgrades.shield(g,h,amount,4)
+			h.bash_shield = true
 
 func shield_broken(g,h: Dictionary):
 	if h.get("bash_shield",false):
@@ -111,7 +125,7 @@ func shield_broken(g,h: Dictionary):
 
 func after_hit(g,h: Dictionary,before: float,source: Dictionary):
 	var id = str(h.base.id)
-	if id == "dragonkin" and h.hp < before:
+	if id == "dragonkin" and h.summon=="" and h.hp < before:
 		if has(g,id,10) and not source.is_empty() and source in g.enemies and source.hp > 0:
 			g.early_upgrades.status(g,source,h,"burn",float(h.base.damage)*(0.4 if has(g,id,14) else 0.2),3)
 		if has(g,id,16) and h.hp > 0 and before >= float(h.base.hp)*0.25 and h.hp < float(h.base.hp)*0.25 and not h.get("dragonheart",false):
@@ -120,12 +134,12 @@ func after_hit(g,h: Dictionary,before: float,source: Dictionary):
 			g.early_upgrades.charge(g,h,1)
 	if h.hp > 0:
 		return
-	if id == "knight" and has(g,id,24) and not h.get("final_stand",false):
+	if h.summon=="" and id == "knight" and has(g,id,24) and not h.get("final_stand",false):
 		h.final_stand = true
 		h.hp = 1.0
 		h.charge = 0.0
 		bash(g,h,g.progression.special(g,id))
-	elif id == "druid" and h.bear_until <= g.elapsed and has(g,id,24) and not h.get("primal_instinct",false):
+	elif h.summon=="" and id == "druid" and h.bear_until <= g.elapsed and has(g,id,24) and not h.get("primal_instinct",false):
 		h.primal_instinct = true
 		h.hp = float(h.base.hp)*0.5
 		h.charge = 0.0
@@ -177,8 +191,6 @@ func basic(g,h: Dictionary,target: Dictionary,damage: float):
 					g.early_upgrades.status(g,e,h,"burn",splash*(0.35 if has(g,id,9) else 0.25),3)
 				g._damage(e,splash,id,h.uid,"derived")
 		"hunter":
-			if target.boss or target.get("elite",false):
-				damage *= 1.25
 			if marked(g,target,h.uid):
 				damage *= 1.0+(0.25 if has(g,id,12) else 0.0)+(0.5 if has(g,id,20) and target.hp < float(target.max_hp)*0.25 else 0.0)
 			g._damage(target,damage,id,h.uid)
@@ -376,6 +388,17 @@ func special(g,h: Dictionary,target: Dictionary,spec: Dictionary) -> bool:
 				return false
 			for a in allies:
 				a.blessing_until = maxf(float(a.blessing_until),g.elapsed+float(spec.blessingDurationSeconds))
+				if third and has(g,id,24):
+					var base: Dictionary = a.base.duplicate(true)
+					base.hp *= 0.15
+					base.damage *= 0.5
+					base.name = "Spectral "+str(base.name)
+					var copy = g._new_actor(base,Vector2(a.p)+Vector2(0.35,0.2))
+					copy.summon = "spectral"
+					copy.owner = h.uid
+					copy.owner_hero = ""
+					copy.expires = g.elapsed+5.0
+					g.heroes.append(copy)
 		"shaman":
 			g.totems = g.totems.filter(func(t): return t.owner != h.uid)
 			var giant = third and has(g,id,24)
@@ -431,6 +454,38 @@ func hit_totem(g,t: Dictionary,amount: float):
 				g._damage(e,float(h.base.damage)*1.5,"shaman",h.uid,"derived")
 
 func tick(g,delta: float):
+	for egg in eggs:
+		if egg.hatch<=g.elapsed:
+			var base: Dictionary = egg.base.duplicate(true)
+			base.hp *= 0.25
+			base.damage *= 0.5
+			base.speed = 1.0
+			base.range = 4.0
+			base.name = "Young Dragon"
+			var young = g._new_actor(base,egg.p)
+			young.summon = "young_dragon"
+			young.owner = egg.owner
+			young.owner_hero = "dragonkin"
+			young.expires = INF
+			young.next_breath = g.elapsed+10.0
+			g.heroes.append(young)
+	eggs = eggs.filter(func(e): return e.hatch>g.elapsed)
+	for h in g.heroes:
+		if h.hp>0 and h.summon=="young_dragon" and h.next_breath<=g.elapsed:
+			var target = g._nearest(h.p,g.enemies,2.5)
+			if not target.is_empty():
+				var spec: Dictionary = g.progression.special(g,"dragonkin")
+				var direction = (Vector2(target.p)-Vector2(h.p)).normalized()
+				var hits = 0
+				for e in g._nearby(h.p,2.5):
+					if hits>=int(ceil(float(spec.breathTargets)*0.5)):
+						break
+					if direction.dot((Vector2(e.p)-Vector2(h.p)).normalized())>=cos(deg_to_rad(float(spec.breathConeDegrees)*0.375)):
+						var amount = float(spec.breathDamage)*0.5
+						g._damage(e,amount,"dragonkin",int(h.owner),"summon_young_dragon")
+						g.early_upgrades.status(g,e,h,"burn",amount*(0.5 if has(g,"dragonkin",18) else 0.25),4)
+						hits += 1
+				h.next_breath = g.elapsed+10.0
 	for c in clouds:
 		if c.expires>g.elapsed and c.next<=g.elapsed:
 			c.next += 1.0
@@ -484,7 +539,7 @@ func sanctuary(g,delta: float):
 
 func death(g,e: Dictionary):
 	# A marked scheduled enemy pays once, even if another ally or the tower kills it.
-	if not e.boss and not e.get("generated",false) and marked(g,e):
+	if not e.boss and not e.get("generated",false) and e.get("last_kind","")!="spectral" and marked(g,e):
 		if bounty_cap(g)>0:
 			g.bounty_earned = mini(bounty_cap(g),g.bounty_earned+1)
 		if has(g,"hunter",16):
@@ -525,7 +580,7 @@ func death(g,e: Dictionary):
 						marks.append(doom_mark(g,h,true))
 						a.doom_marks = marks
 						transferred += 1
-			if has(g,"warlock",12):
+			if h.summon=="" and has(g,"warlock",12):
 				h.doom_stacks = mini(20,int(h.get("doom_stacks",0))+1)
 				h.doom_bonus = float(h.doom_stacks)*0.05
 				if h.doom_stacks==20 and has(g,"warlock",24):
