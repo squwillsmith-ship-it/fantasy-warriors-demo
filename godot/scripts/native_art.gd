@@ -1,4 +1,5 @@
 extends RefCounted
+const ActorFields = preload("res://core/entities/actor_state.gd")
 # Original browser interim art. Runtime WebP decoding avoids binary asset duplication.
 var textures: Dictionary = {}
 const COLORS = ["#9ab0c9","#62885a","#a45e72","#6a8062","#a67049","#74638a","#c9aa61","#c6bdc3","#d7b8df","#5a9c93","#78965d","#835b9d","#ac825c","#6d80ac","#bf744d"]
@@ -80,14 +81,14 @@ func draw_background(g):
 		g.draw_texture_rect(textures.tower,Rect2(field.get_center()-Vector2(36,53),Vector2(72,88)),false)
 	else:
 		g.draw_circle(field.get_center(),24,Color("#cab480"))
-func draw_enemy(g,e: Dictionary,p: Vector2):
-	var size = 44.0 if e.boss else (32.0 if e.get("elite",false) else 24.0)
-	if textures.has("slime") and int(e.get("stage",0))==1:
-		g.draw_texture_rect(textures.slime,Rect2(p-Vector2(size/2,size*0.65),Vector2(size,size)),false,Color("#f8b8b8") if e.get("mutated",false) else Color.WHITE)
+func draw_enemy(g,e,p: Vector2):
+	var size = 44.0 if e.boss else (32.0 if ActorFields.read_field(e,"elite",false) else 24.0)
+	if textures.has("slime") and int(ActorFields.read_field(e,"stage",0))==1:
+		g.draw_texture_rect(textures.slime,Rect2(p-Vector2(size/2,size*0.65),Vector2(size,size)),false,Color("#f8b8b8") if ActorFields.read_field(e,"mutated",false) else Color.WHITE)
 	else:
 		# Distinct family silhouettes using pixel-block drawing, not final enemy art.
 		var palette = ["#92b66c","#a574bb","#8caa60","#c3ad79","#bd7869","#df8b57","#a9b6ce","#b3a995","#b6779b","#9072c2"]
-		var col = Color(palette[clampi(int(e.get("stage",1))-1,0,9)])
+		var col = Color(palette[clampi(int(ActorFields.read_field(e,"stage",1))-1,0,9)])
 		var q = p-Vector2(size/2,size*0.65)
 		g.draw_rect(Rect2(q+Vector2(size*.2,0),Vector2(size*.6,size*.75)),Color("#151924"))
 		g.draw_rect(Rect2(q+Vector2(0,size*.35),Vector2(size,size*.45)),Color("#151924"))
@@ -95,7 +96,7 @@ func draw_enemy(g,e: Dictionary,p: Vector2):
 		g.draw_rect(Rect2(q+Vector2(size*.26,size*.1),Vector2(size*.48,size*.36)),col.lightened(.18))
 		for x in [.32,.58]:
 			g.draw_rect(Rect2(q+Vector2(size*x,size*.24),Vector2(size*.12,size*.12)),Color("#231d29"))
-	if e.get("mutated",false):
+	if ActorFields.read_field(e,"mutated",false):
 		g.draw_arc(p,size*.56,0,TAU,24,Color("#d58bde"),2)
-	if not e.get("bounty_marks",[]).is_empty() and g.design_rules.marked(g,e):
+	if not ActorFields.read_field(e,"bounty_marks",[]).is_empty() and g.design_rules.marked(g,e):
 		g.draw_arc(p,size*.65,0,TAU,24,Color("#f8d271"),2)
