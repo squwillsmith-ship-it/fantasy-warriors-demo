@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[node name="Merchant" type="Control"]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 780.0
+offset_bottom = 520.0
+mouse_filter = 2
+
+[node name="Background" type="TextureRect" parent="."]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 780.0
+offset_bottom = 520.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+modulate = Color(1,1,1,0.25)
+
+[node name="Info" type="VBoxContainer" parent="."]
+offset_left = 18.0
+offset_top = 14.0
+offset_right = 762.0
+offset_bottom = 506.0
+theme_override_constants/separation = 7
+
+[node name="Heading" type="Label" parent="Info"]
+theme_override_font_sizes/font_size = 26
+
+[node name="Wallet" type="Label" parent="Info"]
+theme_override_font_sizes/font_size = 17
+
+[node name="BlackStock" type="VBoxContainer" parent="Info"]
+
+[node name="StockScroll" type="ScrollContainer" parent="Info"]
+custom_minimum_size = Vector2(0,320)
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Grid" type="GridContainer" parent="Info/StockScroll"]
+columns = 3
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 10
+
+[node name="Note" type="Label" parent="Info"]
+text = "Purchases reveal their actual heroes at deployment. Unspent coins do not carry into battle."
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+
