@@ -15,14 +15,18 @@ func _initialize():
 	check(art.hero_frames.size()==45,"hero skin row count")
 	check(art.creature_frames.size()==41,"creature row count")
 	check(art.terrain_frames.size()==10,"terrain count")
+	check(art.HERO_ACTION_ATLAS.get_size()==Vector2(240,2160),"hero action atlas dimensions")
+	check(art.CREATURE_ACTION_ATLAS.get_size()==Vector2(160,1968),"creature action atlas dimensions")
+	check(art.INTERFACE_ATLAS.get_size()==Vector2(256,160),"interface atlas dimensions")
+	check(art.icons.size()==40,"interface icon count")
 	for id in art.IDS:
 		for rarity in range(3):
-			for frame in range(6):
+			for frame in range(12):
 				var t = art.sprite(id,frame,rarity)
 				check(t is AtlasTexture and t.get_size()==Vector2(40,48),"hero frame "+id)
 		check(art.portrait(id)!=null,"portrait "+id)
 	for id in art.SPECIAL:
-		for frame in range(4):
+		for frame in range(8):
 			var t = art.sprite(id,frame)
 			check(t is AtlasTexture and t.get_size()==Vector2(40,48),"special frame "+id)
 	var hero_image: Image = art.HERO_ATLAS.get_image()
@@ -33,8 +37,20 @@ func _initialize():
 	for row in range(41):
 		for frame in range(4):
 			check(creature_image.get_region(Rect2i(frame*40,row*48,40,48)).get_used_rect().has_area(),"nonempty creature cell")
+	var hero_actions: Image = art.HERO_ACTION_ATLAS.get_image()
+	var creature_actions: Image = art.CREATURE_ACTION_ATLAS.get_image()
+	var ui_image: Image = art.INTERFACE_ATLAS.get_image()
+	for row in range(45):
+		for frame in range(6):
+			check(hero_actions.get_region(Rect2i(frame*40,row*48,40,48)).get_used_rect().has_area(),"nonempty hero action cell")
+	for row in range(41):
+		for frame in range(4):
+			check(creature_actions.get_region(Rect2i(frame*40,row*48,40,48)).get_used_rect().has_area(),"nonempty creature action cell")
+	for i in range(art.UI_IDS.size()):
+		check(art.icon(art.UI_IDS[i]) is AtlasTexture,"UI icon "+str(art.UI_IDS[i]))
+		check(ui_image.get_region(Rect2i((i%8)*32,floori(i/8.0)*32,32,32)).get_used_rect().has_area(),"nonempty UI icon")
 	if failures.is_empty():
-		print("Visual asset coverage passed: 270 hero cells, 164 creature cells, 10 terrains")
+		print("Visual asset coverage passed: 540 hero cells, 328 creature cells, 40 icons, 10 terrains")
 		quit(0)
 	else:
 		quit(1)
