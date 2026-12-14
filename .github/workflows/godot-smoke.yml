@@ -62,32 +62,6 @@ jobs:
           timeout 90s godot --headless --path godot --script res://tests/bugfix_verification.gd 2>&1 | tee /tmp/godot-bugfix.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-bugfix.log; then exit 1; fi
           grep -F 'Native bugfix verification passed' /tmp/godot-bugfix.log
-      - name: Same-runner baseline and candidate benchmark
-        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[performance]')
-        shell: bash
-        run: |
-          set -euo pipefail
-          git worktree add --detach /tmp/fw-before 4b8ec50dffa7df55680e9d613f6f8492d63b0c9b
-          cp godot/tests/performance_benchmark.gd /tmp/fw-before/godot/tests/performance_benchmark.gd
-          godot --headless --path /tmp/fw-before/godot --editor --import 2>&1 | tee /tmp/fw-before-import.log
-          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/fw-before-import.log; then exit 1; fi
-          timeout 300s godot --headless --path /tmp/fw-before/godot --script res://tests/performance_benchmark.gd 2>&1 | tee /tmp/fw-before-bench.log
-          timeout 300s godot --headless --path godot --script res://tests/performance_benchmark.gd 2>&1 | tee /tmp/fw-after-bench.log
-          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/fw-before-bench.log /tmp/fw-after-bench.log; then exit 1; fi
-          python3 - <<'PY'
-          import json
-          def report(path):
-              return {v['name']:v for v in json.loads(next(l.split('PERFORMANCE_REPORT ',1)[1] for l in open(path) if l.startswith('PERFORMANCE_REPORT ')))}
-          before=report('/tmp/fw-before-bench.log')
-          after=report('/tmp/fw-after-bench.log')
-          assert before.keys()==after.keys()
-          results=[]
-          for name,b in before.items():
-              a=after[name]
-              results.append(dict(name=name,before_ms=b['median_ms'],after_ms=a['median_ms'],speedup=b['median_ms']/max(a['median_ms'],.001),state_match=b['digest']==a['digest']))
-          print('PERFORMANCE_COMPARISON '+json.dumps(results))
-          assert all(r['state_match'] for r in results),'Combat state mismatch'
-          PY
       - name: Standalone architecture verification
         if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[milestone]')
         shell: bash
@@ -96,3 +70,29 @@ jobs:
           timeout 60s godot --headless --path godot --script res://tests/architecture_smoke.gd 2>&1 | tee /tmp/fw-architecture.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/fw-architecture.log; then exit 1; fi
           grep -F 'Standalone architecture verification passed' /tmp/fw-architecture.log
+      - name: Architecture replay and bounded same-runner benchmark
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[architecture-replay]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          git worktree add --detach /tmp/fw-before 4b8ec50dffa7df55680e9d613f6f8492d63b0c9b
+          cp godot/tests/architecture_replay.gd /tmp/fw-before/godot/tests/architecture_replay.gd
+          godot --headless --path /tmp/fw-before/godot --editor --import 2>&1 | tee /tmp/fw-before-import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/fw-before-import.log; then exit 1; fi
+          timeout 90s godot --headless --path /tmp/fw-before/godot --script res://tests/architecture_replay.gd 2>&1 | tee /tmp/fw-before-replay.log
+          timeout 90s godot --headless --path godot --script res://tests/architecture_replay.gd 2>&1 | tee /tmp/fw-after-replay.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/fw-before-replay.log /tmp/fw-after-replay.log; then exit 1; fi
+          python3 - <<'PY'
+          import json
+          def report(path):
+              return {v['name']:v for v in json.loads(next(l.split('ARCHITECTURE_REPLAY ',1)[1] for l in open(path) if l.startswith('ARCHITECTURE_REPLAY ')))}
+          before=report('/tmp/fw-before-replay.log')
+          after=report('/tmp/fw-after-replay.log')
+          assert before.keys()==after.keys()
+          results=[]
+          for name,b in before.items():
+              a=after[name]
+              results.append(dict(name=name,steps=b['steps'],before_ms=b['mean_ms'],after_ms=a['mean_ms'],speedup=b['mean_ms']/max(a['mean_ms'],.001),state_match=b['trace']==a['trace']))
+          print('ARCHITECTURE_COMPARISON '+json.dumps(results))
+          assert all(r['state_match'] for r in results),'Combat replay mismatch'
+          PY
