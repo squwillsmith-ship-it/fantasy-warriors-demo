@@ -3,8 +3,11 @@ extends RefCounted
 func decode(path: String):
 	if not FileAccess.file_exists(path):
 		return null
-	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not data is Dictionary or int(data.get("schema",0))!=1:
+	var parser = JSON.new()
+	if parser.parse(FileAccess.get_file_as_string(path))!=OK:
+		return null
+	var data = parser.data
+	if not data is Dictionary or data.get("schema",0)!=1:
 		return null
 	for key in ["owned","legacy_owned","gateways","pity","pack_opens","attempted_stages","discovered_heroes","owned_skins","spell_loadout","run_clears"]:
 		if data.has(key) and not data[key] is Array:
