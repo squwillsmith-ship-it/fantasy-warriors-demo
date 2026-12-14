@@ -39,11 +39,6 @@ static func _beam(g, h, target, delta: float):
 		var mult = 1.0+(float(spec.beamMaxRampMultiplier)-1.0)*minf(1.0,float(h.beam_time)/float(spec.beamRampSeconds))
 		var count = g.heroes.filter(func(a): return a.hp > 0 and a.summon == "undead" and ActorFields.read_field(a,"owner",-1) == h.uid).size()
 		var bonus = minf(0.5,count*0.1) if g.design_rules.has(g,"necromancer",12) else 0.0
-		var elite = target.boss or ActorFields.read_field(target,"elite",false)
-		if elite and g._owns("R-NEC-B"):
-			mult *= 1.25
-		if elite and h.beam_time >= float(spec.beamRampSeconds) and g._owns("O-5-NE-A5"):
-			mult *= 1.5
 		g._damage(target,float(h.base.damage)*float(h.base.speed)*interval*mini(ticks,8)*(mult+bonus),"necromancer",h.uid,"beam")
 
 static func _basic_attack(g, h,target):
