@@ -14,3 +14,10 @@ jobs:
         with:
           name: godot-source-for-art
           path: godot/
+      - name: Fetch Godot for local graphical asset verification
+        run: |
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/godot-engine.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-engine-linux
+          path: /tmp/godot-engine.zip
