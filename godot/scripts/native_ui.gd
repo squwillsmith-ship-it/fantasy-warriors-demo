@@ -1,4 +1,5 @@
 extends RefCounted
+const ActorFields = preload("res://core/entities/actor_state.gd")
 # Presentation only: all transactions use the existing campaign controller.
 var g
 var root: Control
@@ -379,7 +380,7 @@ func build_tree():
 func build_collection():
 	var top = box(body,Vector2(14,10),Vector2(750,500))
 	if collection_selected!="" and collection_selected in g.discovered_heroes:
-		var h: Dictionary = g.heroes_by_id[collection_selected]
+		var h = g.heroes_by_id[collection_selected]
 		button(top,"Back to collection",select_collection.bind(""))
 		label(top,str(h.name),24,GOLD)
 		var portrait = TextureRect.new()
@@ -530,11 +531,11 @@ func refresh_battle_hud():
 	wave_bar.max_value = maxf(1.0,float(g._wave_slots()))
 	wave_bar.value = g.scheduled_kills
 	var alive = g.heroes.filter(func(h): return h.hp>0 and h.summon=="").size()
-	var captured = g.heroes.filter(func(h): return not h.get("capture",{}).is_empty()).size()
+	var captured = g.heroes.filter(func(h): return not ActorFields.read_field(h,"capture",{}).is_empty()).size()
 	hero_status.text = "Tower: %d / %d HP\nLiving warriors: %d\nCaptured: %d\nDefeated: %d / %d\nRenown earned: %d\nTime: %02d:%02d"%[ceil(g.tower_hp),ceil(g._tower_max()),alive,captured,g.scheduled_kills,g._wave_slots(),g.earned,int(g.elapsed/60),int(g.elapsed)%60]
 	for e in g.enemies:
 		if e.boss and e.hp>0:
 			hero_status.text += "\nBOSS · %d / %d HP"%[ceil(e.hp),ceil(e.max_hp)]
 	for h in g.heroes:
-		if h.summon=="" and (h.hp>0 or not h.get("capture",{}).is_empty()):
+		if h.summon=="" and (h.hp>0 or not ActorFields.read_field(h,"capture",{}).is_empty()):
 			hero_status.text += "\n"+str(h.base.name)+" · "+("%d HP"%ceil(h.hp) if h.hp>0 else "CAPTURED")
