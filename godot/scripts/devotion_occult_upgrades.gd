@@ -5,7 +5,7 @@ func aegis(g,h: Dictionary,spec: Dictionary,allies: Array):
 	h.aegis_refund = 0.0
 	for a in allies:
 		var amount = float(a.base.hp)*0.20*(1.0+(0.35 if g._owns("O-3-P-B2") else 0.0)+(0.25 if g._owns("R-PAL-B") and a.hp < float(a.base.hp)*0.5 else 0.0))
-		if amount >= float(a.shield):
+		if float(a.shield_until) <= g.elapsed or amount >= float(a.shield):
 			a.shield = amount
 			a.shield_until = g.elapsed+float(spec.shieldDurationSeconds)
 			a.aegis_owner = h.uid
