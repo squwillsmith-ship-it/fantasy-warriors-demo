@@ -10,6 +10,11 @@ var heroes_by_id: Dictionary = {}
 var rng = RandomNumberGenerator.new()
 var stage = 1
 var renown = 0
+var owned: Array = []
+var class_kills: Dictionary = {}
+var slots_left = 0
+var upgrade_buttons: Dictionary = {}
+var campaign_complete = false
 var coins = 0
 var tower_hp = 0.0
 var mode = "prep"
@@ -37,6 +42,7 @@ var hero_picker: OptionButton
 var add_test: Button
 var tree_panel: Window
 var last_message = ""
+const NATIVE_UPGRADES = ["O-1-G1","O-1-G2","O-1-G3","O-1-G4"]
 
 func _ready():
 	rng.randomize()
@@ -71,7 +77,7 @@ func _build_ui():
 	var panel = VBoxContainer.new()
 	panel.position = Vector2(828, 108)
 	panel.custom_minimum_size = Vector2(300, 0)
-	panel.add_theme_constant_override("separation", 12)
+	panel.add_theme_constant_override("separation", 6)
 	add_child(panel)
 	var merchant_title = Label.new()
 	merchant_title.text = "MERCHANT / PREPARATION"
@@ -81,6 +87,11 @@ func _build_ui():
 	pause_button = _button(panel, "Pause", _toggle_pause)
 	_button(panel, "Abandon attempt", _abandon)
 	_button(panel, "Browse imported upgrade catalogue", _show_tree)
+	for id in NATIVE_UPGRADES:
+		var node = _skill_node(id)
+		var btn = _button(panel, str(node.name)+" ("+str(_cost(node))+" Renown)", _purchase.bind(id))
+		btn.custom_minimum_size.y = 25
+		upgrade_buttons[id] = btn
 	test_toggle = CheckButton.new()
 	test_toggle.text = "Isolated developer test"
 	test_toggle.toggled.connect(_toggle_test)
@@ -91,7 +102,7 @@ func _build_ui():
 	panel.add_child(hero_picker)
 	add_test = _button(panel, "Queue selected test hero", _queue_test)
 	var note = Label.new()
-	note.text = "Aim with mouse or touch. Native basic combat only; specials and full progression are pending."
+	note.text = "Aim with mouse or touch. Basic combat only; specials and full progression pending."
 	note.custom_minimum_size = Vector2(300, 0)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(note)
@@ -111,18 +122,27 @@ func _load_progress():
 	if saved is Dictionary and saved.get("schema", 0) == 1:
 		stage = clampi(int(saved.get("stage", 1)), 1, 10)
 		renown = maxi(0, int(saved.get("renown", 0)))
+		for id in saved.get("owned", []):
+			if id in NATIVE_UPGRADES and not id in owned:
+				owned.append(id)
+		var counts = saved.get("class_kills", {})
+		if counts is Dictionary:
+			for id in heroes_by_id:
+				class_kills[id] = maxi(0,int(counts.get(id,0)))
+		campaign_complete = bool(saved.get("campaign_complete",false))
 
 func _save_progress():
 	if sandbox:
 		return
 	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({"schema": 1, "stage": stage, "renown": renown}))
+		file.store_string(JSON.stringify({"schema": 1, "stage": stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete}))
 
 func _prepare():
 	mode = "prep"
 	paused = false
-	coins = int(balance.economy.startingCoinMax)
+	coins = _coin_cap()
+	slots_left = _slot_cap()
 	tower_hp = float(balance.economy.startingTowerHP)
 	queue.clear()
 	heroes.clear()
@@ -137,14 +157,57 @@ func _prepare():
 	_refresh()
 
 func _buy_pack():
-	if mode != "prep" or sandbox or not queue.is_empty():
+	if mode != "prep" or sandbox or campaign_complete or slots_left <= 0:
 		return
 	var pack: Dictionary = merchant.packs[0]
 	if coins < int(pack.price):
 		return
 	coins -= int(pack.price)
+	slots_left -= 1
 	queue.append("pack")
 	last_message = "Recruit Pack purchased. The hero is revealed when combat begins."
+	_refresh()
+
+func _skill_node(id: String) -> Dictionary:
+	for n in catalog.skills.ordinary:
+		if n.id == id:
+			return n
+	return {}
+
+func _cost(node: Dictionary) -> int:
+	return int(balance.skill.ordinaryCosts.get(node.id,node.cost))
+
+func _coin_cap() -> int:
+	var cap = int(balance.economy.startingCoinMax)
+	if "O-1-G3" in owned:
+		cap += 2
+	for id in class_kills:
+		if int(class_kills[id]) >= int(catalog.skills.gateGoals.get(id,999999)):
+			cap += int(balance.economy.coinsPerClassGate)
+	return cap
+
+func _slot_cap() -> int:
+	var cap = int(balance.economy.startingShopSlots)
+	for id in ["O-1-G1","O-1-G2","O-1-G4"]:
+		if id in owned:
+			cap += 1
+	return cap
+
+func _purchase(id: String):
+	if sandbox or mode != "prep" or campaign_complete or id in owned or not id in NATIVE_UPGRADES:
+		return
+	var node = _skill_node(id)
+	var cost = _cost(node)
+	if renown < cost or node.prerequisites != "T1-ROOT":
+		return
+	var old_coins = _coin_cap()
+	var old_slots = _slot_cap()
+	renown -= cost
+	owned.append(id)
+	coins += _coin_cap()-old_coins
+	slots_left += _slot_cap()-old_slots
+	_save_progress()
+	last_message = "Unlocked "+str(node.name)
 	_refresh()
 
 func _toggle_test(on: bool):
@@ -175,7 +238,7 @@ func _start_or_continue():
 			_save_progress()
 		_prepare()
 		return
-	if mode != "prep" or queue.is_empty():
+	if mode != "prep" or queue.is_empty() or (campaign_complete and not sandbox):
 		return
 	for i in range(queue.size()):
 		var id = _draw_pack() if queue[i] == "pack" else queue[i]
@@ -258,6 +321,7 @@ func _physics_process(delta):
 			h.p = h.p.move_toward(target.p,float(h.base.walk)*delta)
 		elif h.cd <= 0.0:
 			target.hp -= float(h.base.damage)
+			target.last_hero = h.base.id
 			h.cd = 1.0/maxf(0.01,float(h.base.speed))
 	for e in enemies:
 		if e.hp <= 0:
@@ -286,6 +350,7 @@ func _physics_process(delta):
 		for e in enemies:
 			if e.hp > 0 and Geometry2D.get_closest_point_to_segment(e.p,shot.p,next).distance_to(e.p) <= float(balance.towerFire.projectileRadius)+(0.75 if e.boss else 0.35):
 				e.hp -= float(balance.towerFire.damage)
+				e.last_hero = ""
 				consumed = true
 				break
 		shot.p = next
@@ -295,6 +360,9 @@ func _physics_process(delta):
 		var e: Dictionary = enemies[i]
 		if e.hp <= 0.0:
 			kills += 1
+			if not sandbox and not e.boss and e.get("last_hero","") != "":
+				var id = e.last_hero
+				class_kills[id] = int(class_kills.get(id,0))+1
 			_reward(int(balance.economy.renownByStage[stage-1])*(int(balance.economy.renownBossMultiplier) if e.boss else 1))
 			enemies.remove_at(i)
 	if tower_hp <= 0.0:
@@ -314,6 +382,9 @@ func _finish(won: bool):
 	paused = false
 	var minimum = int(balance.economy.renownByStage[stage-1])*int(balance.economy.renownMinimumMultiplier)
 	_reward(maxi(0,minimum-earned))
+	if won and stage == 10 and not sandbox:
+		campaign_complete = true
+		_save_progress()
 	last_message = ("Stage cleared." if won else "Attempt ended.")+"  Earned "+str(earned)+" Renown"+(" (test only)." if sandbox else ".")
 	_refresh()
 
@@ -333,9 +404,13 @@ func _unhandled_input(event):
 
 func _refresh():
 	status.text = "Stage %02d / 10   |   Coins %d   |   Renown %d   |   Tower %d HP   |   %d defeated" % [stage,coins,renown,ceil(tower_hp),kills]
-	message.text = last_message
-	buy.disabled = mode != "prep" or sandbox or not queue.is_empty() or coins < int(merchant.packs[0].price)
-	start.disabled = mode == "battle" or (mode == "prep" and queue.is_empty())
+	message.text = ("Campaign cleared — prestige and Endless are not ported. " if campaign_complete and not sandbox else "")+last_message
+	buy.disabled = mode != "prep" or sandbox or campaign_complete or slots_left <= 0 or coins < int(merchant.packs[0].price)
+	buy.text = "Recruit Pack · "+str(merchant.packs[0].price)+" coins ("+str(slots_left)+" offers left)"
+	for id in upgrade_buttons:
+		var node = _skill_node(id)
+		upgrade_buttons[id].disabled = sandbox or campaign_complete or mode != "prep" or id in owned or renown < _cost(node)
+	start.disabled = mode == "battle" or (mode == "prep" and (queue.is_empty() or (campaign_complete and not sandbox)))
 	start.text = "Continue" if mode == "won" or mode == "lost" else "Start attempt"
 	pause_button.disabled = mode != "battle"
 	pause_button.text = "Resume" if paused else "Pause"
@@ -367,7 +442,7 @@ func _show_tree():
 		tree_panel.popup_centered()
 		return
 	tree_panel = Window.new()
-	tree_panel.title = "Imported skill catalogue — read only"
+	tree_panel.title = "Imported skill catalogue — only four shop/economy nodes implemented"
 	tree_panel.size = Vector2i(850,620)
 	tree_panel.close_requested.connect(tree_panel.hide)
 	add_child(tree_panel)
