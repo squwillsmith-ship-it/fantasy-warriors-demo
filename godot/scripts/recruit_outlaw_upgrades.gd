@@ -41,7 +41,7 @@ func actor(g,uid: int) -> Dictionary:
 	return {}
 
 func shield(g,h: Dictionary,amount: float,duration: float):
-	if h.hp > 0 and amount >= float(h.shield):
+	if h.hp > 0 and (float(h.shield_until) <= g.elapsed or amount >= float(h.shield)):
 		h.shield = amount
 		h.shield_until = g.elapsed+duration
 		h.aegis_owner = -1
