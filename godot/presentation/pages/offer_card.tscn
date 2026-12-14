@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[node name="OfferCard" type="PanelContainer"]
+custom_minimum_size = Vector2(230,136)
+
+[node name="Content" type="VBoxContainer" parent="."]
+
+[node name="Artwork" type="TextureRect" parent="Content"]
+custom_minimum_size = Vector2(0,62)
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 2
+
+[node name="Purchase" type="Button" parent="Content"]
+custom_minimum_size = Vector2(0,34)
+
