@@ -23,8 +23,8 @@ func _run():
 	check(world.mode=="battle" and world.heroes.size()==1 and not world.paused,"Headless deploy")
 	check(world.heroes[0] is RefCounted and world.heroes[0].has("hp"),"Typed hero state")
 	var test_actor = world.heroes[0]
-	test_actor["test_extension"] = 42
-	check(test_actor.read("test_extension",0)==42 and test_actor.erase("test_extension"),"Optional effect state compatibility")
+	test_actor.casts = 42
+	check(test_actor.read("casts",0)==42 and not test_actor.has("test_extension") and test_actor.read("test_extension",0)==0,"Declared effect state; unknown fields absent")
 	for i in range(120):
 		world._physics_process(1.0/60.0)
 	check(world.elapsed>0 and world.spawned>0,"Headless physics")
