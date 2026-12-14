@@ -22,7 +22,6 @@ var black_preview_button: Button
 var black_preview_label: Label
 var black_product_buttons: Array = []
 var black_pack_picker: OptionButton
-var upgrade_buttons: Dictionary = {}
 var spell_buttons: Dictionary = {}
 var test_stage_picker: OptionButton
 var test_prestige_picker: SpinBox
@@ -36,14 +35,12 @@ var test_toggle: CheckButton
 var hero_picker: OptionButton
 var add_test: Button
 var tree_panel: Window
-const NATIVE_UPGRADES = ["D-T1-1","D-T1-2","D-T1-3","D-T1-4","O-TW01","O-TW02"]
 
 func _ready():
 	if not world.initialize_catalogue():
 		return
 	native_art.load_art()
 	$Battlefield.configure(world,native_art)
-	_build_ui()
 	native_ui.build(self)
 	world.changed.connect(_refresh)
 	world.stock_changed.connect(_rebuild_shop)
@@ -52,106 +49,76 @@ func _ready():
 	world.hud_changed.connect(_refresh_combat_hud)
 	world.initialize_session()
 
-func _build_ui():
-	var title = Label.new()
-	title.text = "FANTASY WARRIORS  /  DESIGN V1.21 CANDIDATE"
-	title.position = Vector2(24, 14)
-	title.add_theme_font_size_override("font_size", 25)
-	add_child(title)
-	status = Label.new()
-	status.position = Vector2(24, 56)
-	status.add_theme_font_size_override("font_size", 19)
-	add_child(status)
-	message = Label.new()
-	message.position = Vector2(24, 650)
-	message.size = Vector2(780, 90)
-	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(message)
-	var scroll = ScrollContainer.new()
-	scroll.position = Vector2(828,108)
-	scroll.size = Vector2(306,630)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
-	var panel = VBoxContainer.new()
-	panel.custom_minimum_size = Vector2(286,0)
-	panel.add_theme_constant_override("separation", 6)
-	scroll.add_child(panel)
-	var merchant_title = Label.new()
-	merchant_title.text = "MERCHANT / PREPARATION"
-	panel.add_child(merchant_title)
+func _build_ui(shell):
+	var rail = shell.get_node("SidePanel/Scroll/Rail")
+	var common = rail.get_node("Common")
+	var shop = rail.get_node("Shop")
+	var meta = rail.get_node("Progression")
+	var battle = rail.get_node("Battle")
+	var lab = rail.get_node("Developer")
+	status = shell.get_node("Status")
+	message = shell.get_node("Message")
 	merchant_list = VBoxContainer.new()
-	panel.add_child(merchant_list)
-	reroll_button = _button(panel,"Reroll stock",world._reroll_shop)
+	shop.add_child(merchant_list)
+	reroll_button = _button(shop,"Reroll stock",world._reroll_shop)
 	commission_picker = OptionButton.new()
 	commission_picker.item_selected.connect(_commission_changed)
-	panel.add_child(commission_picker)
+	shop.add_child(commission_picker)
 	test_merchant_toggle = CheckButton.new()
 	test_merchant_toggle.text = "Test all merchant products"
 	test_merchant_toggle.toggled.connect(world._toggle_merchant_test)
-	panel.add_child(test_merchant_toggle)
-	black_preview_button = _button(panel,"Preview Black Market",world._black_preview_pressed)
+	lab.add_child(test_merchant_toggle)
+	black_preview_button = _button(shop,"Preview Black Market",world._black_preview_pressed)
 	black_preview_label = Label.new()
 	black_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	black_preview_label.custom_minimum_size.x = 280
-	panel.add_child(black_preview_label)
+	shop.add_child(black_preview_label)
 	black_pack_picker = OptionButton.new()
 	for pack in world.merchant.packs:
 		black_pack_picker.add_item(str(pack.name))
 	black_pack_picker.item_selected.connect(func(_value): _refresh())
-	panel.add_child(black_pack_picker)
+	shop.add_child(black_pack_picker)
 	for i in range(3):
-		black_product_buttons.append(_button(panel,"",_black_buy.bind(i)))
-	start = _button(panel, "Start attempt", world._start_or_continue)
-	pause_button = _button(panel, "Pause", world._toggle_pause)
-	_button(panel, "Abandon attempt", world._abandon)
-	_button(panel, "Skill tree / pack gates", _show_tree)
-	prestige_button = _button(panel,"Prestige",_ask_prestige)
-	endless_button = _button(panel,"Enter Endless",world._toggle_endless)
-	skin_button = _button(panel,"Open skin box (1 Shard)",world._open_skin_box)
+		black_product_buttons.append(_button(shop,"",_black_buy.bind(i)))
+	start = _button(common, "Start attempt", world._start_or_continue)
+	pause_button = _button(common, "Pause", world._toggle_pause)
+	prestige_button = _button(meta,"Prestige",_ask_prestige)
+	endless_button = _button(meta,"Enter Endless",world._toggle_endless)
+	skin_button = _button(meta,"Open skin box (1 Shard)",world._open_skin_box)
 	prestige_confirm = ConfirmationDialog.new()
 	prestige_confirm.confirmed.connect(world._prestige_now)
 	add_child(prestige_confirm)
-	for id in NATIVE_UPGRADES:
-		var node = world._skill_node(id)
-		var btn = _button(panel, str(node.name)+" ("+str(world._cost(node))+" Renown)", world._purchase.bind(id))
-		btn.custom_minimum_size.y = 25
-		upgrade_buttons[id] = btn
 	test_toggle = CheckButton.new()
 	test_toggle.text = "Isolated developer test"
 	test_toggle.toggled.connect(_toggle_test)
-	panel.add_child(test_toggle)
+	lab.add_child(test_toggle)
 	hero_picker = OptionButton.new()
 	for h in world.balance.heroes:
 		hero_picker.add_item(h.name)
-	panel.add_child(hero_picker)
-	add_test = _button(panel, "Queue selected test hero", _queue_test)
+	lab.add_child(hero_picker)
+	add_test = _button(lab, "Queue selected test hero", _queue_test)
 	test_stage_picker = OptionButton.new()
 	for i in range(10):
 		test_stage_picker.add_item("Test stage "+str(i+1))
 	test_stage_picker.item_selected.connect(world._test_stage_changed)
-	panel.add_child(test_stage_picker)
+	lab.add_child(test_stage_picker)
 	test_prestige_picker = SpinBox.new()
 	test_prestige_picker.max_value = 10
 	test_prestige_picker.step = 1
 	test_prestige_picker.prefix = "Test prestige: "
 	test_prestige_picker.value_changed.connect(func(value): world.test_prestige = int(value))
-	panel.add_child(test_prestige_picker)
+	lab.add_child(test_prestige_picker)
 	test_protected_toggle = CheckButton.new()
 	test_protected_toggle.text = "Protected first attempt"
 	test_protected_toggle.toggled.connect(func(value): world.test_protected = value)
-	panel.add_child(test_protected_toggle)
+	lab.add_child(test_protected_toggle)
 	var test_magic = CheckButton.new()
 	test_magic.text = "Test all spell / tower upgrades"
 	test_magic.toggled.connect(world._toggle_test_magic)
-	panel.add_child(test_magic)
+	lab.add_child(test_magic)
 	for key in world.actions.SPELLS:
-		var button = _button(panel,str(key).capitalize(),world._spell_pressed.bind(key))
+		var button = _button(battle,str(key).capitalize(),world._spell_pressed.bind(key))
 		spell_buttons[key] = button
-	var note = Label.new()
-	note.text = "Tap captured heroes to rescue. Equip spells in prep, arm and target in battle. Test magic is isolated."
-	note.custom_minimum_size = Vector2(286, 0)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	panel.add_child(note)
 
 func _button(parent: Control, label: String, action: Callable) -> Button:
 	var button = Button.new()
@@ -262,9 +229,6 @@ func _refresh():
 		button.disabled = world.mode != "prep" or not world.black_market.can_buy(world,i,black_pack_picker.selected)
 		if i < world.black_market.offers.size():
 			button.text = str(world.black_market.offers[i])+(" [Sold]" if i in world.black_market.sold else " · "+str(world.black_market.price(world,i,black_pack_picker.selected))+"c")
-	for id in upgrade_buttons:
-		var node = world._skill_node(id)
-		upgrade_buttons[id].disabled = world.progression.check(world,id) != ""
 	start.disabled = world.mode == "battle" or (world.mode == "prep" and (world.queue.is_empty() or (world.campaign_complete and not world.sandbox and not world._endless_active())))
 	start.text = "Continue" if world.mode == "won" or world.mode == "lost" else "Start attempt"
 	pause_button.disabled = world.mode != "battle"
