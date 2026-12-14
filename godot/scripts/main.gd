@@ -405,6 +405,13 @@ func _restore_preparation(snapshot: Dictionary) -> bool:
 		return false
 	if not snapshot.get("stock",{}) is Dictionary or not snapshot.get("black",{}) is Dictionary or not snapshot.get("spell_loadout",[]) is Array:
 		return false
+	var black: Dictionary = snapshot.get("black",{})
+	for key in ["offers","sold","units","modifiers"]:
+		if black.has(key) and not black[key] is Array:
+			return false
+	for id in black.get("units",[]):
+		if not heroes_by_id.has(id):
+			return false
 	var stock: Dictionary = snapshot.get("stock",{})
 	if not stock.get("offers",[]) is Array:
 		return false
@@ -612,7 +619,7 @@ func _reroll_shop():
 		return
 	if not _merchant_enabled():
 		return
-	var remaining = merchant_rules.reroll(coins)
+	var remaining = merchant_rules.reroll(coins,queue.is_empty())
 	if remaining >= 0:
 		coins = remaining
 		last_message = "Unsold, unreserved stock rerolled."
@@ -803,6 +810,8 @@ func _start_or_continue():
 			pack_opens[i] += result.opens[i]
 	for i in range(deployed.size()):
 		var id = _draw_pack() if deployed[i] == "pack" else deployed[i]
+		if not heroes_by_id.has(id):
+			continue
 		if not sandbox and not id in discovered_heroes:
 			discovered_heroes.append(id)
 		var base: Dictionary = progression.base(self,heroes_by_id[id])
@@ -1204,8 +1213,16 @@ func _on_enemy_death(e: Dictionary):
 	if necros.is_empty():
 		return
 	var owner: Dictionary = necros[necro_round_robin%necros.size()]
-	necro_round_robin = (necro_round_robin+1)%necros.size()
-	var number = 2 if design_rules.has(self,"necromancer",23) and e.get("last_kind","")=="beam" and e.get("last_owner",-1)==owner.uid else 1
+	var number = 1
+	# Soul Harvest belongs to the living beam killer, not the round-robin recipient.
+	if design_rules.has(self,"necromancer",23) and e.get("last_kind","")=="beam":
+		for necro in necros:
+			if necro.uid==int(e.get("last_owner",-1)):
+				owner = necro
+				number = 2
+				break
+	if number==1:
+		necro_round_robin = (necro_round_robin+1)%necros.size()
 	var cap = int(progression.special(self,"necromancer").undeadCapacity)
 	for i in range(number):
 		_spawn_summon(owner,"undead",e.p,cap)
@@ -1444,6 +1461,13 @@ func _resolve_deaths():
 			continue
 		if e.boss and not e.get("faction",false) and int(e.get("stage",stage)) == 10 and int(e.get("phase",1)) < 3:
 			e.phase += 1
+			# No queued direct hits or target-specific control survive rebirth.
+			pending_hits = pending_hits.filter(func(hit): return hit.target.uid != e.uid)
+			for key in ["stun","bash_until","weak_until","weak_amount","priest_brand_until","beast_focus","ritual_until","ritual_at","vulnerable_until"]:
+				e.erase(key)
+			for h in heroes:
+				if h.beam_target==e.uid:
+					_beam(h,{},0.0)
 			var stats = _scaled(campaign.boss_stats(self,10,int(e.phase)) if _endless_active() else balance.stages[9].boss.phases[int(e.phase)-1])
 			e.hp = stats.hp
 			e.max_hp = stats.hp
@@ -1770,7 +1794,7 @@ func _refresh():
 		reserve_buttons[i].visible = "D-T2-3" in merchant_rules.stock.flags
 		reserve_buttons[i].text = "Held" if o.reserved else "Hold"
 		reserve_buttons[i].disabled = mode != "prep" or not _merchant_enabled() or o.sold or o.anchor != ""
-	reroll_button.disabled = mode != "prep" or (not black_market.active and (not _merchant_enabled() or not merchant_rules.can_reroll(coins)))
+	reroll_button.disabled = mode != "prep" or (not black_market.active and (not _merchant_enabled() or not merchant_rules.can_reroll(coins,queue.is_empty())))
 	reroll_button.text = "Return to ordinary shop" if black_market.active else "Reroll (%d free / %d paid)"%[merchant_rules.stock.free,merchant_rules.stock.paid]
 	commission_picker.visible = _owns("D-T5-3") and not sandbox
 	commission_picker.disabled = not _can_edit_progress()
