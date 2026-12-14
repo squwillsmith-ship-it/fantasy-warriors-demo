@@ -238,6 +238,7 @@ func basic(g,h: Dictionary,target: Dictionary,damage: float):
 				if not target.boss and int(target.get("capturing",0)) == 0:
 					var half = g.FIELD.size/g.SCALE/2.0-Vector2.ONE*0.8
 					target.p = (Vector2(target.p)+(Vector2(target.p)-Vector2(h.p)).normalized()*0.45).clamp(-half,half)
+					g._enemy_moved(target)
 				if has(g,id,12):
 					g.early_upgrades.charge(g,h,0.15 if has(g,id,22) else 0.10)
 				if has(g,id,16):
@@ -303,6 +304,7 @@ func basic(g,h: Dictionary,target: Dictionary,damage: float):
 			if not target.boss and int(target.get("capturing",0)) == 0:
 				var half = g.FIELD.size/g.SCALE/2.0-Vector2.ONE*0.8
 				target.p = (Vector2(target.p)+direction*0.6).clamp(-half,half)
+				g._enemy_moved(target)
 
 func chain(g,h: Dictionary,target: Dictionary,spec: Dictionary,factor: float):
 	var current = target
