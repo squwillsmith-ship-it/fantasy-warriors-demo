@@ -1,7 +1,7 @@
 name: Godot native smoke
 on:
   push:
-    branches: [godot-clean-v1.21]
+    branches: [godot-clean-v1.21, godot-visual-v1.21]
     paths:
       - 'godot/**'
       - '.github/workflows/godot-smoke.yml'
@@ -31,6 +31,14 @@ jobs:
           set -euo pipefail
           godot --headless --path godot --editor --import 2>&1 | tee /tmp/godot-import.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-import.log; then exit 1; fi
+      - name: Visual asset smoke
+        if: github.ref_name == 'godot-visual-v1.21'
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path godot --script res://tests/visual_asset_smoke.gd 2>&1 | tee /tmp/fw-visual.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/fw-visual.log; then exit 1; fi
+          grep -F 'Visual asset coverage passed' /tmp/fw-visual.log
       - name: Run native smoke checks
         if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[milestone]')
         shell: bash
