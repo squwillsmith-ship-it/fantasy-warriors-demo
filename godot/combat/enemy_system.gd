@@ -1,21 +1,22 @@
 extends RefCounted
+const ActorFields = preload("res://core/entities/actor_state.gd")
 # Scene-independent enemy system. The world owns authoritative state.
 
-static func _enemy_special(g, e: Dictionary,delta: float) -> bool:
-	if e.get("generated",false):
-		if float(e.get("expires",INF)) <= g.elapsed:
+static func _enemy_special(g, e,delta: float) -> bool:
+	if ActorFields.read_field(e,"generated",false):
+		if float(ActorFields.read_field(e,"expires",INF)) <= g.elapsed:
 			e.expired = true
 			e.hp = 0.0
 			return true
 		return e.kind == "decoy"
-	if e.get("faction",false):
+	if ActorFields.read_field(e,"faction",false):
 		return g.campaign.faction_step(g,e)
 	if e.boss:
 		return g.boss_rules.step(g,e)
 	var family = int(e.stage)
 	if not e.elite:
 		if family == 9:
-			if float(e.get("ritual_at",0.0)) > 0:
+			if float(ActorFields.read_field(e,"ritual_at",0.0)) > 0:
 				if g.elapsed >= float(e.ritual_at):
 					e.ritual_at = 0.0
 					e.ritual_until = g.elapsed+4.0
@@ -27,9 +28,9 @@ static func _enemy_special(g, e: Dictionary,delta: float) -> bool:
 		return false
 	if family == 4:
 		if Vector2(e.p).length() <= 2.1:
-			if float(e.get("bomb_at",0.0)) == 0 and g.elapsed >= float(e.next_ability):
+			if float(ActorFields.read_field(e,"bomb_at",0.0)) == 0 and g.elapsed >= float(e.next_ability):
 				e.bomb_at = g.elapsed+4.0
-			if float(e.get("bomb_at",0.0)) > 0 and g.elapsed >= float(e.bomb_at):
+			if float(ActorFields.read_field(e,"bomb_at",0.0)) > 0 and g.elapsed >= float(e.bomb_at):
 				e.bomb_at = 0.0
 				e.next_ability = g.elapsed+12.0
 				g._tower_hit(12.0*g._signature_scale())
@@ -41,10 +42,10 @@ static func _enemy_special(g, e: Dictionary,delta: float) -> bool:
 	if g.elapsed < float(e.next_ability):
 		return false
 	var living = g.heroes.filter(func(h): return h.hp > 0 and h.summon == "")
-	var target: Dictionary = {} if living.is_empty() else living[g.rng.randi_range(0,living.size()-1)]
+	var target = {} if living.is_empty() else living[g.rng.randi_range(0,living.size()-1)]
 	match family:
 		1:
-			var live = g.enemies.filter(func(a): return a.hp > 0 and a.get("kind","") == "decoy" and a.get("owner",-1) == e.uid).size()
+			var live = g.enemies.filter(func(a): return a.hp > 0 and ActorFields.read_field(a,"kind","") == "decoy" and ActorFields.read_field(a,"owner",-1) == e.uid).size()
 			for i in range(mini(2,maxi(0,4-live))):
 				var child = g._spawn_generated(e,{"hp":3,"damage":0,"speed":0,"attackPeriod":1},"decoy",Vector2(-0.9 if i == 0 else 0.9,0.6))
 				child.expires = g.elapsed+6.0
@@ -69,9 +70,9 @@ static func _enemy_special(g, e: Dictionary,delta: float) -> bool:
 				g._hit_hero(target,float(e.damage)+7.0*g._signature_scale())
 			e.next_ability = g.elapsed+9.0
 		10:
-			if float(e.get("teleport_at",0.0)) == 0:
+			if float(ActorFields.read_field(e,"teleport_at",0.0)) == 0:
 				e.teleport_at = g.elapsed+0.8
-				e.teleport_hero = target.get("uid",-1)
+				e.teleport_hero = ActorFields.read_field(target,"uid",-1)
 			elif g.elapsed >= float(e.teleport_at):
 				for h in living:
 					if h.uid == e.teleport_hero:
