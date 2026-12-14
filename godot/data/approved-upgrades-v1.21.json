@@ -1,0 +1,2107 @@
+{
+  "version": "1.21.0",
+  "source": "Master Gameplay Manifesto, 1 December 2026",
+  "hero": [
+    {
+      "name": "Knight",
+      "upgrades": [
+        {
+          "rank": 1,
+          "name": "Plate Harness I",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 2,
+          "name": "Weighty Blade I",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 3,
+          "name": "Crushing Bash I",
+          "effect": "Bash deals 50% basic damage"
+        },
+        {
+          "rank": 4,
+          "name": "Shield Training",
+          "effect": "25% chance to block 50% incoming damage"
+        },
+        {
+          "rank": 5,
+          "name": "Plate Harness II",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 6,
+          "name": "Weighty Blade II",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 7,
+          "name": "Stunning Impact I",
+          "effect": "+25% stun duration"
+        },
+        {
+          "rank": 8,
+          "name": "Reinforced Shield I",
+          "effect": "+10 percentage points block chance"
+        },
+        {
+          "rank": 9,
+          "name": "Veteran Footwork",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 10,
+          "name": "Counterstrike",
+          "effect": "block retaliates for 50% basic damage, max once/sec"
+        },
+        {
+          "rank": 11,
+          "name": "Wide Bash I",
+          "effect": "+25% radius"
+        },
+        {
+          "rank": 12,
+          "name": "Shield Discipline I",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 13,
+          "name": "Heavy Shield",
+          "effect": "block mitigation increases to 65%"
+        },
+        {
+          "rank": 14,
+          "name": "Crushing Bash II",
+          "effect": "Bash damage increases to 75% basic"
+        },
+        {
+          "rank": 15,
+          "name": "Reinforced Shield II",
+          "effect": "+10 percentage points block chance"
+        },
+        {
+          "rank": 16,
+          "name": "Shielded Veteran",
+          "effect": "Bash grants self shield 15% max HP for 4s"
+        },
+        {
+          "rank": 17,
+          "name": "Counterstrike II",
+          "effect": "retaliation increases to 75% basic damage"
+        },
+        {
+          "rank": 18,
+          "name": "Stunning Impact II",
+          "effect": "+25% stun duration"
+        },
+        {
+          "rank": 19,
+          "name": "Wide Bash II",
+          "effect": "+25% radius"
+        },
+        {
+          "rank": 20,
+          "name": "Retribution",
+          "effect": "destroyed personal Bash shield shockwave 100% basic damage"
+        },
+        {
+          "rank": 21,
+          "name": "Shattering Impact",
+          "effect": "Bash-stunned enemies take 25% more damage while stunned"
+        },
+        {
+          "rank": 22,
+          "name": "Shield Discipline II",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 23,
+          "name": "Shielded Veteran II",
+          "effect": "shield increases to 25% HP"
+        },
+        {
+          "rank": 24,
+          "name": "Final Stand",
+          "effect": "first lethal hit leaves 1 HP and immediately casts Bash, once per battle"
+        }
+      ]
+    },
+    {
+      "name": "Archer",
+      "upgrades": [
+        {
+          "rank": 1,
+          "name": "Heavy Draw I",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 2,
+          "name": "Heavy Draw II",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 3,
+          "name": "Reinforced Leather I",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 4,
+          "name": "Reinforced Leather II",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 5,
+          "name": "Quick Nock I",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 6,
+          "name": "Critical Precision",
+          "effect": "20% crit chance, double damage"
+        },
+        {
+          "rank": 7,
+          "name": "Deadly Precision I",
+          "effect": "+5 percentage points crit chance"
+        },
+        {
+          "rank": 8,
+          "name": "Volley Power I",
+          "effect": "+25% Volley damage"
+        },
+        {
+          "rank": 9,
+          "name": "Wide Rain",
+          "effect": "+25% radius"
+        },
+        {
+          "rank": 10,
+          "name": "Quiver Discipline I",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 11,
+          "name": "Arrow Barrage I",
+          "effect": "+1 arrow"
+        },
+        {
+          "rank": 12,
+          "name": "Barbed Rain I",
+          "effect": "Volley inflicts 25% damage as bleed"
+        },
+        {
+          "rank": 13,
+          "name": "Quick Nock II",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 14,
+          "name": "Volley Power II",
+          "effect": "+25% Volley damage"
+        },
+        {
+          "rank": 15,
+          "name": "Arrow Barrage II",
+          "effect": "+1 arrow"
+        },
+        {
+          "rank": 16,
+          "name": "Perfect Shot",
+          "effect": "basic crit grants 10 percentage points Volley charge"
+        },
+        {
+          "rank": 17,
+          "name": "Deadly Precision II",
+          "effect": "+5 percentage points crit chance"
+        },
+        {
+          "rank": 18,
+          "name": "Barbed Rain II",
+          "effect": "bleed increases to 50%"
+        },
+        {
+          "rank": 19,
+          "name": "Quiver Discipline II",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 20,
+          "name": "Piercing Arrows",
+          "effect": "basic arrow hits second enemy along path for 50% damage"
+        },
+        {
+          "rank": 21,
+          "name": "Arrow Barrage III",
+          "effect": "+1 arrow"
+        },
+        {
+          "rank": 22,
+          "name": "Critical Force",
+          "effect": "crit multiplier becomes 250%"
+        },
+        {
+          "rank": 23,
+          "name": "Rain of Death",
+          "effect": "Volley can crit"
+        },
+        {
+          "rank": 24,
+          "name": "Arrow Storm",
+          "effect": "every third Volley doubles arrow count, still distinct enemies"
+        }
+      ]
+    },
+    {
+      "name": "Mage",
+      "upgrades": [
+        {
+          "rank": 1,
+          "name": "Flame Focus I",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 2,
+          "name": "Flame Focus II",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 3,
+          "name": "Arcane Resilience I",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 4,
+          "name": "Arcane Resilience II",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 5,
+          "name": "Spellcasting I",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 6,
+          "name": "Expanded Burst I",
+          "effect": "+25% splash radius"
+        },
+        {
+          "rank": 7,
+          "name": "Explosive Power I",
+          "effect": "+15 percentage points splash damage"
+        },
+        {
+          "rank": 8,
+          "name": "Ignition",
+          "effect": "25% damage burn over 3s"
+        },
+        {
+          "rank": 9,
+          "name": "Burning Intensity",
+          "effect": "burn increases to 35%"
+        },
+        {
+          "rank": 10,
+          "name": "Static Power I",
+          "effect": "+25% Chain damage"
+        },
+        {
+          "rank": 11,
+          "name": "Storm Conduit I",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 12,
+          "name": "Chain Lightning I",
+          "effect": "+1 target"
+        },
+        {
+          "rank": 13,
+          "name": "Spellcasting II",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 14,
+          "name": "Static Power II",
+          "effect": "+25% Chain damage"
+        },
+        {
+          "rank": 15,
+          "name": "Chain Lightning II",
+          "effect": "+1 target"
+        },
+        {
+          "rank": 16,
+          "name": "Combustion",
+          "effect": "direct Fireball +25% damage against burning enemies"
+        },
+        {
+          "rank": 17,
+          "name": "Expanded Burst II",
+          "effect": "+25% splash radius"
+        },
+        {
+          "rank": 18,
+          "name": "Storm Conduit II",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 19,
+          "name": "Inferno",
+          "effect": "burning enemy death explodes for 50% basic damage, no recursive Inferno"
+        },
+        {
+          "rank": 20,
+          "name": "Elemental Fusion",
+          "effect": "Chain Bolt +50% against burning enemies"
+        },
+        {
+          "rank": 21,
+          "name": "Explosive Power II",
+          "effect": "+15 percentage points splash damage"
+        },
+        {
+          "rank": 22,
+          "name": "Chain Lightning III",
+          "effect": "+1 target"
+        },
+        {
+          "rank": 23,
+          "name": "Thunderstorm",
+          "effect": "every third Chain triggers second cast at 50% damage"
+        },
+        {
+          "rank": 24,
+          "name": "Meteor",
+          "effect": "every fifth Fireball doubles damage and radius"
+        }
+      ]
+    },
+    {
+      "name": "Bounty Hunter",
+      "upgrades": [
+        {
+          "rank": 1,
+          "name": "Hardened Leather I",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 2,
+          "name": "Hardened Leather II",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 3,
+          "name": "Heavy Bolts I",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 4,
+          "name": "Heavy Bolts II",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 5,
+          "name": "Rapid Reload I",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 6,
+          "name": "Big Game I",
+          "effect": "+15 percentage points elite/boss damage bonus"
+        },
+        {
+          "rank": 7,
+          "name": "Relentless Pursuit I",
+          "effect": "+25% mark duration"
+        },
+        {
+          "rank": 8,
+          "name": "Exposed Weakness I",
+          "effect": "+5 percentage points damage taken amplification"
+        },
+        {
+          "rank": 9,
+          "name": "Weighted Bolas I",
+          "effect": "+10 percentage points slow"
+        },
+        {
+          "rank": 10,
+          "name": "Prepared Hunter I",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 11,
+          "name": "Bounty Contract",
+          "effect": "marked death grants 1 next-preparation coin, shared cap 2"
+        },
+        {
+          "rank": 12,
+          "name": "Deadeye",
+          "effect": "+25% personal damage against marked enemies"
+        },
+        {
+          "rank": 13,
+          "name": "Rapid Reload II",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 14,
+          "name": "Prepared Hunter II",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 15,
+          "name": "Bounty Contract II",
+          "effect": "shared cap 3"
+        },
+        {
+          "rank": 16,
+          "name": "Quick Draw",
+          "effect": "marked death grants 20 percentage points charge"
+        },
+        {
+          "rank": 17,
+          "name": "Big Game II",
+          "effect": "+15 percentage points elite/boss bonus"
+        },
+        {
+          "rank": 18,
+          "name": "Exposed Weakness II",
+          "effect": "+5 percentage points amplification"
+        },
+        {
+          "rank": 19,
+          "name": "Weighted Bolas II",
+          "effect": "+10 percentage points slow"
+        },
+        {
+          "rank": 20,
+          "name": "Executioner",
+          "effect": "+50% personal damage against marked enemies below 25% HP"
+        },
+        {
+          "rank": 21,
+          "name": "Heavy Bolts III",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 22,
+          "name": "Relentless Pursuit II",
+          "effect": "+25% duration"
+        },
+        {
+          "rank": 23,
+          "name": "Bounty Contract III",
+          "effect": "shared cap 4"
+        },
+        {
+          "rank": 24,
+          "name": "Black Market",
+          "effect": "reaching shared bounty limit opens exclusive initial shop next preparation (section 2)"
+        }
+      ]
+    },
+    {
+      "name": "Barbarian",
+      "upgrades": [
+        {
+          "rank": 1,
+          "name": "Iron Constitution I",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 2,
+          "name": "Iron Constitution II",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 3,
+          "name": "Heavy Axe I",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 4,
+          "name": "Heavy Axe II",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 5,
+          "name": "Brutal Rhythm I",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 6,
+          "name": "Sweeping Axe I",
+          "effect": "+25% radius"
+        },
+        {
+          "rank": 7,
+          "name": "Wide Cleave I",
+          "effect": "+1 target"
+        },
+        {
+          "rank": 8,
+          "name": "Bloodthirst I",
+          "effect": "heal 5% actual basic damage"
+        },
+        {
+          "rank": 9,
+          "name": "Deeper Frenzy I",
+          "effect": "+25 percentage points speed bonus"
+        },
+        {
+          "rank": 10,
+          "name": "Extended Fury I",
+          "effect": "+25% duration"
+        },
+        {
+          "rank": 11,
+          "name": "Furious Charge I",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 12,
+          "name": "Blood Rage",
+          "effect": "kills during Frenzy extend it 0.5s, max 3s extra"
+        },
+        {
+          "rank": 13,
+          "name": "Bloodthirst II",
+          "effect": "life steal 10%"
+        },
+        {
+          "rank": 14,
+          "name": "Sweeping Axe II",
+          "effect": "+25% radius"
+        },
+        {
+          "rank": 15,
+          "name": "Deeper Frenzy II",
+          "effect": "+25 percentage points speed bonus"
+        },
+        {
+          "rank": 16,
+          "name": "Unstoppable",
+          "effect": "25% damage reduction during Frenzy"
+        },
+        {
+          "rank": 17,
+          "name": "Brutal Rhythm II",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 18,
+          "name": "Wide Cleave II",
+          "effect": "+1 target"
+        },
+        {
+          "rank": 19,
+          "name": "Extended Fury II",
+          "effect": "+25% duration"
+        },
+        {
+          "rank": 20,
+          "name": "Death Wish",
+          "effect": "+50% damage below 25% HP"
+        },
+        {
+          "rank": 21,
+          "name": "Furious Charge II",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 22,
+          "name": "Bloodthirst III",
+          "effect": "life steal 15%"
+        },
+        {
+          "rank": 23,
+          "name": "Devastating Cleave",
+          "effect": "every third cleave double damage"
+        },
+        {
+          "rank": 24,
+          "name": "Berserker's Wrath",
+          "effect": "full-circle cleave during Frenzy, max 12 targets (audit cap)"
+        }
+      ]
+    },
+    {
+      "name": "Rogue",
+      "upgrades": [
+        {
+          "rank": 1,
+          "name": "Razor Daggers I",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 2,
+          "name": "Razor Daggers II",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 3,
+          "name": "Soft Armour I",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 4,
+          "name": "Soft Armour II",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 5,
+          "name": "Lightning Hands I",
+          "effect": "+15% attack rate"
+        },
+        {
+          "rank": 6,
+          "name": "Poisoned Steel",
+          "effect": "17.5% basic damage per stack over 6s, max 6"
+        },
+        {
+          "rank": 7,
+          "name": "Deadly Toxins I",
+          "effect": "+25% poison damage"
+        },
+        {
+          "rank": 8,
+          "name": "Potent Venom I",
+          "effect": "+2 stacks"
+        },
+        {
+          "rank": 9,
+          "name": "Longer Smoke I",
+          "effect": "+25% duration"
+        },
+        {
+          "rank": 10,
+          "name": "Quick Escape I",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 11,
+          "name": "Silent Killer",
+          "effect": "+50% basic damage while invisible"
+        },
+        {
+          "rank": 12,
+          "name": "Deadly Toxins II",
+          "effect": "+25% poison damage"
+        },
+        {
+          "rank": 13,
+          "name": "Lightning Hands II",
+          "effect": "+15% attack rate"
+        },
+        {
+          "rank": 14,
+          "name": "Potent Venom II",
+          "effect": "+2 stacks"
+        },
+        {
+          "rank": 15,
+          "name": "Longer Smoke II",
+          "effect": "+25% duration"
+        },
+        {
+          "rank": 16,
+          "name": "Toxic Overload",
+          "effect": "hit at stack cap consumes stacks for 150% remaining poison damage"
+        },
+        {
+          "rank": 17,
+          "name": "Quick Escape II",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 18,
+          "name": "Potent Venom III",
+          "effect": "+2 stacks"
+        },
+        {
+          "rank": 19,
+          "name": "Deadly Toxins III",
+          "effect": "+25% poison damage"
+        },
+        {
+          "rank": 20,
+          "name": "Shadow Mastery",
+          "effect": "invisible attacks apply two stacks"
+        },
+        {
+          "rank": 21,
+          "name": "Toxic Overload II",
+          "effect": "burst 200% remaining poison damage"
+        },
+        {
+          "rank": 22,
+          "name": "Razor Daggers III",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 23,
+          "name": "Venomous Recovery",
+          "effect": "heal 10% actual poison damage"
+        },
+        {
+          "rank": 24,
+          "name": "Toxic Cloud",
+          "effect": "stationary radius 1.5 cloud during Smoke Bomb applies one stack/sec"
+        }
+      ]
+    },
+    {
+      "name": "Paladin",
+      "upgrades": [
+        {
+          "rank": 1,
+          "name": "Blessed Armour I",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 2,
+          "name": "Blessed Armour II",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 3,
+          "name": "Consecrated Hammer I",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 4,
+          "name": "Consecrated Hammer II",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 5,
+          "name": "Righteous Rhythm",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 6,
+          "name": "Sacred Ground I",
+          "effect": "+25% ground damage"
+        },
+        {
+          "rank": 7,
+          "name": "Hallowed Earth I",
+          "effect": "+25% ground radius"
+        },
+        {
+          "rank": 8,
+          "name": "Stronger Aegis I",
+          "effect": "+25% shield value"
+        },
+        {
+          "rank": 9,
+          "name": "Extended Protection I",
+          "effect": "+25% duration"
+        },
+        {
+          "rank": 10,
+          "name": "Divine Renewal I",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 11,
+          "name": "Divine Reach I",
+          "effect": "+25% radius"
+        },
+        {
+          "rank": 12,
+          "name": "Sacred Restoration",
+          "effect": "heal recipients 7.5% max HP"
+        },
+        {
+          "rank": 13,
+          "name": "Stronger Aegis II",
+          "effect": "+25% shield value"
+        },
+        {
+          "rank": 14,
+          "name": "Sacred Ground II",
+          "effect": "+25% ground damage"
+        },
+        {
+          "rank": 15,
+          "name": "Divine Reach II",
+          "effect": "+25% radius"
+        },
+        {
+          "rank": 16,
+          "name": "Wrath of Light",
+          "effect": "first sacred ground after Aegis double damage"
+        },
+        {
+          "rank": 17,
+          "name": "Extended Protection II",
+          "effect": "+25% duration"
+        },
+        {
+          "rank": 18,
+          "name": "Divine Renewal II",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 19,
+          "name": "Martyr's Blessing",
+          "effect": "destroyed allied Aegis shield heals Paladin 3% max HP"
+        },
+        {
+          "rank": 20,
+          "name": "Unbroken Faith",
+          "effect": "destroyed Aegis shield grants recipient 25% damage reduction for 3s"
+        },
+        {
+          "rank": 21,
+          "name": "Stronger Aegis III",
+          "effect": "+25% shield value"
+        },
+        {
+          "rank": 22,
+          "name": "Hallowed Earth II",
+          "effect": "+25% ground radius"
+        },
+        {
+          "rank": 23,
+          "name": "Holy Reckoning",
+          "effect": "destroyed Aegis shield explodes for 50% Paladin basic damage"
+        },
+        {
+          "rank": 24,
+          "name": "Divine Sanctuary",
+          "effect": "every third Aegis affects all living deployable heroes including caster regardless of distance"
+        }
+      ]
+    },
+    {
+      "name": "Nun",
+      "upgrades": [
+        {
+          "rank": 1,
+          "name": "Iron Fists I",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 2,
+          "name": "Iron Fists II",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 3,
+          "name": "Sacred Vitality I",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 4,
+          "name": "Sacred Vitality II",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 5,
+          "name": "Fluid Motion I",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 6,
+          "name": "Healing Grace I",
+          "effect": "+25% healing/sec"
+        },
+        {
+          "rank": 7,
+          "name": "Healing Grace II",
+          "effect": "+25% healing/sec"
+        },
+        {
+          "rank": 8,
+          "name": "Extended Prayer I",
+          "effect": "+25% duration"
+        },
+        {
+          "rank": 9,
+          "name": "Sacred Reach I",
+          "effect": "+25% radius"
+        },
+        {
+          "rank": 10,
+          "name": "Inner Peace I",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 11,
+          "name": "Powerful Palm",
+          "effect": "third strike double damage"
+        },
+        {
+          "rank": 12,
+          "name": "Inner Discipline",
+          "effect": "completed combo grants 10 percentage points charge"
+        },
+        {
+          "rank": 13,
+          "name": "Fluid Motion II",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 14,
+          "name": "Healing Grace III",
+          "effect": "+25% healing/sec"
+        },
+        {
+          "rank": 15,
+          "name": "Extended Prayer II",
+          "effect": "+25% duration"
+        },
+        {
+          "rank": 16,
+          "name": "Shared Recovery",
+          "effect": "completed combo heals lowest-health ally 5% max HP"
+        },
+        {
+          "rank": 17,
+          "name": "Sacred Reach II",
+          "effect": "+25% radius"
+        },
+        {
+          "rank": 18,
+          "name": "Inner Peace II",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 19,
+          "name": "Powerful Palm II",
+          "effect": "third strike triple damage"
+        },
+        {
+          "rank": 20,
+          "name": "Miracle of Life",
+          "effect": "double healing below 25% HP"
+        },
+        {
+          "rank": 21,
+          "name": "Healing Grace IV",
+          "effect": "+25% healing/sec"
+        },
+        {
+          "rank": 22,
+          "name": "Inner Discipline II",
+          "effect": "combo charge increases to 15 percentage points"
+        },
+        {
+          "rank": 23,
+          "name": "Divine Punishment",
+          "effect": "aura damage/sec equals 50% normal healing rate"
+        },
+        {
+          "rank": 24,
+          "name": "Enlightenment",
+          "effect": "every third Sanctuary doubles personal attack rate while active, cannot refresh itself"
+        }
+      ]
+    },
+    {
+      "name": "Priest",
+      "upgrades": [
+        {
+          "rank": 1,
+          "name": "Luminous Power I",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 2,
+          "name": "Luminous Power II",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 3,
+          "name": "Hallowed Vitality I",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 4,
+          "name": "Hallowed Vitality II",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 5,
+          "name": "Steady Chant I",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 6,
+          "name": "Greater Courage I",
+          "effect": "+5 percentage points Blessing damage bonus"
+        },
+        {
+          "rank": 7,
+          "name": "Greater Courage II",
+          "effect": "+5 percentage points Blessing damage bonus"
+        },
+        {
+          "rank": 8,
+          "name": "Enduring Faith I",
+          "effect": "+25% duration"
+        },
+        {
+          "rank": 9,
+          "name": "Sacred Reach I",
+          "effect": "+25% radius"
+        },
+        {
+          "rank": 10,
+          "name": "Answered Prayer I",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 11,
+          "name": "Divine Brand",
+          "effect": "Ray targets take 15% more damage from others for 3s"
+        },
+        {
+          "rank": 12,
+          "name": "Sacred Inspiration",
+          "effect": "blessed heroes gain 15% attack rate"
+        },
+        {
+          "rank": 13,
+          "name": "Greater Courage III",
+          "effect": "+5 percentage points damage bonus"
+        },
+        {
+          "rank": 14,
+          "name": "Enduring Faith II",
+          "effect": "+25% duration"
+        },
+        {
+          "rank": 15,
+          "name": "Answered Prayer II",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 16,
+          "name": "Divine Protection",
+          "effect": "blessed heroes gain 15% damage reduction"
+        },
+        {
+          "rank": 17,
+          "name": "Sacred Reach II",
+          "effect": "+25% radius"
+        },
+        {
+          "rank": 18,
+          "name": "Sacred Inspiration II",
+          "effect": "blessed attack rate bonus increases to 25%"
+        },
+        {
+          "rank": 19,
+          "name": "Divine Brand II",
+          "effect": "amplification increases to 25%"
+        },
+        {
+          "rank": 20,
+          "name": "Divine Ascension",
+          "effect": "every third personal kill by blessed hero grants themselves 10 percentage points charge"
+        },
+        {
+          "rank": 21,
+          "name": "Greater Courage IV",
+          "effect": "+10 percentage points damage bonus"
+        },
+        {
+          "rank": 22,
+          "name": "Steady Chant II",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 23,
+          "name": "Holy Convergence",
+          "effect": "Priest gains 10% personal damage per other blessed hero, max 100%"
+        },
+        {
+          "rank": 24,
+          "name": "Heavenly Army",
+          "effect": "every third Blessing summons spectral copy of each affected hero, 15% HP, 50% damage, unchanged attack rate, 5s, basic attacks only, no recursive summons or rescue"
+        }
+      ]
+    },
+    {
+      "name": "Shaman",
+      "upgrades": [
+        {
+          "rank": 1,
+          "name": "Spirit Resilience I",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 2,
+          "name": "Spirit Resilience II",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 3,
+          "name": "Potent Mixture I",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 4,
+          "name": "Potent Mixture II",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 5,
+          "name": "Rapid Brewing I",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 6,
+          "name": "Expanded Mixture I",
+          "effect": "+25% radius"
+        },
+        {
+          "rank": 7,
+          "name": "Amplified Weakness I",
+          "effect": "+5 percentage points weakening"
+        },
+        {
+          "rank": 8,
+          "name": "Hardened Totems I",
+          "effect": "+50% totem HP"
+        },
+        {
+          "rank": 9,
+          "name": "Hardened Totems II",
+          "effect": "+50% totem HP"
+        },
+        {
+          "rank": 10,
+          "name": "Spirit Longevity I",
+          "effect": "+25% lifetime"
+        },
+        {
+          "rank": 11,
+          "name": "Spirit Communion I",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 12,
+          "name": "Corrosive Brew",
+          "effect": "30% damage over 4s"
+        },
+        {
+          "rank": 13,
+          "name": "Concentrated Acid I",
+          "effect": "+25% corrosion damage"
+        },
+        {
+          "rank": 14,
+          "name": "Amplified Weakness II",
+          "effect": "+5 percentage points weakening"
+        },
+        {
+          "rank": 15,
+          "name": "Hardened Totems III",
+          "effect": "+50% HP"
+        },
+        {
+          "rank": 16,
+          "name": "Mending Draught",
+          "effect": "every fourth Vial heals totems 20% HP"
+        },
+        {
+          "rank": 17,
+          "name": "Expanded Mixture II",
+          "effect": "+25% radius"
+        },
+        {
+          "rank": 18,
+          "name": "Spirit Communion II",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 19,
+          "name": "Soul Exchange",
+          "effect": "destroyed totem heals Shaman 15% HP"
+        },
+        {
+          "rank": 20,
+          "name": "Volatile Spirits",
+          "effect": "destroyed totem explosion 150% normal vial damage"
+        },
+        {
+          "rank": 21,
+          "name": "Concentrated Acid II",
+          "effect": "+25% corrosion damage"
+        },
+        {
+          "rank": 22,
+          "name": "Spirit Longevity II",
+          "effect": "+25% lifetime"
+        },
+        {
+          "rank": 23,
+          "name": "Alchemical Mastery",
+          "effect": "every fourth Vial creates two additional explosions at 50% each"
+        },
+        {
+          "rank": 24,
+          "name": "Ancestral Awakening",
+          "effect": "every third totem giant, double upgraded HP, +50% attraction radius, pulse every 2s for 50% basic damage and upgraded weakness"
+        }
+      ]
+    },
+    {
+      "name": "Druid",
+      "upgrades": [
+        {
+          "rank": 1,
+          "name": "Ironwood Skin I",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 2,
+          "name": "Ironwood Skin II",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 3,
+          "name": "Ancient Growth I",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 4,
+          "name": "Ancient Growth II",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 5,
+          "name": "Wild Growth I",
+          "effect": "+1 Vine Wave target"
+        },
+        {
+          "rank": 6,
+          "name": "Expanding Roots I",
+          "effect": "+25% wave width"
+        },
+        {
+          "rank": 7,
+          "name": "Savage Claws I",
+          "effect": "+50% bear damage"
+        },
+        {
+          "rank": 8,
+          "name": "Primal Endurance I",
+          "effect": "+25% duration"
+        },
+        {
+          "rank": 9,
+          "name": "Natural Energy I",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 10,
+          "name": "Thorn Magic",
+          "effect": "25% damage over 4s"
+        },
+        {
+          "rank": 11,
+          "name": "Predator's Fury I",
+          "effect": "bear heals 15% actual damage"
+        },
+        {
+          "rank": 12,
+          "name": "Thick Fur I",
+          "effect": "bear damage reduction 20%"
+        },
+        {
+          "rank": 13,
+          "name": "Savage Claws II",
+          "effect": "+50% bear damage"
+        },
+        {
+          "rank": 14,
+          "name": "Wild Growth II",
+          "effect": "+1 wave target"
+        },
+        {
+          "rank": 15,
+          "name": "Predator's Fury II",
+          "effect": "life steal 25%"
+        },
+        {
+          "rank": 16,
+          "name": "Regeneration",
+          "effect": "exit bear heals 20% max HP"
+        },
+        {
+          "rank": 17,
+          "name": "Primal Endurance II",
+          "effect": "+25% duration"
+        },
+        {
+          "rank": 18,
+          "name": "Natural Energy II",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 19,
+          "name": "Thick Fur II",
+          "effect": "bear damage reduction 40%"
+        },
+        {
+          "rank": 20,
+          "name": "Primal Rage",
+          "effect": "+10% bear damage per kill during current transformation, max 100%"
+        },
+        {
+          "rank": 21,
+          "name": "Expanding Roots II",
+          "effect": "+25% wave width"
+        },
+        {
+          "rank": 22,
+          "name": "Ancient Thorns",
+          "effect": "Thorn Magic increases to 50%"
+        },
+        {
+          "rank": 23,
+          "name": "Endless Transformation",
+          "effect": "kills extend bear form 0.5s, max 5s extra"
+        },
+        {
+          "rank": 24,
+          "name": "Primal Instinct",
+          "effect": "first lethal damage in normal form triggers bear and restores 50% max HP, resets charge, once per battle"
+        }
+      ]
+    },
+    {
+      "name": "Warlock",
+      "upgrades": [
+        {
+          "rank": 1,
+          "name": "Dark Vitality I",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 2,
+          "name": "Dark Vitality II",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 3,
+          "name": "Forbidden Magic I",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 4,
+          "name": "Forbidden Magic II",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 5,
+          "name": "Dark Casting I",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 6,
+          "name": "Lingering Curse I",
+          "effect": "+25% Sigil duration"
+        },
+        {
+          "rank": 7,
+          "name": "Greater Doom I",
+          "effect": "+25% explosion damage"
+        },
+        {
+          "rank": 8,
+          "name": "Expanding Doom I",
+          "effect": "+25% radius"
+        },
+        {
+          "rank": 9,
+          "name": "Greater Siphon I",
+          "effect": "+25% Siphon damage"
+        },
+        {
+          "rank": 10,
+          "name": "Blood Pact I",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 11,
+          "name": "Soul Armour",
+          "effect": "excess Siphon healing becomes shield capped at 30% max HP"
+        },
+        {
+          "rank": 12,
+          "name": "Soul Collector",
+          "effect": "each own Sigil explosion grants +5 percentage points base basic damage, max +100% per battle"
+        },
+        {
+          "rank": 13,
+          "name": "Greater Doom II",
+          "effect": "+25% explosion damage"
+        },
+        {
+          "rank": 14,
+          "name": "Greater Siphon II",
+          "effect": "+25% Siphon damage"
+        },
+        {
+          "rank": 15,
+          "name": "Lingering Curse II",
+          "effect": "+25% Sigil duration"
+        },
+        {
+          "rank": 16,
+          "name": "Cursed Blood",
+          "effect": "Siphon double damage against own marked enemy"
+        },
+        {
+          "rank": 17,
+          "name": "Forbidden Protection",
+          "effect": "shield cap 60% max HP"
+        },
+        {
+          "rank": 18,
+          "name": "Expanding Doom II",
+          "effect": "+25% radius"
+        },
+        {
+          "rank": 19,
+          "name": "Blood Pact II",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 20,
+          "name": "Soul Tribute",
+          "effect": "own Sigil explosions grant 5 percentage points charge, max once/sec"
+        },
+        {
+          "rank": 21,
+          "name": "Greater Siphon III",
+          "effect": "+25% Siphon damage"
+        },
+        {
+          "rank": 22,
+          "name": "Greater Doom III",
+          "effect": "+25% explosion damage"
+        },
+        {
+          "rank": 23,
+          "name": "Contagious Doom",
+          "effect": "explosion marks up to two nearby unmarked enemies, transferred marks cannot spread further"
+        },
+        {
+          "rank": 24,
+          "name": "Forbidden Ritual",
+          "effect": "at 20 Soul Collector stacks transform into demon for rest of battle, +50% attack rate and Siphon damage, once per battle"
+        }
+      ]
+    },
+    {
+      "name": "Beastmaster",
+      "upgrades": [
+        {
+          "rank": 1,
+          "name": "Handler's Resilience I",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 2,
+          "name": "Reinforced Whip I",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 3,
+          "name": "Reinforced Whip II",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 4,
+          "name": "Master's Rhythm",
+          "effect": "+25% attack rate"
+        },
+        {
+          "rank": 5,
+          "name": "Hardened Beasts I",
+          "effect": "+50% hound HP"
+        },
+        {
+          "rank": 6,
+          "name": "Hardened Beasts II",
+          "effect": "+50% hound HP"
+        },
+        {
+          "rank": 7,
+          "name": "Savage Fangs I",
+          "effect": "+50% hound damage"
+        },
+        {
+          "rank": 8,
+          "name": "Savage Fangs II",
+          "effect": "+50% hound damage"
+        },
+        {
+          "rank": 9,
+          "name": "Rapid Summoning I",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 10,
+          "name": "Loyal Companions I",
+          "effect": "+25% hound lifetime"
+        },
+        {
+          "rank": 11,
+          "name": "Pack Instinct",
+          "effect": "every third Whip empowers each owned hound next attack +50%"
+        },
+        {
+          "rank": 12,
+          "name": "Blood Bond",
+          "effect": "heal 10% actual owned hound damage"
+        },
+        {
+          "rank": 13,
+          "name": "Pack Capacity",
+          "effect": "+2 max active hounds"
+        },
+        {
+          "rank": 14,
+          "name": "Pack Frenzy I",
+          "effect": "+25% hound attack rate"
+        },
+        {
+          "rank": 15,
+          "name": "Savage Instinct",
+          "effect": "Pack Instinct bonus becomes +100%"
+        },
+        {
+          "rank": 16,
+          "name": "Alpha Hound",
+          "effect": "every third hound gains +100% base HP and damage"
+        },
+        {
+          "rank": 17,
+          "name": "Rapid Summoning II",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 18,
+          "name": "Loyal Companions II",
+          "effect": "+25% lifetime"
+        },
+        {
+          "rank": 19,
+          "name": "Protective Pack",
+          "effect": "5% damage reduction per active owned hound, max 25%"
+        },
+        {
+          "rank": 20,
+          "name": "Ferocious Pack",
+          "effect": "hounds 25% crit chance, double damage"
+        },
+        {
+          "rank": 21,
+          "name": "Pack Frenzy II",
+          "effect": "+25% hound attack rate"
+        },
+        {
+          "rank": 22,
+          "name": "Apex Predator",
+          "effect": "every second summon is Alpha"
+        },
+        {
+          "rank": 23,
+          "name": "Legendary Pack",
+          "effect": "summon two hounds per activation"
+        },
+        {
+          "rank": 24,
+          "name": "Primal Avatar",
+          "effect": "after six hounds summoned, permanent battle werewolf form, +50% personal damage and attack rate, 20% personal life steal, melee claws replace Whip and retain Pack Instinct and summon ability"
+        }
+      ]
+    },
+    {
+      "name": "Necromancer",
+      "upgrades": [
+        {
+          "rank": 1,
+          "name": "Grave Vitality I",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 2,
+          "name": "Soul Conduit I",
+          "effect": "+25% baseline beam DPS"
+        },
+        {
+          "rank": 3,
+          "name": "Soul Conduit II",
+          "effect": "+25% baseline beam DPS"
+        },
+        {
+          "rank": 4,
+          "name": "Accelerated Drain I",
+          "effect": "+25% ramp rate"
+        },
+        {
+          "rank": 5,
+          "name": "Soul Overload I",
+          "effect": "+25 percentage points max beam multiplier"
+        },
+        {
+          "rank": 6,
+          "name": "Reinforced Bones I",
+          "effect": "+50% undead HP"
+        },
+        {
+          "rank": 7,
+          "name": "Reinforced Bones II",
+          "effect": "+50% undead HP"
+        },
+        {
+          "rank": 8,
+          "name": "Grave Weapons I",
+          "effect": "+50% undead damage"
+        },
+        {
+          "rank": 9,
+          "name": "Grave Weapons II",
+          "effect": "+50% undead damage"
+        },
+        {
+          "rank": 10,
+          "name": "Eternal Servants I",
+          "effect": "+25% lifetime"
+        },
+        {
+          "rank": 11,
+          "name": "Undead Legion I",
+          "effect": "+3 capacity"
+        },
+        {
+          "rank": 12,
+          "name": "Dark Resonance",
+          "effect": "+10 percentage points baseline beam DPS per active owned undead, max +50%"
+        },
+        {
+          "rank": 13,
+          "name": "Accelerated Drain II",
+          "effect": "+25% ramp rate"
+        },
+        {
+          "rank": 14,
+          "name": "Eternal Servants II",
+          "effect": "+25% lifetime"
+        },
+        {
+          "rank": 15,
+          "name": "Undead Legion II",
+          "effect": "+3 capacity"
+        },
+        {
+          "rank": 16,
+          "name": "Death Knight",
+          "effect": "every fifth raised undead gains +100% base HP and damage"
+        },
+        {
+          "rank": 17,
+          "name": "Grave Weapons III",
+          "effect": "+50% undead damage"
+        },
+        {
+          "rank": 18,
+          "name": "Death March I",
+          "effect": "+25% undead attack rate"
+        },
+        {
+          "rank": 19,
+          "name": "Undying Army",
+          "effect": "25% chance enemy-killed undead resurrects once at half HP"
+        },
+        {
+          "rank": 20,
+          "name": "Grave Explosion",
+          "effect": "enemy-killed undead explodes for 150% own basic damage"
+        },
+        {
+          "rank": 21,
+          "name": "Soul Overload II",
+          "effect": "+25 percentage points max beam multiplier"
+        },
+        {
+          "rank": 22,
+          "name": "Death March II",
+          "effect": "+25% undead attack rate"
+        },
+        {
+          "rank": 23,
+          "name": "Soul Harvest",
+          "effect": "personal beam kills raise two undead instead of one, capacity applies"
+        },
+        {
+          "rank": 24,
+          "name": "Army of the Dead",
+          "effect": "after raising 30 undead, once per battle summon 12 additional upgraded undead for 15s, temporarily exempt from normal cap"
+        }
+      ]
+    },
+    {
+      "name": "Dragonkin",
+      "upgrades": [
+        {
+          "rank": 1,
+          "name": "Ancient Scales I",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 2,
+          "name": "Ancient Scales II",
+          "effect": "+25% HP"
+        },
+        {
+          "rank": 3,
+          "name": "Draconic Strength I",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 4,
+          "name": "Draconic Strength II",
+          "effect": "+25% damage"
+        },
+        {
+          "rank": 5,
+          "name": "Flame Mastery I",
+          "effect": "+25% Breath damage"
+        },
+        {
+          "rank": 6,
+          "name": "Flame Mastery II",
+          "effect": "+25% Breath damage"
+        },
+        {
+          "rank": 7,
+          "name": "Inner Furnace I",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 8,
+          "name": "Expanding Flames I",
+          "effect": "+25% cone width"
+        },
+        {
+          "rank": 9,
+          "name": "Unbreakable Hide I",
+          "effect": "10% damage reduction"
+        },
+        {
+          "rank": 10,
+          "name": "Searing Scales",
+          "effect": "incoming basic attacks burn attacker for 20% basic damage over 3s"
+        },
+        {
+          "rank": 11,
+          "name": "Scorching Breath",
+          "effect": "Breath burn 25% damage over 4s"
+        },
+        {
+          "rank": 12,
+          "name": "Intensifying Flames I",
+          "effect": "+2 targets"
+        },
+        {
+          "rank": 13,
+          "name": "Unbreakable Hide II",
+          "effect": "damage reduction 20%"
+        },
+        {
+          "rank": 14,
+          "name": "Infernal Blood",
+          "effect": "double Searing Scales burn"
+        },
+        {
+          "rank": 15,
+          "name": "Inner Furnace II",
+          "effect": "+25% charge rate"
+        },
+        {
+          "rank": 16,
+          "name": "Dragonheart",
+          "effect": "first nonlethal crossing below 25% HP heals 20% max HP and fully charges Breath, once per battle"
+        },
+        {
+          "rank": 17,
+          "name": "Flame Mastery III",
+          "effect": "+25% Breath damage"
+        },
+        {
+          "rank": 18,
+          "name": "Scorching Breath II",
+          "effect": "burn increases to 50%"
+        },
+        {
+          "rank": 19,
+          "name": "Expanding Flames II",
+          "effect": "+25% cone width"
+        },
+        {
+          "rank": 20,
+          "name": "Flame Eater",
+          "effect": "heal 10% actual personal burn damage"
+        },
+        {
+          "rank": 21,
+          "name": "Intensifying Flames II",
+          "effect": "+2 targets"
+        },
+        {
+          "rank": 22,
+          "name": "Ancient Dragonfire",
+          "effect": "every third Breath double damage"
+        },
+        {
+          "rank": 23,
+          "name": "Scorched Earth",
+          "effect": "Breath leaves burning ground 5s, 10% normal Breath damage/sec"
+        },
+        {
+          "rank": 24,
+          "name": "Dragon Egg",
+          "effect": "invulnerable egg beside tower at battle start, hatches after 30s into young dragon, 25% parent max HP, 50% basic damage, 1 APS ranged burning fireballs, smaller Breath every 10s, lasts until killed or battle ends, inherits fire upgrades but cannot create eggs"
+        }
+      ]
+    }
+  ],
+  "legacy": [
+    {
+      "id": "R-G01",
+      "name": "Veteran Blood",
+      "cost": 1,
+      "prerequisites": "ROOT",
+      "effect": "Stat | +25% base HP for all hero classes."
+    },
+    {
+      "id": "R-G02",
+      "name": "Forged Arms",
+      "cost": 2,
+      "prerequisites": "R-G01",
+      "effect": "Stat | +25% base basic damage for all hero classes."
+    },
+    {
+      "id": "R-G03",
+      "name": "Battle Rhythm",
+      "cost": 2,
+      "prerequisites": "R-G02",
+      "effect": "Stat | +25% basic attack rate for all hero classes."
+    },
+    {
+      "id": "R-G04",
+      "name": "Long March",
+      "cost": 3,
+      "prerequisites": "R-G03",
+      "effect": "Stat | +25% base movement speed for all hero classes."
+    },
+    {
+      "id": "R-G06",
+      "name": "United Banner",
+      "cost": 4,
+      "prerequisites": "R-G04",
+      "effect": "Mechanic | When at least three distinct living deployable hero classes are present, all living deployable heroes gain +15% base basic damage while condition holds. No summons count; evaluate once, not per hero."
+    },
+    {
+      "id": "R-G07",
+      "name": "Hardened Company",
+      "cost": 4,
+      "prerequisites": "R-G06",
+      "effect": "Stat | +25% additional base HP for all hero classes."
+    },
+    {
+      "id": "R-G08",
+      "name": "Boss Readiness",
+      "cost": 5,
+      "prerequisites": "R-G07",
+      "effect": "Mechanic | At the start of the first boss phase in each attempt, grant every living deployable hero a 15%-max-HP shield for 5s. Once per attempt, no activation for each Legion boss."
+    },
+    {
+      "id": "R-G09",
+      "name": "Seasoned Army",
+      "cost": 6,
+      "prerequisites": "R-G08",
+      "effect": "Stat | +25% additional base basic damage for all hero classes."
+    },
+    {
+      "id": "R-M01",
+      "name": "Shop Expansion I",
+      "cost": 2,
+      "prerequisites": "ROOT",
+      "effect": "Capacity | +1 initial shop slot."
+    },
+    {
+      "id": "R-M02",
+      "name": "Second Look",
+      "cost": 2,
+      "prerequisites": "R-M01",
+      "effect": "Control | +1 free reroll per preparation, only unsold unreserved slots."
+    },
+    {
+      "id": "R-M04",
+      "name": "Haggler",
+      "cost": 4,
+      "prerequisites": "R-M02",
+      "effect": "Discount | Each completed reroll gives eligible newly rolled ordinary standard packs a +15 percentage-point chance of a 1-coin discount, capped at 45% this preparation; reset next attempt."
+    },
+    {
+      "id": "R-M05",
+      "name": "Fresh Delivery",
+      "cost": 5,
+      "prerequisites": "R-M04",
+      "effect": "Control | +1 free reroll per preparation, separate finite charge."
+    },
+    {
+      "id": "R-M06",
+      "name": "Paid Search",
+      "cost": 3,
+      "prerequisites": "R-M02",
+      "effect": "Control | After free charges are used, allow up to two paid rerolls per preparation at 1 coin each; no free stock restoration."
+    },
+    {
+      "id": "R-M08",
+      "name": "Marked Down",
+      "cost": 4,
+      "prerequisites": "R-M01",
+      "effect": "Discount | Eligible advanced products have a 20% chance of a 1-coin discount on creation; floor 1, not stackable with other discounts."
+    },
+    {
+      "id": "R-M09",
+      "name": "Bulk Bargain",
+      "cost": 5,
+      "prerequisites": "R-M08",
+      "effect": "Discount | One eligible booster box or mixed bundle per preparation may receive a guaranteed 1-coin discount on first eligible appearance; no stacking with other discounts."
+    },
+    {
+      "id": "R-M16",
+      "name": "Crossroads Trade",
+      "cost": 8,
+      "prerequisites": "R-M09",
+      "effect": "Product | Enable mixed product containing two standard packs of two different currently accessible tiers; proposed price sum of their ordinary pack prices−1, minimum 2."
+    },
+    {
+      "id": "R-M17",
+      "name": "Hidden Compartment",
+      "cost": 10,
+      "prerequisites": "R-M16",
+      "effect": "Bonus pack | Once per preparation, first purchased eligible non-Recruit standard pack has a 25% chance to include one bonus ordinary Recruit pack. Bonus does not consume stock or recursively grant another; original pack still draws exactly one hero."
+    },
+    {
+      "id": "R-M18",
+      "name": "Shop Expansion II",
+      "cost": 2,
+      "prerequisites": "R-M01",
+      "effect": "Capacity | +1 additional initial shop slot."
+    },
+    {
+      "id": "R-M19",
+      "name": "Curated Shelf",
+      "cost": 4,
+      "prerequisites": "R-M18",
+      "effect": "Control | Guarantee an additional initial advanced product slot, prioritising unlocked multi-hero products (double, triple, booster box, mixed); otherwise an eligible individual offer. Recruit, newest and commission anchors retain priority. No additional slots."
+    },
+    {
+      "id": "R-E01",
+      "name": "Small Treasury",
+      "cost": 1,
+      "prerequisites": "ROOT",
+      "effect": "Economy | +2 permanent maximum attempt coins."
+    },
+    {
+      "id": "R-E02",
+      "name": "Field Study",
+      "cost": 2,
+      "prerequisites": "R-E01",
+      "effect": "Economy | +25 percentage points ordinary base Renown income from qualifying scheduled kills, elite bonus and boss rewards; track fractional carry."
+    },
+    {
+      "id": "R-E03",
+      "name": "Prepared Notes",
+      "cost": 2,
+      "prerequisites": "R-E02",
+      "effect": "Economy | Begin each new voluntary prestige run with 2 ordinary Renown, once after reset; not every attempt."
+    },
+    {
+      "id": "R-E04",
+      "name": "Deep Treasury",
+      "cost": 3,
+      "prerequisites": "R-E01",
+      "effect": "Economy | +2 additional permanent maximum attempt coins."
+    },
+    {
+      "id": "R-E05",
+      "name": "Battle Scholar",
+      "cost": 4,
+      "prerequisites": "R-E02",
+      "effect": "Economy | +25 percentage points additional ordinary base Renown income; additive with Field Study."
+    },
+    {
+      "id": "R-E07",
+      "name": "Class Scholarship",
+      "cost": 4,
+      "prerequisites": "R-E03",
+      "effect": "Economy | +1 ordinary Renown on each newly completed class kill gate in current run; normal +2 coin-cap reward unchanged."
+    },
+    {
+      "id": "R-E09",
+      "name": "Royal Treasury",
+      "cost": 7,
+      "prerequisites": "R-E04",
+      "effect": "Economy | +2 additional permanent maximum attempt coins."
+    },
+    {
+      "id": "R-E10",
+      "name": "Legion Ledger",
+      "cost": 8,
+      "prerequisites": "R-E07",
+      "effect": "Economy | +1 ordinary Renown per legitimate faction boss defeated, in addition to its separately configured reward; no Shard multiplier or class credit."
+    },
+    {
+      "id": "R-E11",
+      "name": "Frugal Victory",
+      "cost": 10,
+      "prerequisites": "R-E09",
+      "effect": "Economy | On main-stage victory, award 1 ordinary Renown per two unused preparation coins, maximum 2 Renown. Snapshot remaining coins at combat start; no coin carry, no reward on failure."
+    },
+    {
+      "id": "R-T01",
+      "name": "Foundation",
+      "cost": 2,
+      "prerequisites": "R-G01",
+      "effect": "Stat | +25% tower base maximum HP."
+    },
+    {
+      "id": "R-T02",
+      "name": "Steel Bolt",
+      "cost": 3,
+      "prerequisites": "R-T01",
+      "effect": "Stat | +25% tower base projectile damage."
+    },
+    {
+      "id": "R-T03",
+      "name": "Quick Mechanism",
+      "cost": 5,
+      "prerequisites": "R-T02",
+      "effect": "Stat | +25% tower base firing rate, not cooldown subtraction."
+    },
+    {
+      "id": "R-T04",
+      "name": "Citadel",
+      "cost": 8,
+      "prerequisites": "R-T03",
+      "effect": "Stat | +50% additional tower base maximum HP."
+    }
+  ]
+}
