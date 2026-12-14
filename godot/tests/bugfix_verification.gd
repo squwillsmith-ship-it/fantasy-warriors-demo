@@ -121,6 +121,56 @@ func _run():
 	g.elapsed+=1.1
 	g._hit_hero(h,999.0,false,nearby)
 	check(not h.capture.is_empty() and int(h.capture.required)==20,"Second rescue threshold")
+	# Verify Soul Harvest goes to the actual beam killer, even when another necromancer is next in the rotation.
+	g.heroes.clear()
+	g.enemies.clear()
+	var base: Dictionary = g.progression.base(g,g.heroes_by_id.necromancer)
+	var necro_a = g._new_actor(base.duplicate(true),Vector2.ZERO)
+	var necro_b = g._new_actor(base.duplicate(true),Vector2(1,0))
+	g.heroes.append_array([necro_a,necro_b])
+	g.necro_round_robin = 0
+	var victim = g._spawn(false)
+	victim.hp = 0.0
+	victim.last_owner = necro_b.uid
+	victim.last_kind = "beam"
+	g._on_enemy_death(victim)
+	check(g.heroes.filter(func(unit): return unit.summon=="undead" and unit.owner==necro_b.uid).size()==2,"Soul Harvest credited to beam killer")
+	check(g.heroes.filter(func(unit): return unit.summon=="undead" and unit.owner==necro_a.uid).is_empty(),"No misdirected Soul Harvest")
+	# Reset transient control and delayed hits on boss rebirth.
+	g.enemies.clear()
+	g.stage = 10
+	var boss = g._spawn(true)
+	boss.hp = 0.0
+	boss.stun = 5.0
+	boss.priest_brand_until = g.elapsed+10.0
+	boss.weak_until = g.elapsed+10.0
+	g.pending_hits.append({"target":boss,"at":g.elapsed+1.0,"hero":"priest","damage":20.0,"owner":necro_a.uid})
+	necro_a.beam_target = boss.uid
+	necro_a.beam_time = 3.0
+	g._resolve_deaths()
+	check(boss.phase==2 and boss.hp>0 and not boss.has("stun") and not boss.has("priest_brand_until") and not boss.has("weak_until"),"Boss rebirth clears stale effects")
+	check(g.pending_hits.is_empty() and necro_a.beam_target==-1 and necro_a.beam_time==0.0,"Boss rebirth discards prior phase hits and beam ramp")
+	boss.hp = 0.0
+	g._resolve_deaths()
+	check(boss.phase==3 and boss.hp>0,"Final boss third phase")
+	# Isolated merchant soft-lock checks.
+	g._abandon()
+	g._start_or_continue()
+	g._toggle_test(false)
+	g.merchant_rules.roll([0],3,["R-M06"],2)
+	g.merchant_rules.stock.offers[1].anchor = ""
+	g.merchant_rules.stock.offers[1].list_price = 2
+	g.merchant_rules.stock.offers[2].list_price = 2
+	check(not g.merchant_rules.can_reroll(2,true) and g.merchant_rules.reroll(2,true)==-1,"Paid reroll cannot strand empty deployment")
+	check(g.merchant_rules.can_reroll(2,false),"Paid reroll allowed when unit already queued")
+	g.coins = 3
+	g.queue.clear()
+	g.black_market.reset()
+	g.black_market.active = true
+	g.black_market.offers = ["Royal Guard","Phoenix Feather","Golden Pack"]
+	check(not g.black_market.can_buy(g,0,0) and not g.black_market.can_buy(g,1,0),"Modifier purchases cannot consume final unit budget")
+	g.coins = 5
+	check(g.black_market.can_buy(g,0,0),"Modifier purchase allowed with affordable remaining unit")
 	g.queue_free()
 	await process_frame
 	cleanup()
