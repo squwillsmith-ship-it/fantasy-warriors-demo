@@ -4,6 +4,14 @@ const FIELD = Rect2(24, 108, 780, 520)
 const SCALE = 26.0
 const SAVE_PATH = "user://native_migration_v1.json"
 var catalog: Dictionary
+var progression = preload("res://scripts/progression_rules.gd").new()
+var gateways: Array = []
+var run_highest = 0
+var shards = 0.0
+var legacy_owned: Array = []
+var knowledge_remainder = 0
+var tree_list: VBoxContainer
+var tree_search: LineEdit
 var balance: Dictionary
 var merchant: Dictionary
 var merchant_rules = preload("res://scripts/merchant_rules.gd").new()
@@ -91,6 +99,7 @@ func _ready():
 	balance = catalog.balance
 	merchant = catalog.merchant
 	merchant_rules.setup(merchant,rng)
+	progression.setup(catalog)
 	for h in balance.heroes:
 		heroes_by_id[h.id] = h
 	_load_progress()
@@ -99,7 +108,7 @@ func _ready():
 
 func _build_ui():
 	var title = Label.new()
-	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.6"
+	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.7"
 	title.position = Vector2(24, 14)
 	title.add_theme_font_size_override("font_size", 25)
 	add_child(title)
@@ -139,7 +148,7 @@ func _build_ui():
 	start = _button(panel, "Start attempt", _start_or_continue)
 	pause_button = _button(panel, "Pause", _toggle_pause)
 	_button(panel, "Abandon attempt", _abandon)
-	_button(panel, "Browse imported upgrade catalogue", _show_tree)
+	_button(panel, "Skill tree / pack gates", _show_tree)
 	for id in NATIVE_UPGRADES:
 		var node = _skill_node(id)
 		var btn = _button(panel, str(node.name)+" ("+str(_cost(node))+" Renown)", _purchase.bind(id))
@@ -198,13 +207,23 @@ func _load_progress():
 		stage = clampi(int(saved.get("stage", 1)), 1, 10)
 		renown = maxi(0, int(saved.get("renown", 0)))
 		for id in saved.get("owned", []):
-			if id in NATIVE_UPGRADES and not id in owned:
+			if progression.nodes.has(id) and not str(id).begins_with("R-") and progression.supported(id) and not id in owned:
 				owned.append(id)
 		var counts = saved.get("class_kills", {})
 		if counts is Dictionary:
 			for id in heroes_by_id:
 				class_kills[id] = maxi(0,int(counts.get(id,0)))
 		campaign_complete = bool(saved.get("campaign_complete",false))
+		run_highest = clampi(int(saved.get("run_highest",10 if campaign_complete else stage-1)),0,10)
+		prestige = maxi(0,int(saved.get("prestige",0)))
+		shards = maxf(0.0,float(saved.get("shards",0)))
+		knowledge_remainder = clampi(int(saved.get("knowledge_remainder",0)),0,14)
+		for tier in saved.get("gateways",[]):
+			if int(tier) >= 2 and int(tier) <= 5 and not int(tier) in gateways:
+				gateways.append(int(tier))
+		for id in saved.get("legacy_owned",[]):
+			if str(id).begins_with("R-") and progression.nodes.has(id) and progression.supported(id) and not id in legacy_owned:
+				legacy_owned.append(id)
 		for i in range(5):
 			pity_ledger[i] = clampi(int(saved.get("pity",[0,0,0,0,0])[i]),0,7) if saved.get("pity",[]).size() == 5 else 0
 			pack_opens[i] = maxi(0,int(saved.get("pack_opens",[0,0,0,0,0])[i])) if saved.get("pack_opens",[]).size() == 5 else 0
@@ -218,7 +237,7 @@ func _save_progress():
 		return
 	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({"schema": 1, "stage": stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete,"attempted_stages":attempted_stages,"pity":pity_ledger,"pack_opens":pack_opens}))
+		file.store_string(JSON.stringify({"schema": 1, "stage": stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete,"attempted_stages":attempted_stages,"pity":pity_ledger,"pack_opens":pack_opens,"gateways":gateways,"run_highest":run_highest,"prestige":prestige,"shards":shards,"legacy_owned":legacy_owned,"knowledge_remainder":knowledge_remainder}))
 
 func _prepare():
 	mode = "prep"
@@ -266,8 +285,10 @@ func _black_preview_pressed():
 	_refresh()
 
 func _roll_shop():
-	var flags = owned.duplicate()
+	var flags = owned+legacy_owned
 	var tiers: Array = [0]
+	for tier in gateways:
+		tiers.append(int(tier)-1)
 	if sandbox and test_merchant:
 		tiers = [0,1,2,3,4]
 		for i in range(1,21):
@@ -338,43 +359,62 @@ func _skill_node(id: String) -> Dictionary:
 func _cost(node: Dictionary) -> int:
 	return int(balance.skill.ordinaryCosts.get(node.id,node.cost))
 
+func _active_upgrade_ids() -> Array:
+	var result = owned+legacy_owned
+	if sandbox:
+		for id in test_spell_nodes:
+			if not id in result:
+				result.append(id)
+	return result
+
+func _sum(kind: String,key = null) -> float:
+	return progression.sum(self,kind,key)
+
+func _can_edit_progress() -> bool:
+	return not sandbox and mode == "prep" and queue.is_empty()
+
 func _coin_cap() -> int:
-	var cap = int(balance.economy.startingCoinMax)
-	if "O-1-G3" in owned:
-		cap += 2
-	for id in class_kills:
-		if int(class_kills[id]) >= int(catalog.skills.gateGoals.get(id,999999)):
+	var cap = int(balance.economy.startingCoinMax)+int(_sum("coins"))
+	for id in progression.gates:
+		if progression.has(self,id):
 			cap += int(balance.economy.coinsPerClassGate)
-	return cap
+	return mini(40,cap)
 
 func _slot_cap() -> int:
-	var cap = int(balance.economy.startingShopSlots)
-	for id in ["O-1-G1","O-1-G2","O-1-G4"]:
-		if id in owned:
-			cap += 1
-	return cap
+	return int(balance.economy.startingShopSlots)+int(_sum("slots"))+int(_owns("R-M01"))+int(_owns("R-M18"))
 
 func _purchase(id: String):
-	if sandbox or mode != "prep" or campaign_complete or id in owned or not id in NATIVE_UPGRADES:
+	var reason = progression.check(self,id)
+	if reason != "":
+		last_message = reason
+		_refresh()
 		return
-	var node = _skill_node(id)
-	var cost = _cost(node)
-	if renown < cost or node.prerequisites != "T1-ROOT":
-		return
-	var old_coins = _coin_cap()
-	var old_slots = _slot_cap()
-	var old_tower = _tower_max()
-	renown -= cost
-	owned.append(id)
-	coins += _coin_cap()-old_coins
-	if _slot_cap() > old_slots:
-		merchant_rules.expand(_slot_cap())
-		_rebuild_shop()
-	merchant_rules.stock.flags = owned.duplicate()
-	tower_hp += _tower_max()-old_tower
+	var cost = progression.cost(self,id)
+	if id.begins_with("R-"):
+		shards -= cost
+		legacy_owned.append(id)
+	else:
+		renown -= cost
+		owned.append(id)
+	coins = _coin_cap()
+	tower_hp = _tower_max()
+	_roll_shop()
 	_save_progress()
-	last_message = "Unlocked "+str(node.name)
+	last_message = "Unlocked "+str(progression.nodes[id].name)
 	_refresh()
+	_refresh_tree()
+
+func _open_gateway(tier: int):
+	if not progression.can_gateway(self,tier):
+		return
+	renown -= progression.gateway_cost(self,tier)
+	gateways.append(tier+1)
+	coins = _coin_cap()
+	_roll_shop()
+	_save_progress()
+	last_message = "Unlocked "+str(merchant.packs[tier].name)+" Pack"
+	_refresh()
+	_refresh_tree()
 
 func _toggle_test(on: bool):
 	if mode != "prep":
@@ -392,7 +432,7 @@ func _toggle_test(on: bool):
 	_prepare()
 
 func _owns(id: String) -> bool:
-	return id in owned or (sandbox and id in test_spell_nodes)
+	return id in owned or id in legacy_owned or (sandbox and id in test_spell_nodes)
 
 func _toggle_test_magic(on: bool):
 	if mode != "prep":
@@ -422,10 +462,10 @@ func _spell_pressed(key: String):
 	_refresh()
 
 func _tower_max() -> float:
-	return float(balance.economy.startingTowerHP)*(1.0+(0.35 if _owns("O-TW02") else 0.0)+(0.40 if _owns("O-TW05") else 0.0)+(0.50 if _owns("O-TW09") else 0.0))
+	return float(balance.economy.startingTowerHP)*(1.0+_sum("towerHP"))
 
 func _tower_tuning() -> Dictionary:
-	return {"damage":float(balance.towerFire.damage)+(1.0 if _owns("O-TW01") else 0.0)+(2.0 if _owns("O-TW07") else 0.0),"cooldown":float(balance.towerFire.cooldownSeconds)/(1.25 if _owns("O-TW03") else 1.0),"pierce":1 if _owns("O-TW04") else 0,"splash":0.4 if _owns("O-TW06") else 0.0,"twin":0.6 if _owns("O-TW08") else 0.0,"overload":_owns("O-TW10")}
+	return {"damage":float(balance.towerFire.damage)*(1.0+_sum("towerDamage"))+_sum("towerFlat"),"cooldown":float(balance.towerFire.cooldownSeconds)/(1.0+_sum("towerRate")),"pierce":int(_sum("pierce")),"splash":_sum("splash"),"twin":_sum("twin"),"overload":_sum("overload") > 0}
 
 func _test_stage_changed(index: int):
 	if sandbox and mode == "prep":
@@ -466,7 +506,7 @@ func _start_or_continue():
 		_save_progress()
 	for i in range(deployed.size()):
 		var id = _draw_pack() if deployed[i] == "pack" else deployed[i]
-		var base: Dictionary = heroes_by_id[id]
+		var base: Dictionary = progression.base(self,heroes_by_id[id])
 		var angle = TAU * float(i) / float(deployed.size())
 		heroes.append(_new_actor(base,Vector2.from_angle(angle)*2.0))
 	var protected = test_protected if sandbox else not stage in attempted_stages
@@ -485,6 +525,12 @@ func _start_or_continue():
 
 func _new_actor(base: Dictionary, p: Vector2) -> Dictionary:
 	var actor = {"base":base,"p":p,"hp":float(base.hp),"cd":0.0,"charge":0.0,"uid":next_uid,"combo":0,"shield":0.0,"shield_until":0.0,"frenzy_until":0.0,"invisible_until":0.0,"blessing_until":0.0,"sanctuary_until":0.0,"sanctuary_tick":0.0,"bear_until":0.0,"beam_target":-1,"beam_time":0.0,"beam_clock":0.0,"summon":"","expires":INF}
+	if balance.abilities.has(base.id):
+		var spec: Dictionary = progression.special(self,base.id)
+		if spec.trigger == "autoCharge":
+			actor.charge = float(spec.get("chargeSeconds",balance.combat.specialChargeSeconds))*minf(1.0,1.0 if _owns("O-5-G5") else _sum("chargeStart"))
+		actor.shield = float(base.hp)*_sum("startShield")
+		actor.shield_until = INF if actor.shield > 0 else 0.0
 	next_uid += 1
 	return actor
 
@@ -492,7 +538,7 @@ func _spawn_summon(owner: Dictionary, kind: String, p: Vector2, cap: int) -> Dic
 	var active = heroes.filter(func(h): return h.hp > 0 and h.summon == kind and h.get("owner",-1) == owner.uid)
 	if active.size() >= cap:
 		active[0].hp = 0.0
-	var spec: Dictionary = balance.abilities[owner.base.id]
+	var spec: Dictionary = progression.special(self,owner.base.id)
 	var base: Dictionary = balance.summons[kind].duplicate(true)
 	var lifetime = 0.0
 	if kind == "hound":
@@ -505,6 +551,8 @@ func _spawn_summon(owner: Dictionary, kind: String, p: Vector2, cap: int) -> Dic
 		base.hp = spec.undeadHealth
 		base.damage = spec.undeadDamage
 		lifetime = float(spec.undeadLifetimeSeconds)
+	base.hp = float(base.hp)*(1.0+_sum("summonAll")+_sum("summonHP",kind))
+	base.damage = float(base.damage)*(1.0+_sum("summonAll")+_sum("summonDamage",kind))
 	var summon = _new_actor(base,p)
 	summon.summon = kind
 	summon.owner = owner.uid
@@ -647,6 +695,8 @@ func _damage(e: Dictionary, amount: float, hero_id: String):
 	if int(e.get("stage",0)) == 10 and not e.boss and not e.get("elite",false) and not e.get("generated",false):
 		var nearby = enemies.filter(func(a): return a != e and a.hp > 0 and int(a.get("stage",0)) == 10 and not a.boss and not a.get("elite",false) and not a.get("generated",false) and Vector2(a.p).distance_to(e.p) <= 1.7)
 		amount *= 1.0-minf(0.4,0.1*nearby.size())
+	if e.boss and hero_id != "" and _owns("O-5-G2"):
+		amount *= 1.25
 	e.hp -= amount
 	e.last_hero = hero_id
 
@@ -662,9 +712,9 @@ func _hero_special(h: Dictionary, delta: float):
 	var id: String = h.base.id
 	if not balance.abilities.has(id) or balance.abilities[id].trigger != "autoCharge":
 		return
-	var spec: Dictionary = balance.abilities[id]
+	var spec: Dictionary = progression.special(self,id)
 	var limit = float(spec.get("chargeSeconds",balance.combat.specialChargeSeconds))
-	h.charge = minf(limit,h.charge+delta)
+	h.charge = minf(limit,h.charge+delta*(1.0+_sum("chargeRate",id)))
 	if h.charge < limit:
 		return
 	var target = _nearest(h.p,enemies,maxf(float(balance.combat.acquisitionRange),maxf(float(h.base.range),5.0)))
@@ -676,6 +726,10 @@ func _hero_special(h: Dictionary, delta: float):
 				return
 			for e in _nearby(h.p,float(spec.bashRadius)):
 				e.stun = minf(0.5,float(spec.bashStunSeconds)) if e.boss else float(spec.bashStunSeconds)
+				if _owns("O-1-K-B3"):
+					_damage(e,float(h.base.damage)*0.5,id)
+			if _owns("O-1-K-B5"):
+				h.bash_strikes = 2
 		"archer":
 			var nearby = _nearby(target.p,float(spec.volleyRadius))
 			for i in range(mini(nearby.size(),int(spec.volleyArrowCount))):
@@ -706,7 +760,9 @@ func _hero_special(h: Dictionary, delta: float):
 			if allies.is_empty():
 				return
 			for ally in allies:
-				var shield = float(ally.base.hp)*0.20
+				var shield = float(ally.base.hp)*0.20*(1.35 if _owns("O-3-P-B2") else 1.0)
+				if _owns("O-3-P-B3"):
+					_heal(ally,float(ally.base.hp)*0.075)
 				if shield >= float(ally.shield):
 					ally.shield = shield
 					ally.shield_until = elapsed+float(spec.shieldDurationSeconds)
@@ -732,10 +788,11 @@ func _hero_special(h: Dictionary, delta: float):
 			h.bear_until = elapsed+float(spec.bearFormDurationSeconds)
 		"warlock":
 			var before = float(target.hp)
-			_damage(target,float(spec.siphonDamage),id)
+			_damage(target,float(spec.siphonDamage)*(1.5 if _owns("O-4-W-B2") else 1.0),id)
 			_heal(h,maxf(0.0,before-maxf(0.0,float(target.hp)))*0.5)
 		"beastmaster":
-			_spawn_summon(h,"hound",Vector2(h.p)+Vector2(0.65,0.4),int(spec.maximumActiveHounds))
+			for i in range(2 if _owns("O-5-BM-B5") else 1):
+				_spawn_summon(h,"hound",Vector2(h.p)+Vector2(0.65,0.4+i*0.15),int(spec.maximumActiveHounds)+(2 if _owns("O-5-BM-B5") else 0))
 		"dragonkin":
 			var direction = (Vector2(target.p)-Vector2(h.p)).normalized()
 			var count = 0
@@ -756,19 +813,26 @@ func _allies_near(origin: Vector2, radius: float) -> Array:
 
 func _heal(h: Dictionary, amount: float):
 	if h.hp > 0:
-		h.hp = minf(float(h.base.hp),float(h.hp)+maxf(0.0,amount))
+		h.hp = minf(float(h.base.hp),float(h.hp)+maxf(0.0,amount)*(1.25 if _owns("O-3-G2") and h.summon == "" else 1.0))
 
 func _hit_hero(h: Dictionary, amount: float, linked: bool = false, source: Dictionary = {}):
 	if h.hp <= 0 or amount <= 0 or float(h.get("rescue_until",0.0)) > elapsed:
 		return
 	if h.base.id == "druid" and float(h.bear_until) > elapsed:
-		amount *= 0.85
+		amount *= 0.60 if _owns("O-4-D-B5") else 0.85
+	if h.base.id == "dragonkin" and _owns("O-5-DR-A4"):
+		amount *= 0.8
+	if float(h.get("resolve_until",0.0)) > elapsed:
+		amount *= 0.75
 	if float(h.shield_until) <= elapsed:
 		h.shield = 0.0
 	var absorbed = minf(float(h.shield),amount)
 	h.shield -= absorbed
 	var before = float(h.hp)
 	h.hp = maxf(0.0,before-amount+absorbed)
+	if h.hp > 0 and h.hp < float(h.base.hp)*0.25 and not h.get("resolve_used",false) and h.summon == "" and _owns("O-5-G4"):
+		h.resolve_used = true
+		h.resolve_until = elapsed+5.0
 	if h.hp <= 0:
 		actions.down(self,h,source)
 	if not linked:
@@ -831,7 +895,7 @@ func _beam(h: Dictionary, target: Dictionary, delta: float):
 		h.beam_target = target.uid
 		h.beam_time = 0.0
 		h.beam_clock = 0.0
-	var spec: Dictionary = balance.abilities.necromancer
+	var spec: Dictionary = progression.special(self,"necromancer")
 	h.beam_time += delta
 	h.beam_clock += delta
 	var interval = float(spec.beamTickSeconds)
@@ -861,7 +925,9 @@ func _on_enemy_death(e: Dictionary):
 		return
 	var owner: Dictionary = necros[necro_round_robin%necros.size()]
 	necro_round_robin = (necro_round_robin+1)%necros.size()
-	_spawn_summon(owner,"undead",e.p,6)
+	var undead = _spawn_summon(owner,"undead",e.p,9 if _owns("O-5-NE-B5") else 6)
+	if _owns("O-5-NE-B5"):
+		undead.base.speed *= 1.25
 
 func _slow_at(p: Vector2) -> float:
 	var mult = 1.0
@@ -875,22 +941,39 @@ func _bleed(target: Dictionary, h: Dictionary):
 		return
 	var effects: Array = target.get("bleeds",[])
 	effects = effects.filter(func(b): return b.owner != h.uid)
-	effects.append({"owner":h.uid,"left":3.0,"clock":0.0,"damage":float(h.base.damage)*0.25/6.0})
+	effects.append({"owner":h.uid,"left":3.0,"clock":0.0,"damage":float(h.base.damage)*0.25/6.0*(1.5 if _owns("O-2-H-A2") else 1.0)})
 	target.bleeds = effects
 
 func _basic_attack(h: Dictionary, target: Dictionary):
 	var id: String = h.base.id
 	var damage = float(h.base.damage)
+	if h.summon == "":
+		var bonus = 0.0
+		if _owns("O-2-G3") and not h.get("first_basic_used",false):
+			h.first_basic_used = true
+			bonus += 0.5
+		if target.hp < float(target.get("max_hp",target.hp))*0.25:
+			bonus += _sum("lowEnemy",id)
+		if float(h.invisible_until) > elapsed:
+			bonus += _sum("smokeDamage",id)
+		if target.boss or target.get("elite",false):
+			bonus += _sum("eliteBoss",id)
+		damage *= 1.0+bonus
 	if float(h.blessing_until) > elapsed:
-		damage *= 1.0+float(balance.abilities.priest.blessingDamageBonus)
+		damage *= 1.0+float(progression.special(self,"priest").blessingDamageBonus)
 	if h.summon != "":
 		_damage(target,damage,h.owner_hero)
 		h.cd = 1.0/maxf(0.01,float(h.base.speed))
 		return
 	match id:
+		"knight":
+			if int(h.get("bash_strikes",0)) > 0:
+				damage *= 1.5
+				h.bash_strikes -= 1
+			_damage(target,damage,id)
 		"mage":
 			_damage(target,damage,id)
-			var nearby = _nearby(target.p,1.05).filter(func(e): return e != target)
+			var nearby = _nearby(target.p,1.05*(1.4 if _owns("O-1-MG-A3") else 1.0)).filter(func(e): return e != target)
 			for i in range(mini(4,nearby.size())):
 				_damage(nearby[i],float(h.base.damage)*0.60,id)
 		"hunter":
@@ -931,7 +1014,7 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 				_damage(nearby[i],damage*0.6,id)
 		"druid":
 			if float(h.bear_until) > elapsed:
-				_damage(target,damage,id)
+				_damage(target,damage*(1.0+_sum("bearDamage",id)),id)
 			else:
 				var end = Vector2(h.p)+(Vector2(target.p)-Vector2(h.p)).normalized()*float(h.base.range)
 				_damage(target,damage,id)
@@ -965,7 +1048,7 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 	if id == "druid" and float(h.bear_until) > elapsed:
 		rate *= 0.8/0.65
 	if id == "barbarian" and float(h.frenzy_until) > elapsed:
-		rate *= float(balance.abilities.barbarian.frenzyAttackSpeedMultiplier)
+		rate *= float(progression.special(self,"barbarian").frenzyAttackSpeedMultiplier)
 	h.cd = 1.0/maxf(0.01,rate)
 
 func _step_effects(delta: float):
@@ -995,7 +1078,7 @@ func _step_effects(delta: float):
 	hazards = hazards.filter(func(z): return float(z.left) > 0.000001)
 	traps = traps.filter(func(t): return float(t.until) > elapsed)
 	# Sanctuary follows its living owner, and overlapping healing never stacks.
-	var spec: Dictionary = balance.abilities.nun
+	var spec: Dictionary = progression.special(self,"nun")
 	var heals: Dictionary = {}
 	var tick = float(spec.sanctuaryTickIntervalSeconds)
 	for h in heroes:
@@ -1140,6 +1223,12 @@ func _resolve_deaths():
 				class_kills[id] = int(class_kills.get(id,0))+1
 			var multiplier = int(balance.economy.renownBossMultiplier) if e.boss else (int(balance.economy.get("renownEliteMultiplier",2)) if e.get("elite",false) else 1)
 			_reward(int(balance.economy.renownByStage[stage-1])*multiplier)
+			if not sandbox and not e.boss and _owns("O-4-G4"):
+				knowledge_remainder += 1
+				if knowledge_remainder >= 15:
+					knowledge_remainder -= 15
+					_reward(5)
+				_save_progress()
 		enemies.erase(e)
 
 func _physics_process(delta):
@@ -1235,7 +1324,7 @@ func _physics_process(delta):
 			if e.cd <= 0.0:
 				if e.get("ethereal",false):
 					e.vulnerable_until = elapsed+1.05
-				var amount = float(e.damage)*(0.85 if float(e.get("weak_until",0.0)) > elapsed else 1.0)*(1.5 if float(e.get("ritual_until",0.0)) > elapsed else 1.0)
+				var amount = float(e.damage)*((0.775 if _owns("O-4-S-A4") else 0.85) if float(e.get("weak_until",0.0)) > elapsed else 1.0)*(1.5 if float(e.get("ritual_until",0.0)) > elapsed else 1.0)
 				if target.is_empty():
 					tower_hp = maxf(0.0,tower_hp-amount)
 				elif not totem.is_empty():
@@ -1310,8 +1399,10 @@ func _finish(won: bool):
 	paused = false
 	var minimum = int(balance.economy.renownByStage[stage-1])*int(balance.economy.renownMinimumMultiplier)
 	_reward(maxi(0,minimum-earned))
-	if won and stage == 10 and not sandbox:
-		campaign_complete = true
+	if won and not sandbox:
+		run_highest = maxi(run_highest,stage)
+		if stage == 10:
+			campaign_complete = true
 		_save_progress()
 	last_message = ("Stage cleared." if won else "Attempt ended.")+"  Earned "+str(earned)+" Renown"+(" (test only)." if sandbox else ".")
 	_refresh()
@@ -1358,7 +1449,7 @@ func _refresh():
 	black_preview_label.text = "BLACK MARKET — preview only\n"+"\n".join(PackedStringArray(black_market.offers))+"\nPrices and purchases pending."
 	for id in upgrade_buttons:
 		var node = _skill_node(id)
-		upgrade_buttons[id].disabled = sandbox or campaign_complete or mode != "prep" or id in owned or renown < _cost(node)
+		upgrade_buttons[id].disabled = progression.check(self,id) != ""
 	start.disabled = mode == "battle" or (mode == "prep" and (queue.is_empty() or black_market.active or (campaign_complete and not sandbox)))
 	start.text = "Continue" if mode == "won" or mode == "lost" else "Start attempt"
 	pause_button.disabled = mode != "battle"
@@ -1427,22 +1518,55 @@ func _draw_health(p: Vector2, fraction: float, width: float):
 	draw_rect(Rect2(p+Vector2(-width,-19),Vector2(width*2*clampf(fraction,0,1),4)),Color("#9be5a0"))
 
 func _show_tree():
-	if is_instance_valid(tree_panel):
-		tree_panel.popup_centered()
-		return
-	tree_panel = Window.new()
-	tree_panel.title = "Imported skill catalogue — six initial shop / tower nodes implemented"
-	tree_panel.size = Vector2i(850,620)
-	tree_panel.close_requested.connect(tree_panel.hide)
-	add_child(tree_panel)
-	var list = RichTextLabel.new()
-	list.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	list.fit_content = false
-	tree_panel.add_child(list)
-	var lines: PackedStringArray = []
-	for section in ["ordinary","legacy"]:
-		lines.append(section.to_upper()+" ("+str(catalog.skills[section].size())+")")
-		for n in catalog.skills[section]:
-			lines.append("%s | %s | Cost %s\n%s\nRequires: %s\n" % [n.id,n.name,str(n.cost),n.effect,str(n.prerequisites)])
-	list.text = "\n".join(lines)
+	if not is_instance_valid(tree_panel):
+		tree_panel = Window.new()
+		tree_panel.title = "Skill tree — audit catalogue"
+		tree_panel.size = Vector2i(850,620)
+		tree_panel.close_requested.connect(tree_panel.hide)
+		add_child(tree_panel)
+		var layout = VBoxContainer.new()
+		layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tree_panel.add_child(layout)
+		tree_search = LineEdit.new()
+		tree_search.placeholder_text = "Filter by hero, node name or ID"
+		tree_search.text_changed.connect(func(_value): _refresh_tree())
+		layout.add_child(tree_search)
+		var scroll = ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		layout.add_child(scroll)
+		tree_list = VBoxContainer.new()
+		tree_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(tree_list)
+	_refresh_tree()
 	tree_panel.popup_centered()
+
+func _refresh_tree():
+	if not is_instance_valid(tree_list):
+		return
+	for child in tree_list.get_children():
+		tree_list.remove_child(child)
+		child.queue_free()
+	var query = tree_search.text.to_lower()
+	var info = Label.new()
+	info.text = "Renown %d   |   Shards %.2f   |   Prestige %d"%[renown,shards,prestige]
+	tree_list.add_child(info)
+	for tier in range(1,5):
+		var btn = _button(tree_list,"Open "+str(merchant.packs[tier].name)+" · "+str(progression.gateway_cost(self,tier))+" Renown · Stage "+str(progression.gateway_stages[tier-1])+" clear",_open_gateway.bind(tier))
+		btn.disabled = not progression.can_gateway(self,tier)
+	for id in progression.gates:
+		var gate: Dictionary = progression.gates[id]
+		var line = str(gate.hero).capitalize()+" kill challenge: %d / %d"%[int(class_kills.get(gate.hero,0)),gate.goal]
+		if query == "" or query in line.to_lower() or query in id.to_lower():
+			var lbl = Label.new()
+			lbl.text = line+(" · complete (+2 coins)" if progression.has(self,id) else "")
+			tree_list.add_child(lbl)
+	for id in progression.nodes:
+		var n: Dictionary = progression.nodes[id]
+		if query != "" and not query in (str(n.name)+" "+str(n.id)+" "+str(n.effect)).to_lower():
+			continue
+		var reason = progression.check(self,id)
+		var text = "%s · %s %d\n%s\n%s"%[n.name,"Shards" if id.begins_with("R-") else "Renown",progression.cost(self,id),n.effect,reason if reason != "" else "Available"]
+		var btn = _button(tree_list,text,_purchase.bind(id))
+		btn.disabled = reason != ""
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn.custom_minimum_size.y = 70
