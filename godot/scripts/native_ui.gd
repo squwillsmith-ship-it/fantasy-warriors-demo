@@ -33,6 +33,8 @@ var title_label: Label
 var wave_label: Label
 var wave_bar: ProgressBar
 var hero_status: Label
+var hero_portrait_list: VBoxContainer
+var portrait_rows: Dictionary = {}
 var tree_category = 0
 var tree_hero = 0
 var tree_selected = ""
@@ -142,6 +144,9 @@ func build(game):
 	right_battle = rail.get_node("Battle")
 	label(right_battle,"SPELLS",17,GOLD)
 	hero_status = label(right_battle,"",14)
+	hero_portrait_list = VBoxContainer.new()
+	hero_portrait_list.add_theme_constant_override("separation",3)
+	right_battle.add_child(hero_portrait_list)
 	right_lab = rail.get_node("Developer")
 	label(right_lab,"ISOLATED DEVELOPER LAB",16,GOLD)
 	button(right_lab,"Enable all registered upgrades",enable_test)
@@ -584,6 +589,7 @@ func refresh():
 		refresh_battle_hud()
 	else:
 		hero_status.text = "Equip available spells before battle."
+		clear_portrait_rows()
 		var key = str([page,g.world.stage,g.world.mode,g.world.coins,g.world.owned,g.world.legacy_owned,g.world.discovered_heroes,g.world.owned_skins,g.world.renown,g.world.shards,g.world.queue,g.world.merchant_rules.stock.get("offers",[]),g.world.black_market.active,g.world.run_kills,g.world.class_kills,g.world.prestige,g.world.test_spell_nodes.size()])
 		if key!=last_key:
 			last_key = key
@@ -602,6 +608,66 @@ func refresh_battle_hud():
 	for e in g.world.enemies:
 		if e.boss and e.hp>0:
 			hero_status.text += "\nBOSS · %d / %d HP"%[ceil(e.hp),ceil(e.max_hp)]
+	refresh_portraits()
+
+func clear_portrait_rows():
+	if is_instance_valid(hero_portrait_list):
+		clear(hero_portrait_list)
+	portrait_rows.clear()
+
+func rescue_portrait(uid: int):
 	for h in g.world.heroes:
-		if h.summon=="" and (h.hp>0 or not ActorFields.read_field(h,"capture",{}).is_empty()):
-			hero_status.text += "\n"+str(h.base.name)+" · "+("%d HP"%ceil(h.hp) if h.hp>0 else "CAPTURED")
+		if h.uid==uid and not h.capture.is_empty():
+			if g.world.actions.press(g.world,h):
+				g._refresh()
+			return
+
+func refresh_portraits():
+	var alive: Dictionary = {}
+	for h in g.world.heroes:
+		if h.summon!="":
+			continue
+		var captured: bool = not h.capture.is_empty()
+		if h.hp<=0 and not captured:
+			continue
+		alive[h.uid] = true
+		if not portrait_rows.has(h.uid):
+			var panel = PanelContainer.new()
+			panel.add_theme_stylebox_override("panel",style(Color("#212632"),Color("#515260")))
+			hero_portrait_list.add_child(panel)
+			var row = HBoxContainer.new()
+			panel.add_child(row)
+			var pic = TextureRect.new()
+			pic.custom_minimum_size = Vector2(40,48)
+			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			row.add_child(pic)
+			var details = VBoxContainer.new()
+			details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(details)
+			var name = label(details,str(h.base.name),13,GOLD)
+			var health = ProgressBar.new()
+			health.custom_minimum_size.y = 7
+			health.show_percentage = false
+			health.max_value = 1.0
+			details.add_child(health)
+			var state = label(details,"",12)
+			var rescue = button(row,"Rescue",rescue_portrait.bind(h.uid))
+			rescue.custom_minimum_size = Vector2(56,34)
+			rescue.add_theme_font_size_override("font_size",12)
+			portrait_rows[h.uid] = {"panel":panel,"pic":pic,"health":health,"state":state,"rescue":rescue}
+		var record: Dictionary = portrait_rows[h.uid]
+		var hp: float = clampf(float(h.hp)/maxf(0.01,float(h.base.hp)),0.0,1.0)
+		var frame: int = 9+int(g.world.elapsed*6.0)%2 if captured else (11 if h.rescue_until>g.world.elapsed else int(g.world.elapsed*3.0+h.uid)%2)
+		if not captured and hp<0.25 and h.rescue_until<=g.world.elapsed:
+			frame = 6
+		record.pic.texture = g.native_art.sprite(str(h.base.id),frame,g.native_art.skin_rank(str(h.base.get("skin",""))))
+		record.pic.modulate = Color("#d48e8e") if hp<0.25 and not captured else (Color("#e4cba2") if hp<0.5 and not captured else Color.WHITE)
+		record.health.value = hp
+		record.state.text = ("%d/%d rescue"%[int(h.capture.progress),int(h.capture.required)]) if captured else ("%d HP"%ceil(h.hp))
+		record.rescue.visible = captured
+		record.rescue.disabled = g.world.paused or (captured and int(h.capture.required)==0)
+	for uid in portrait_rows.keys():
+		if not alive.has(uid):
+			portrait_rows[uid].panel.queue_free()
+			portrait_rows.erase(uid)
