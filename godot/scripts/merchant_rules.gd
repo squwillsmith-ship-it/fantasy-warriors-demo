@@ -1,7 +1,7 @@
 extends RefCounted
 # Audit merchant rules. Randomness is injected through the game's RNG.
-const WEIGHTS = {"standard":40,"individual":22,"double":7,"triple":4,"box":15,"golden":7,"mixed":5}
-const UNLOCK = {"individual":"R-M10","double":"R-M12","triple":"R-M13","box":"R-M14","golden":"R-M15","mixed":"R-M16"}
+const WEIGHTS = {"standard":47,"individual":22,"double":7,"triple":4,"box":15,"mixed":5}
+const UNLOCK = {"double":"D-T4-3","triple":"D-T4-3","box":"D-T2-4","mixed":"R-M16"}
 const OFFSETS = {"Common":-1,"Uncommon":0,"Rare":0,"Epic":1,"Legendary":2}
 var data: Dictionary
 var rng: RandomNumberGenerator
@@ -25,15 +25,24 @@ func pick(items: Array,weights: Array):
 			return items[i]
 	return items.back()
 
+func eligible_tiers(kind: String) -> Array:
+	if kind == "standard":
+		return stock.tiers.duplicate()
+	if kind == "golden" or (kind != "individual" and (not UNLOCK.has(kind) or not UNLOCK[kind] in stock.flags)):
+		return []
+	if kind == "mixed":
+		return stock.tiers.duplicate() if stock.tiers.size() >= 2 else []
+	return stock.tiers.filter(func(t): return ("D-T%d-2"%(int(t)+1)) in stock.flags)
+
 func allowed(kind: String) -> bool:
-	return kind == "standard" or (UNLOCK.has(kind) and UNLOCK[kind] in stock.flags and (kind != "mixed" or stock.tiers.size() >= 2))
+	return not eligible_tiers(kind).is_empty()
 
 func individual_price(id: String) -> int:
 	var h: Dictionary = hero[id]
 	return maxi(1,int(data.packs[int(h.pack)].price)+int(OFFSETS[h.rarity]))
 
 func offer(kind: String,tier: int,forced: String = "") -> Dictionary:
-	if not allowed(kind) or not tier in stock.tiers:
+	if not tier in eligible_tiers(kind):
 		return {}
 	var p: Dictionary = data.packs[tier]
 	var id = ""
@@ -49,7 +58,7 @@ func offer(kind: String,tier: int,forced: String = "") -> Dictionary:
 		"individual": cost = individual_price(id)
 		"double": cost = maxi(2,2*individual_price(id)-1)
 		"triple": cost = maxi(3,3*individual_price(id)-1)
-		"box": cost = 3*int(p.price)-1
+		"box": cost = int(ceil(float(p.price)*2.5))
 		"golden": cost = 3*int(p.price)
 		"mixed": cost += int(data.packs[other].price)-1
 	return {"type":kind,"pack":tier,"other":other,"hero":id,"qty":qty,"list_price":cost,"discount":0,"sold":false,"anchor":"","reserved":false,"order":0}
@@ -81,8 +90,10 @@ func random_offer(advanced: bool = false) -> Dictionary:
 		weights = [1]
 	if "standard" in cats:
 		weights[cats.find("standard")] += transfer
-	var tier = pick(stock.tiers,stock.tiers.map(func(t): return t+1))
-	return offer(pick(cats,weights),tier)
+	var kind = pick(cats,weights)
+	var eligible = eligible_tiers(kind)
+	var tier = pick(eligible,eligible.map(func(t): return t+1))
+	return offer(kind,tier)
 
 func discount(o: Dictionary):
 	if o.type == "standard" and "R-M04" in stock.flags and rng.randf() < minf(0.45,0.15*stock.rerolls):
@@ -104,7 +115,7 @@ func roll(tiers: Array,slots: int,flags: Array,coins: int,commission: String = "
 		if int(tier) >= 0 and int(tier) < data.packs.size() and not int(tier) in eligible:
 			eligible.append(int(tier))
 	eligible.sort()
-	stock = {"tiers":eligible,"flags":flags.duplicate(),"capacity":maxi(1,slots),"offers":[],"first_discount":"R-M07" in flags or "O-2-G5" in flags,"first_used":false,"bulk_used":false,"rerolls":0,"free":int("R-M02" in flags)+int("R-M05" in flags),"paid":2 if "R-M06" in flags else 0,"serial":0}
+	stock = {"tiers":eligible,"flags":flags.duplicate(),"capacity":maxi(1,slots),"offers":[],"first_discount":"D-T4-4" in flags,"first_used":false,"bulk_used":false,"rerolls":0,"free":int("D-T1-4" in flags)+int("R-M02" in flags)+int("R-M05" in flags),"paid":2 if "R-M06" in flags else 0,"serial":0}
 	var opening = 0
 	if slots == 1:
 		for tier in eligible:
@@ -113,17 +124,17 @@ func roll(tiers: Array,slots: int,flags: Array,coins: int,commission: String = "
 	put(offer("standard",opening),"single" if slots == 1 else "recruit")
 	if eligible.size() > 1:
 		put(offer("standard",eligible.back()),"newest")
-	if "R-M20" in flags and hero.has(commission) and int(hero[commission].pack) in eligible:
+	if "D-T5-3" in flags and hero.has(commission) and int(hero[commission].pack) in eligible_tiers("individual"):
 		put(offer("individual",int(hero[commission].pack),commission),"commission")
-	if "R-M11" in flags and not stock.offers.any(func(o): return o.type == "individual"):
-		put(offer("individual",pick(eligible,eligible.map(func(t): return t+1))),"contract")
 	if "R-M19" in flags:
-		var bulk = ["double","triple","box","golden","mixed"].filter(func(k): return allowed(k))
+		var bulk = ["double","triple","box","mixed"].filter(func(k): return allowed(k))
 		if not bulk.is_empty():
-			put(offer(pick(bulk,bulk.map(func(k): return WEIGHTS[k])),pick(eligible,eligible.map(func(t): return t+1))),"curated")
+			var kind = pick(bulk,bulk.map(func(k): return WEIGHTS[k]))
+			var tiers_for_kind = eligible_tiers(kind)
+			put(offer(kind,pick(tiers_for_kind,tiers_for_kind.map(func(t): return t+1))),"curated")
 		elif allowed("individual"):
 			put(random_offer(true),"curated")
-	if not stock.offers.any(func(o): return o.type != "standard") and UNLOCK.keys().any(func(k): return allowed(k)):
+	if not stock.offers.any(func(o): return o.type != "standard") and ["individual","double","triple","box","mixed"].any(func(k): return allowed(k)):
 		put(random_offer(true),"advanced")
 	while stock.offers.size() < slots:
 		stock.offers.append(random_offer())
@@ -171,7 +182,7 @@ func reroll(coins: int) -> int:
 	return coins
 
 func reserve(i: int) -> bool:
-	if not "R-M03" in stock.flags or i < 0 or i >= stock.offers.size():
+	if not "D-T2-3" in stock.flags or i < 0 or i >= stock.offers.size():
 		return false
 	var o: Dictionary = stock.offers[i]
 	if o.sold or o.anchor != "":
