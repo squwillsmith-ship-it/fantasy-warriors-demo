@@ -1,6 +1,7 @@
 extends RefCounted
 # Presentation-only pixel assets. Atlas cells are integer-aligned and cached.
 const ActorFields = preload("res://core/entities/actor_state.gd")
+const UPGRADE_ATLAS = preload("res://art/upgrade_atlas.svg")
 const VARIANT_ATLAS = preload("res://art/variant_atlas.svg")
 const MENU_ATLAS = preload("res://art/menu_atlas.svg")
 const TOWER_ATLAS = preload("res://art/tower_atlas.svg")
@@ -24,6 +25,7 @@ var creature_frames: Array = []
 var terrain_frames: Array = []
 var boss_frames: Array = []
 var icons: Dictionary = {}
+var upgrade_icons: Dictionary = {}
 var variant_frames: Array = []
 var tower_frames: Array = []
 
@@ -62,6 +64,12 @@ func load_art():
 	terrain_frames.clear()
 	boss_frames.clear()
 	icons.clear()
+	upgrade_icons.clear()
+	var index = JSON.parse_string(FileAccess.get_file_as_string("res://art/upgrade_index.json"))
+	if index is Dictionary:
+		for id in index:
+			var i = int(index[id])
+			upgrade_icons[id] = _cell(UPGRADE_ATLAS,i%20,floori(i/20.0),Vector2i(32,32))
 	for i in range(UI_IDS.size()):
 		icons[UI_IDS[i]] = _cell(INTERFACE_ATLAS,i%8,floori(i/8.0),Vector2i(32,32))
 	for i in range(45):
@@ -94,6 +102,9 @@ func load_art():
 
 func icon(id: String) -> Texture2D:
 	return icons.get(id,icons.get("upgrade"))
+
+func upgrade_art(id: String) -> Texture2D:
+	return upgrade_icons.get(id,icon("upgrade"))
 
 func offer_art(o: Dictionary) -> Texture2D:
 	var kind = str(o.get("type","standard"))
