@@ -467,6 +467,57 @@ func _run():
 	game._start_or_continue()
 	game._toggle_test(false)
 	check(not game._owns("O-SP01") and not game._owns("O-TW10"),"Developer magic never grants campaign entitlements")
+	# Merchant rules: isolate stock generation from campaign progression.
+	var shop = game.merchant_rules
+	var flags: Array = []
+	for i in range(1,21):
+		flags.append("R-M%02d"%i)
+	shop.roll([0,1,2,3,4],10,flags,40,"mage")
+	check(shop.stock.offers.size() == 10 and shop.stock.offers[0].pack == 0 and shop.stock.offers[1].pack == 4,"Recruit and newest anchors")
+	check(shop.stock.offers[2].hero == "mage" and shop.stock.offers[2].anchor == "commission","Personal commission")
+	check(shop.individual_price("knight") == 1 and shop.individual_price("mage") == 4 and shop.individual_price("priest") == 5,"Rarity pricing")
+	check(shop.offer("box",4).list_price == 14 and shop.offer("golden",4).list_price == 15,"Booster and golden prices")
+	var ordinary = shop.offer("standard",0)
+	check(shop.price(ordinary) == 1,"First pack discount")
+	ordinary.discount = 1
+	check(shop.price(ordinary) == 1,"Discounts never stack")
+	var held = 9
+	check(shop.reserve(held),"Reserve nonanchor")
+	var held_offer = shop.stock.offers[held].duplicate(true)
+	var first_cost = shop.price(shop.stock.offers[0])
+	check(shop.buy(0,40) == 40-first_cost and shop.buy(0,40) == -1,"Finite stock cannot be repurchased")
+	check(shop.reroll(30) == 30 and shop.stock.free == 1,"First free reroll")
+	check(shop.stock.offers[0].sold and shop.stock.offers[held] == held_offer,"Sold and reserved stock survive reroll")
+	check(shop.reroll(30) == 30 and shop.stock.free == 0,"Second free reroll")
+	check(shop.reroll(30) == 29 and shop.stock.paid == 1,"Paid reroll")
+	var ledger = [7,0,0,0,0]
+	check(shop.draw(0,ledger) == "mage" and ledger[0] == 0,"Eighth draw guarantees rarest")
+	shop.roll([0,1],1,flags,5)
+	check(shop.stock.offers[0].pack == 1,"Single slot newest affordable pack")
+	check(shop.reroll(5) == 5 and shop.stock.offers[0].pack == 0,"Single slot can reroll to alternative")
+	shop.roll([0,1,2,3,4],7,flags,100)
+	shop.stock.offers = []
+	for kind in ["standard","individual","double","triple","box","golden","mixed"]:
+		var o = shop.offer(kind,0,"knight")
+		shop.stock.offers.append(o)
+		check(shop.buy(shop.stock.offers.size()-1,100) >= 0,"Can buy "+kind)
+	var opened = shop.resolve([7,0,0,0,0])
+	check(opened.heroes.size() == 15,"All seven products resolve correct quantity")
+	check(opened.heroes[0] == "mage","Purchased pack uses pity")
+	check(opened.heroes.slice(10,13) == ["knight","archer","mage"],"Golden pack full distinct roster")
+	check(opened.opens.reduce(func(a,b): return a+b,0) == 7,"Pack opening ledger excludes contracts")
+	game._toggle_test(true)
+	game._toggle_merchant_test(true)
+	var campaign_pity = game.pity_ledger.duplicate()
+	var campaign_opens = game.pack_opens.duplicate()
+	check(game.coins == 30 and game.slots_left == 6,"Developer merchant stock")
+	game._buy_offer(0)
+	game._start_or_continue()
+	check(game.heroes.size() == 1 and game.pity_ledger == campaign_pity and game.pack_opens == campaign_opens,"Merchant test cannot change persistent draw ledger")
+	game._abandon()
+	game._start_or_continue()
+	game._toggle_test(false)
+	check(not game.test_merchant and game.merchant_rules.stock.tiers == [0],"Developer stock never leaks to campaign")
 	game.enemies.clear()
 	game.queue_free()
 	if failures.is_empty():
