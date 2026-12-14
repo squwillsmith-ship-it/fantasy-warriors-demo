@@ -1,4 +1,5 @@
 extends RefCounted
+const ActorFields = preload("res://core/entities/actor_state.gd")
 # Audit campaign progression and Endless normalization; skins are rarity-first.
 const COEFFICIENTS = [0.8,1.0,0.55,1.0,1.15,1.15,0.75,0.95,1.1,1.25]
 const VARIANTS = [
@@ -61,9 +62,9 @@ func legion(g,family: int,index: int) -> Dictionary:
 		d = float(boss_stats(g,family).damage)
 	return {"hp":round(reference*[1.0,0.8,1.2][index]),"damage":d*[0.8,0.65,1.0][index],"speed":[0.65,0.8,0.55][index],"attackPeriod":[1.6,1.5,1.9][index],"firstDelay":0.0}
 
-func faction_step(g,e: Dictionary) -> bool:
+func faction_step(g,e) -> bool:
 	var index = int(e.faction_index)
-	if index == 2 and float(e.get("slam_at",0)) > 0:
+	if index == 2 and float(ActorFields.read_field(e,"slam_at",0)) > 0:
 		if g.elapsed >= float(e.slam_at):
 			for h in g._allies_near(e.p,1.5):
 				g._hit_hero(h,float(e.damage)*1.25,false,e)
@@ -77,7 +78,7 @@ func faction_step(g,e: Dictionary) -> bool:
 		1:
 			var living = g.heroes.filter(func(h): return h.hp > 0 and h.summon == "")
 			if not living.is_empty():
-				var h: Dictionary = living[g.rng.randi_range(0,living.size()-1)]
+				var h = living[g.rng.randi_range(0,living.size()-1)]
 				for a in g._allies_near(h.p,1.2):
 					if a != h:
 						g._hit_hero(a,float(e.damage)*0.5,false,e)
