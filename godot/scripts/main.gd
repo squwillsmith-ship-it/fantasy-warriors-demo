@@ -3,6 +3,9 @@ extends Node2D
 const FIELD = Rect2(24, 108, 780, 520)
 const SCALE = 26.0
 const SAVE_PATH = "user://native_design_v121.json"
+var save_path = SAVE_PATH
+var save_io = preload("res://scripts/save_io.gd").new()
+var save_failed = false
 var catalog: Dictionary
 var native_art = preload("res://scripts/native_art.gd").new()
 var native_ui = preload("res://scripts/native_ui.gd").new()
@@ -258,9 +261,9 @@ func _button(parent: Control, label: String, action: Callable) -> Button:
 	return button
 
 func _load_progress():
-	if verification_mode or not FileAccess.file_exists(SAVE_PATH):
+	if verification_mode:
 		return
-	var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	var saved = save_io.read(save_path)
 	if saved is Dictionary and saved.get("schema", 0) == 1:
 		stage = clampi(int(saved.get("stage", 1)), 1, 10)
 		renown = maxi(0, int(saved.get("renown", 0)))
@@ -315,9 +318,13 @@ func _load_progress():
 func _save_progress():
 	if sandbox or verification_mode:
 		return
-	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if file:
-		file.store_string(JSON.stringify({"schema": 1, "stage": mini(10,stage+1) if mode == "won" and not campaign_complete and not _endless_active() else stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete,"attempted_stages":attempted_stages,"pity":pity_ledger,"pack_opens":pack_opens,"gateways":gateways,"run_highest":run_highest,"prestige":prestige,"shards":shards,"legacy_owned":legacy_owned,"knowledge_remainder":knowledge_remainder,"renown_carry":renown_carry,"run_clears":run_clears,"discovered_heroes":discovered_heroes,"owned_skins":owned_skins,"skin_streak":skin_streak,"endless_wave":endless_wave,"endless_best":endless_best,"endless_seconds":endless_seconds,"endless_last":endless_last,"endless_battle":_endless_active() and mode == "battle","pending_theft":pending_theft,"run_kills":run_kills,"pending_bounty":pending_bounty,"black_pending":black_pending,"preparation":_preparation_snapshot(),"commission":commission,"spell_loadout":spell_loadout}))
+	var payload = {"schema": 1, "stage": mini(10,stage+1) if mode == "won" and not campaign_complete and not _endless_active() else stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete,"attempted_stages":attempted_stages,"pity":pity_ledger,"pack_opens":pack_opens,"gateways":gateways,"run_highest":run_highest,"prestige":prestige,"shards":shards,"legacy_owned":legacy_owned,"knowledge_remainder":knowledge_remainder,"renown_carry":renown_carry,"run_clears":run_clears,"discovered_heroes":discovered_heroes,"owned_skins":owned_skins,"skin_streak":skin_streak,"endless_wave":endless_wave,"endless_best":endless_best,"endless_seconds":endless_seconds,"endless_last":endless_last,"endless_battle":_endless_active() and mode == "battle","pending_theft":pending_theft,"run_kills":run_kills,"pending_bounty":pending_bounty,"black_pending":black_pending,"preparation":_preparation_snapshot(),"commission":commission,"spell_loadout":spell_loadout}
+	if not save_io.write(save_path,payload):
+		if not save_failed:
+			push_warning("Campaign save could not be written. Previous valid save retained.")
+		save_failed = true
+	else:
+		save_failed = false
 
 func _endless_active() -> bool:
 	return endless_wave > 0 and not sandbox
@@ -513,6 +520,16 @@ func _roll_shop():
 	merchant_rules.roll(tiers,6 if sandbox and test_merchant else _slot_cap(),flags,coins,commission)
 	_rebuild_shop()
 
+func _update_stock_after_progress(previous: Dictionary,id: String):
+	# Combat upgrades must never refill a merchant or restore spent rerolls.
+	var effect: Dictionary = progression.effects.get(id,{})
+	if id=="gateway" or effect.get("kind") in ["slots","merchant"]:
+		_roll_shop()
+		merchant_rules.retain_usage(previous)
+	else:
+		merchant_rules.stock.flags = owned+legacy_owned
+		_rebuild_shop()
+
 func _rebuild_shop():
 	for child in merchant_list.get_children():
 		merchant_list.remove_child(child)
@@ -613,8 +630,12 @@ func _slot_cap() -> int:
 func _commission_changed(index: int):
 	if not _can_edit_progress() or not _owns("D-T5-3"):
 		return
-	commission = str(commission_picker.get_item_metadata(index))
-	_roll_shop()
+	var selected = str(commission_picker.get_item_metadata(index))
+	if selected==commission:
+		return
+	commission = selected
+	merchant_rules.set_commission(commission)
+	_rebuild_shop()
 	_save_progress()
 	_refresh()
 
@@ -625,15 +646,17 @@ func _purchase(id: String):
 		_refresh()
 		return
 	var cost = progression.cost(self,id)
+	var previous_cap = _coin_cap()
+	var previous_stock = merchant_rules.stock.duplicate(true)
 	if id.begins_with("R-"):
 		shards -= cost
 		legacy_owned.append(id)
 	else:
 		renown -= cost
 		owned.append(id)
-	coins = _coin_cap()+prep_bonus
+	coins += _coin_cap()-previous_cap
 	tower_hp = _tower_max()
-	_roll_shop()
+	_update_stock_after_progress(previous_stock,id)
 	_save_progress()
 	last_message = "Unlocked "+str(progression.nodes[id].name)
 	_refresh()
@@ -642,17 +665,19 @@ func _purchase(id: String):
 func _open_gateway(tier: int):
 	if not progression.can_gateway(self,tier):
 		return
+	var previous_cap = _coin_cap()
+	var previous_stock = merchant_rules.stock.duplicate(true)
 	renown -= progression.gateway_cost(self,tier)
 	gateways.append(tier+1)
-	coins = _coin_cap()+prep_bonus
-	_roll_shop()
+	coins += _coin_cap()-previous_cap
+	_update_stock_after_progress(previous_stock,"gateway")
 	_save_progress()
 	last_message = "Unlocked "+str(merchant.packs[tier].name)+" Pack"
 	_refresh()
 	_refresh_tree()
 
 func _toggle_test(on: bool):
-	if mode != "prep":
+	if mode != "prep" or on==sandbox:
 		return
 	if on and not sandbox:
 		campaign_stage_before_test = stage
@@ -660,6 +685,7 @@ func _toggle_test(on: bool):
 		test_stage_picker.select(stage-1)
 	elif not on and sandbox:
 		stage = campaign_stage_before_test
+		test_spell_nodes.clear()
 	sandbox = on
 	if not on:
 		test_merchant = false
@@ -732,7 +758,6 @@ func _start_or_continue():
 	if mode == "won" or mode == "lost":
 		if mode == "won" and not sandbox and not _endless_active() and not campaign_complete and stage < 10:
 			stage += 1
-			_save_progress()
 		_prepare()
 		return
 	if mode != "prep" or queue.is_empty() or (campaign_complete and not sandbox and not _endless_active()):
@@ -1184,6 +1209,11 @@ func _basic_attack(h: Dictionary,target: Dictionary):
 	h.basic_count = int(h.get("basic_count",0))+1
 	var id: String = h.base.id
 	var damage = float(h.base.damage)
+	if h.summon=="spectral":
+		# Copies perform simple attacks only; never invoke class effects or credit class kills.
+		_damage(target,damage,"",h.uid,"spectral")
+		h.cd = 1.0/maxf(0.01,float(h.base.speed))
+		return
 	if h.summon=="young_dragon":
 		_damage(target,damage,"dragonkin",int(h.owner),"summon_young_dragon")
 		early_upgrades.status(self,target,h,"burn",damage*(0.5 if design_rules.has(self,"dragonkin",18) else 0.25),4)
@@ -1392,6 +1422,8 @@ func _resolve_deaths():
 			e.period = stats.attackPeriod
 			e.cd = 0.5
 			e.last_hero = ""
+			e.last_owner = -1
+			e.last_kind = ""
 			e.bleeds = []
 			e.statuses = []
 			e.direct_hits = {}
@@ -1495,7 +1527,7 @@ func _physics_process(delta):
 		h.cd = maxf(0.0,h.cd-delta)
 		var target = _summon_target(h) if h.summon != "" else _hero_target(h)
 		if target.is_empty():
-			if h.base.id == "necromancer":
+			if h.base.id == "necromancer" and h.summon=="":
 				_beam(h,{},delta)
 			continue
 		var distance = h.p.distance_to(target.p)
@@ -1505,9 +1537,9 @@ func _physics_process(delta):
 			reach += 0.4
 		if distance > reach:
 			h.p = h.p.move_toward(target.p,float(h.base.walk)*delta)
-			if h.base.id == "necromancer":
+			if h.base.id == "necromancer" and h.summon=="":
 				_beam(h,{},delta)
-		elif h.base.id == "necromancer":
+		elif h.base.id == "necromancer" and h.summon=="":
 			_beam(h,target,delta)
 		elif h.cd <= 0.0:
 			_basic_attack(h,target)
@@ -1643,7 +1675,9 @@ func _finish(won: bool,resolved: bool = true):
 		run_kills += scheduled_kills
 		pending_bounty = bounty_earned
 		black_pending = prestige>=3 and design_rules.has(self,"hunter",24) and bounty_earned>=design_rules.bounty_cap(self) and design_rules.bounty_cap(self)>0
-		_reward(bonus+topup)
+		# Commit the entire result together, after stage and Endless updates.
+		earned += bonus+topup
+		renown += bonus+topup
 	if not sandbox:
 		if _endless_active():
 			endless_seconds += elapsed
@@ -1671,7 +1705,7 @@ func _unhandled_input(event):
 	if mode != "battle" or paused:
 		return
 	var p = Vector2.ZERO
-	if event is InputEventMouseMotion or event is InputEventMouseButton or event is InputEventScreenTouch:
+	if event is InputEventMouseMotion or event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventScreenDrag:
 		p = event.position
 	else:
 		return
@@ -1689,7 +1723,7 @@ func _refresh():
 	if simulation_mode:
 		return
 	status.text = "Stage %02d / 10   |   Coins %d   |   Renown %d   |   Tower %d HP   |   %d defeated" % [stage,coins,renown,ceil(tower_hp),kills]
-	message.text = ("Campaign cleared. " if campaign_complete and not sandbox else "")+last_message
+	message.text = ("SAVE FAILED — previous save retained. " if save_failed else "")+("Campaign cleared. " if campaign_complete and not sandbox else "")+last_message
 	prestige_button.text = "Prestige (+%d Shards)"%_prestige_payout()
 	prestige_button.disabled = not _can_edit_progress() or run_highest == 0
 	endless_button.text = "Exit Endless · wave %d"%endless_wave if _endless_active() else "Enter Endless · best %d"%endless_best
