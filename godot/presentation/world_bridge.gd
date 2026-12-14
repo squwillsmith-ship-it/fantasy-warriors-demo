@@ -42,12 +42,6 @@ var early_upgrades:
 	set(value):
 		world.early_upgrades = value
 
-var mid_upgrades:
-	get:
-		return world.mid_upgrades
-	set(value):
-		world.mid_upgrades = value
-
 var campaign:
 	get:
 		return world.campaign
