@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[node name="NativePresentation" type="Control"]
+offset_right = 1152.0
+offset_bottom = 768.0
+mouse_filter = 2
+
+[node name="Header" type="HBoxContainer" parent="."]
+offset_left = 24.0
+offset_top = 12.0
+offset_right = 1128.0
+offset_bottom = 54.0
+
+[node name="SidePanel" type="Panel" parent="."]
+offset_left = 818.0
+offset_top = 108.0
+offset_right = 1134.0
+offset_bottom = 748.0
+
+[node name="Scroll" type="ScrollContainer" parent="SidePanel"]
+offset_left = 10.0
+offset_top = 10.0
+offset_right = 306.0
+offset_bottom = 630.0
+horizontal_scroll_mode = 0
+
+[node name="Rail" type="VBoxContainer" parent="SidePanel/Scroll"]
+custom_minimum_size = Vector2(276, 0)
+theme_override_constants/separation = 8
+
+[node name="Common" type="VBoxContainer" parent="SidePanel/Scroll/Rail"]
+
+[node name="Shop" type="VBoxContainer" parent="SidePanel/Scroll/Rail"]
+
+[node name="Progression" type="VBoxContainer" parent="SidePanel/Scroll/Rail"]
+
+[node name="Battle" type="VBoxContainer" parent="SidePanel/Scroll/Rail"]
+
+[node name="Developer" type="VBoxContainer" parent="SidePanel/Scroll/Rail"]
+
+[node name="PageOverlay" type="Panel" parent="."]
+offset_left = 24.0
+offset_top = 108.0
+offset_right = 804.0
+offset_bottom = 628.0
+
+[node name="Body" type="Control" parent="PageOverlay"]
+offset_right = 780.0
+offset_bottom = 520.0
