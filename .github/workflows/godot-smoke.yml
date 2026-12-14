@@ -1,7 +1,7 @@
 name: Godot native smoke
 on:
   push:
-    branches: [godot-migration]
+    branches: [godot-design-v1.21]
     paths:
       - 'godot/**'
       - '.github/workflows/godot-smoke.yml'
@@ -34,9 +34,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          timeout 90s godot --headless --path godot --script res://tests/smoke.gd 2>&1 | tee /tmp/godot-smoke.log
+          timeout 90s godot --headless --path godot --script res://tests/design_smoke.gd 2>&1 | tee /tmp/godot-smoke.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-smoke.log; then exit 1; fi
-          grep -F 'Native migration smoke checks passed' /tmp/godot-smoke.log
+          grep -F 'Native design milestone checks passed' /tmp/godot-smoke.log
       - name: Launch native main scene
         if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[milestone]')
         shell: bash
