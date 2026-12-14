@@ -46,6 +46,7 @@ func shield(g,h: Dictionary,amount: float,duration: float):
 		h.shield = amount
 		h.shield_until = g.elapsed+duration
 		h.aegis_owner = -1
+		h.bash_shield = false
 
 func incoming(g,h: Dictionary,amount: float,source: Dictionary) -> float:
 	if h.base.id == "knight":
@@ -159,7 +160,11 @@ func tick(g,delta: float):
 					if float(dragon.get("burn_charge",0)) < 0.1:
 						charge(g,dragon,0.05)
 						dragon.burn_charge = float(dragon.get("burn_charge",0))+0.05
-			if s.kind == "poison" and g._owns("V2-ROG-01"):
+			if s.kind == "burn" and s.hero == "dragonkin" and g.design_rules.has(g,"dragonkin",20):
+				var dragon = actor(g,s.owner)
+				if not dragon.is_empty():
+					g._heal(dragon,actual*0.1)
+			if s.kind == "poison" and g.design_rules.has(g,"rogue",23):
 				var owner = actor(g,s.owner)
 				if not owner.is_empty():
 					g._heal(owner,actual*0.1)
