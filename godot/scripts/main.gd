@@ -325,3 +325,6 @@ func _toggle_test(on: bool):
 
 func _physics_process(delta):
 	world._physics_process(delta)
+
+func _exit_tree():
+	world.shutdown()
