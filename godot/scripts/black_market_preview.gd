@@ -78,7 +78,12 @@ func can_buy(g,index: int,tier: int) -> bool:
 		var missing = g.campaign.skin_pool(g,false).filter(func(s): return not s.id in g.owned_skins)
 		if missing.is_empty():
 			return false
-	return g.coins>=price(g,index,tier)
+	var cost = price(g,index,tier)
+	if g.coins<cost:
+		return false
+	if product not in ["Golden Pack","Mercenary Company"] and g.queue.is_empty() and not g.merchant_rules.has_affordable_unit(g.coins-cost):
+		return false
+	return true
 
 func buy_product(g,index: int,tier: int) -> bool:
 	if not can_buy(g,index,tier):
