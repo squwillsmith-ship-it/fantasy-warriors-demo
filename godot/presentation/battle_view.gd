@@ -35,6 +35,8 @@ func _screen(position_in_world: Vector2) -> Vector2:
 	return world._screen(position_in_world)
 
 func _visual_event(kind: String,p: Vector2,data: Dictionary):
+	if kind not in ["lightning","impact","critical","heal","block"] or world.mode!="battle":
+		return
 	if transient_fx.size()>=96:
 		transient_fx.pop_front()
 	var duration: float = 0.55 if kind=="critical" else 0.35
