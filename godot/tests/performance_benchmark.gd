@@ -12,10 +12,10 @@ func round_value(v: float) -> float:
 func signature(g) -> String:
 	var actors: Array = []
 	for h in g.heroes:
-		actors.append([h.uid,h.base.id,h.summon,round_value(h.hp),round_value(h.p.x),round_value(h.p.y),round_value(h.cd),round_value(h.charge),h.get("target_uid",-1),h.get("casts",0),h.get("capture",{}).size(),h.get("owner",-1)])
+		actors.append([h.uid,h.base.id,h.summon,round_value(h.hp),round_value(h.p.x),round_value(h.p.y),round_value(h.cd),round_value(h.charge),read_field(h,"target_uid",-1),read_field(h,"casts",0),read_field(h,"capture",{}).size(),read_field(h,"owner",-1)])
 	var foes: Array = []
 	for e in g.enemies:
-		foes.append([e.uid,round_value(e.hp),round_value(e.p.x),round_value(e.p.y),round_value(e.cd),e.get("phase",0),e.get("last_owner",-1),e.get("statuses",[]).size(),e.get("bounty_marks",[]).size()])
+		foes.append([e.uid,round_value(e.hp),round_value(e.p.x),round_value(e.p.y),round_value(e.cd),read_field(e,"phase",0),read_field(e,"last_owner",-1),read_field(e,"statuses",[]).size(),read_field(e,"bounty_marks",[]).size()])
 	return JSON.stringify([g.mode,g.rng.state,g.kills,g.earned,g.renown,g.scheduled_kills,round_value(g.tower_hp),actors,foes,g.shots.size(),g.totems.size()]).sha256_text()
 func fixture(stage: int,hero_count: int,enemy_count: int,upgraded: bool,with_ui: bool):
 	var g = load("res://main.tscn").instantiate()
@@ -111,3 +111,6 @@ func _run():
 	report.append(await disk_case())
 	print("PERFORMANCE_REPORT "+JSON.stringify(report))
 	quit(0)
+
+func read_field(record: Variant,key: Variant,fallback: Variant=null) -> Variant:
+	return record.get(key,fallback) if record is Dictionary else record.read(key,fallback)
