@@ -11,7 +11,8 @@ func _run():
 	g.world.verification_mode = true
 	root.add_child(g)
 	g.set_physics_process(false)
-	check(g.native_art.textures.has("title") and g.native_art.textures.has("field") and g.native_art.textures.has("portrait_knight"),"Interim WebP assets decoded")
+	check(g.native_art.textures.has("title") and g.native_art.textures.has("field") and g.native_art.textures.has("portrait_knight"),"Imported native atlas assets loaded")
+	check(g.native_art.textures.title is AtlasTexture and g.native_art.textures.tower is AtlasTexture and g.native_art.upgrade_icons.size()==435,"Active original artwork and 435 upgrade tiles")
 	check(g.native_ui.page=="Home" and g.native_ui.overlay.visible,"Native title menu")
 	for page in ["Campaign","Merchant","Skill tree","Collection","Developer"]:
 		g.native_ui.show_page(page)
@@ -24,6 +25,7 @@ func _run():
 	var first_tile = g.native_ui.graph_buttons["D-T1-1"]
 	g.native_ui.select_node("D-T1-1")
 	check(g.native_ui.graph_buttons["D-T1-1"]==first_tile,"Skill selection retains tile instances")
+	check(first_tile.icon==g.native_art.upgrade_art("D-T1-1"),"Stable skill artwork mapping")
 	var persistent_tree = g.native_ui.body
 	g.native_ui.show_page("Campaign")
 	g.native_ui.show_page("Skill tree")
