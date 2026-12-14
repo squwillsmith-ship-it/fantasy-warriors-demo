@@ -1170,6 +1170,8 @@ func _on_enemy_death(e: Dictionary):
 		return
 	if int(e.get("stage",0))==2 and not e.get("elite",false):
 		enemy_zones.append({"p":e.p,"radius":1.0,"expires":elapsed+2.0,"dps":_signature_scale()})
+	if e.get("last_kind","")=="spectral":
+		return
 	var necros = heroes.filter(func(h): return h.hp>0 and h.base.id=="necromancer" and h.summon=="")
 	if necros.is_empty():
 		return
@@ -1711,7 +1713,7 @@ func _unhandled_input(event):
 		return
 	if not FIELD.has_point(p):
 		return
-	var pressed = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed)
+	var pressed = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed and not ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch",true))
 	if pressed and actions.pointer(self,(p-FIELD.get_center())/SCALE):
 		get_viewport().set_input_as_handled()
 		_refresh()
