@@ -1,4 +1,4 @@
-# Fantasy Warriors — Godot design candidate v1.21
+# Fantasy Warriors — Godot v1.21 native presentation milestone
 
 **Major design-reconciliation milestone; candidate, not final balance or release.** The previous tested audit implementation remains on `godot-migration` (0.10). The browser branches are unchanged. This branch uses its own native save, `user://native_design_v121.json`, to avoid silently interpreting old purchases as new effects.
 
@@ -40,3 +40,11 @@ godot --headless --path godot --script res://tests/design_smoke.gd
 ## Next milestone
 
 Build the actual native campaign interface, artwork, map, connected skill tree screens, shop/pack reveal, collection and battle portrait/HUD. Reconcile outstanding design items and run consolidated campaign/balance/interaction/performance and physical-device acceptance before replacing the earlier migration branch.
+
+## Native UI and interim artwork milestone
+
+Native presentation is now integrated on this branch. `scripts/native_ui.gd` retains controller-owned buttons and routes their transactions through the existing gameplay controller. `scripts/native_art.gd` decodes the original browser's 13 WebP assets from `data/interim_art.json` and renders terrain, tower, Recruit sprites/portraits, pack imagery and stage-one slime art. Other hero and enemy silhouettes are procedural placeholders, not approved final character art. The presentation includes a title menu, campaign map with current-stage route, finite merchant card stock and Black Market controls, connected upgrade graphs (trunk, class, tower/spells, Legacy), hero and skin collection details, isolated developer lab, paused deployment reveal with fade, battle wave/hero/tower/boss HUD, capture progress and spell controls. Graph connections reflect the provisional candidate catalogue, not the final editor layout.
+
+Godot 4.3 import, expanded design/presentation smoke suite, and native scene launch **passed** in [run 49323147428](https://github.com/squwillsmith-ship-it/fantasy-warriors-demo/actions/runs/49323147428), code/test commit b953571593024ca83a0912ab72569b916b81f543. The checks cover asset decoding, screen construction/navigation, graph category selection, battle transition, and existing gameplay regressions. They do not prove visual layout correctness on every display, reveal animation timing, touchscreen interaction, or frame-rate performance. No final art, audio, animation sheets or UI visual parity certification is claimed.
+
+Next: consolidated gameplay acceptance and balancing, remaining design decisions (duo links and final graph/tower/spell layouts), visual inspection and device testing. Continue using the separate candidate save profile until save conversion is approved.
