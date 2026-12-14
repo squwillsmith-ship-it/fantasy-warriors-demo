@@ -1,8 +1,8 @@
-# Fantasy Warriors — Godot migration 0.1
+# Fantasy Warriors — Godot migration 0.2
 
 **Status: first native vertical slice, NOT feature parity or a verified release.**
 
-Open this directory's `project.godot` in Godot 4.3 or newer (standard GDScript edition). Compatibility renderer, landscape 1152×768. Press F6 for the main scene or F5 to run the project. The Godot editor/engine was not available during authoring; run the smoke test before treating this as a working build.
+Open this directory's `project.godot` in Godot 4.3 or newer (standard GDScript edition). Compatibility renderer, landscape 1152×768. Press F6 for the main scene or F5 to run the project. Godot 4.3 is installed by the migration branch GitHub Actions workflow on each relevant push. The initial native 0.1 import, smoke suite and launch passed in run 49299065454. Run the tests on your machine as well.
 
 ## Source and data integrity
 
@@ -13,7 +13,7 @@ This branch is based on the existing browser audit branch `audit-v1.20.2`, not a
 - Native Node2D battle view; Control-based merchant, HUD and read-only full catalogue.
 - Recruit weighted draws, finite stock, 2 starting coins, 1 starting slot; four initial shop/economy nodes are purchasable. Other pack stock, duplicate protection, advanced products and Black Market are not implemented.
 - Baseline movement/attack stats for all 15 heroes (all selectable in developer mode), basic enemy wave and boss records, accelerating wave intervals, auto-firing aimed tower projectiles, and basic defeat/clear transitions.
-- Knight Shield Bash, Archer Arrow Volley, Mage Chain Bolt and Mage basic splash are implemented at their unupgraded baseline. Other hero basics are simplified direct attacks; advanced effects, summons, AI separation and positioning parity remain outstanding.
+- Knight Shield Bash, Archer Arrow Volley, Mage Chain Bolt and Mage basic splash are implemented at their unupgraded baseline. Outlaw and Devotion now also have baseline attack/ability implementations: Hunter bleed and trap slow; Barbarian cleave and frenzy; Rogue alternating attack and invisibility; Paladin ground damage and Aegis; Nun third-hit push and nonstacking sanctuary; Priest delayed ray and blessing. Occult and Mythic basics remain simplified direct attacks. Upgrade effects, summons, exact timing/order, AI separation and positioning parity remain outstanding.
 - Stage-scaled Renown and minimum resolved-attempt progression, direct hero kill attribution and class quest coin bonuses; four ordinary shop upgrades implemented from the audit registry.
 - Separate local native JSON save; campaign stage, Renown, initial upgrades, class kills, campaign completion. Browser backup import is not implemented. Developer test mode does not write progression. Native save is not a live battle snapshot.
 - Placeholder circles, not the existing final art or full campaign UI.
@@ -27,12 +27,12 @@ godot --headless --path godot --editor --import
 godot --headless --path godot --script res://tests/smoke.gd
 ```
 
-On Windows use the Godot console executable's full path or add it to PATH. Smoke tests disable persistence and cover data counts, initial stock, purchase, deployment, spawn, pause, failure payout, shop upgrade, duplicate purchase, and developer isolation. They have been authored but NOT executed yet. Source JSON was parsed and counts checked before commit.
+On Windows use the Godot console executable's full path or add it to PATH. Smoke tests disable persistence and cover data counts, initial stock, purchase, deployment, spawn, pause, failure payout, shop upgrade, duplicate purchase, and developer isolation. The original smoke suite and native launch passed on Godot 4.3. The extended suite adds deterministic fixtures for Outlaw and Devotion effects; check the current workflow for its status. Source JSON was parsed and counts checked before commit.
 
 ## Remaining migration gates
 
 1. Reconcile current manifesto and newer tree-editor JSON with the audit snapshot; preserve stable IDs and distinguish approved design from implemented browser mechanics.
-2. Port exact battle rules: all hero-specific basics and specials, targeting/steering/separation, summons/statuses, capture/rescue, spells, elite and boss signatures, mutated enemies and faction invasions. Validate against seeded browser scenarios, not only approximate play feel.
+2. Port exact battle rules: remaining hero-specific basics and specials, targeting/steering/separation, summons/statuses, capture/rescue, spells, elite and boss signatures, mutated enemies and faction invasions. Validate against seeded browser scenarios, not only approximate play feel.
 3. Port the complete merchant logic (all offer types, pity, reservations, rerolls, Black Market and transaction persistence), skill entitlements/effects, pack gates, Legacy/Shards, prestige, collection/skins/loot boxes, Endless, and browser backup migration.
 4. Rebuild title/menu, map, skill-tree editor/graph, battle HUD, pack opening, collection and developer lab as native Godot scenes. Integrate actual art and audio.
 5. Run native headless acceptance tests and browser/native parity simulations, then Windows/mobile playtesting. Keep the existing browser build as reference until all required gates pass.
