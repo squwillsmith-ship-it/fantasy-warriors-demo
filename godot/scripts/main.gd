@@ -33,6 +33,11 @@ var totems: Array = []
 var next_uid = 1
 var necro_round_robin = 0
 var boss_rules = preload("res://scripts/boss_rules.gd").new()
+var actions = preload("res://scripts/battle_actions.gd").new()
+var spell_loadout: Array = []
+var spell_buttons: Dictionary = {}
+var test_spell_nodes: Array = []
+var tower_cycles = 0
 var boss_reward_pending = false
 var prestige = 0
 var attempted_stages: Array = []
@@ -62,7 +67,7 @@ var hero_picker: OptionButton
 var add_test: Button
 var tree_panel: Window
 var last_message = ""
-const NATIVE_UPGRADES = ["O-1-G1","O-1-G2","O-1-G3","O-1-G4"]
+const NATIVE_UPGRADES = ["O-1-G1","O-1-G2","O-1-G3","O-1-G4","O-TW01","O-TW02"]
 
 func _ready():
 	rng.randomize()
@@ -81,7 +86,7 @@ func _ready():
 
 func _build_ui():
 	var title = Label.new()
-	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.4"
+	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.5"
 	title.position = Vector2(24, 14)
 	title.add_theme_font_size_override("font_size", 25)
 	add_child(title)
@@ -140,8 +145,15 @@ func _build_ui():
 	test_protected_toggle.text = "Protected first attempt"
 	test_protected_toggle.toggled.connect(func(value): test_protected = value)
 	panel.add_child(test_protected_toggle)
+	var test_magic = CheckButton.new()
+	test_magic.text = "Test all spell / tower upgrades"
+	test_magic.toggled.connect(_toggle_test_magic)
+	panel.add_child(test_magic)
+	for key in actions.SPELLS:
+		var button = _button(panel,str(key).capitalize(),_spell_pressed.bind(key))
+		spell_buttons[key] = button
 	var note = Label.new()
-	note.text = "Aim with mouse or touch. Developer mode supports all encounters."
+	note.text = "Tap captured heroes to rescue. Equip spells in prep, arm and target in battle. Test magic is isolated."
 	note.custom_minimum_size = Vector2(286, 0)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(note)
@@ -186,7 +198,7 @@ func _prepare():
 	paused = false
 	coins = _coin_cap()
 	slots_left = _slot_cap()
-	tower_hp = float(balance.economy.startingTowerHP)
+	tower_hp = _tower_max()
 	queue.clear()
 	heroes.clear()
 	enemies.clear()
@@ -196,6 +208,8 @@ func _prepare():
 	pending_hits.clear()
 	totems.clear()
 	boss_rules.reset()
+	actions.reset()
+	tower_cycles = 0
 	boss_reward_pending = false
 	enemy_zones.clear()
 	wave_plan.clear()
@@ -256,10 +270,12 @@ func _purchase(id: String):
 		return
 	var old_coins = _coin_cap()
 	var old_slots = _slot_cap()
+	var old_tower = _tower_max()
 	renown -= cost
 	owned.append(id)
 	coins += _coin_cap()-old_coins
 	slots_left += _slot_cap()-old_slots
+	tower_hp += _tower_max()-old_tower
 	_save_progress()
 	last_message = "Unlocked "+str(node.name)
 	_refresh()
@@ -273,7 +289,44 @@ func _toggle_test(on: bool):
 	elif not on and sandbox:
 		stage = campaign_stage_before_test
 	sandbox = on
+	spell_loadout.clear()
 	_prepare()
+
+func _owns(id: String) -> bool:
+	return id in owned or (sandbox and id in test_spell_nodes)
+
+func _toggle_test_magic(on: bool):
+	if mode != "prep":
+		return
+	test_spell_nodes.clear()
+	if on:
+		for i in range(1,14):
+			test_spell_nodes.append("O-SP%02d"%i)
+		for i in range(1,11):
+			test_spell_nodes.append("O-TW%02d"%i)
+	spell_loadout.clear()
+	if sandbox:
+		tower_hp = _tower_max()
+	_refresh()
+
+func _spell_pressed(key: String):
+	if mode == "prep" and actions.known(self,key):
+		if key in spell_loadout:
+			spell_loadout.erase(key)
+		else:
+			var slots = 2 if _owns("O-SP11") else 1
+			if spell_loadout.size() >= slots:
+				spell_loadout.pop_front()
+			spell_loadout.append(key)
+	elif mode == "battle":
+		actions.arm(self,key)
+	_refresh()
+
+func _tower_max() -> float:
+	return float(balance.economy.startingTowerHP)*(1.0+(0.35 if _owns("O-TW02") else 0.0)+(0.40 if _owns("O-TW05") else 0.0)+(0.50 if _owns("O-TW09") else 0.0))
+
+func _tower_tuning() -> Dictionary:
+	return {"damage":float(balance.towerFire.damage)+(1.0 if _owns("O-TW01") else 0.0)+(2.0 if _owns("O-TW07") else 0.0),"cooldown":float(balance.towerFire.cooldownSeconds)/(1.25 if _owns("O-TW03") else 1.0),"pierce":1 if _owns("O-TW04") else 0,"splash":0.4 if _owns("O-TW06") else 0.0,"twin":0.6 if _owns("O-TW08") else 0.0,"overload":_owns("O-TW10")}
 
 func _test_stage_changed(index: int):
 	if sandbox and mode == "prep":
@@ -316,7 +369,7 @@ func _start_or_continue():
 		_save_progress()
 	mode = "battle"
 	spawn_clock = 0.0
-	shot_clock = 0.0
+	shot_clock = _tower_tuning().cooldown
 	var names: PackedStringArray = []
 	for h in heroes:
 		names.append(str(h.base.name))
@@ -598,8 +651,8 @@ func _heal(h: Dictionary, amount: float):
 	if h.hp > 0:
 		h.hp = minf(float(h.base.hp),float(h.hp)+maxf(0.0,amount))
 
-func _hit_hero(h: Dictionary, amount: float, linked: bool = false):
-	if h.hp <= 0 or amount <= 0:
+func _hit_hero(h: Dictionary, amount: float, linked: bool = false, source: Dictionary = {}):
+	if h.hp <= 0 or amount <= 0 or float(h.get("rescue_until",0.0)) > elapsed:
 		return
 	if h.base.id == "druid" and float(h.bear_until) > elapsed:
 		amount *= 0.85
@@ -609,6 +662,8 @@ func _hit_hero(h: Dictionary, amount: float, linked: bool = false):
 	h.shield -= absorbed
 	var before = float(h.hp)
 	h.hp = maxf(0.0,before-amount+absorbed)
+	if h.hp <= 0:
+		actions.down(self,h,source)
 	if not linked:
 		boss_rules.share(self,h,before-float(h.hp))
 
@@ -706,7 +761,7 @@ func _slow_at(p: Vector2) -> float:
 	for trap in traps:
 		if float(trap.until) > elapsed and p.distance_to(trap.p) <= float(trap.radius):
 			mult = minf(mult,float(trap.slow))
-	return mult
+	return minf(mult,actions.slow(self,p))
 
 func _bleed(target: Dictionary, h: Dictionary):
 	if target.hp <= 0:
@@ -984,6 +1039,7 @@ func _physics_process(delta):
 	if mode != "battle" or paused:
 		return
 	elapsed += delta
+	actions.tick(self,delta)
 	boss_rules.tick(self,delta)
 	for zone in enemy_zones:
 		var active = clampf(float(zone.expires)-(elapsed-delta),0.0,delta)
@@ -1039,7 +1095,7 @@ func _physics_process(delta):
 		elif h.cd <= 0.0:
 			_basic_attack(h,target)
 	for e in enemies.duplicate():
-		if e.hp <= 0:
+		if e.hp <= 0 or int(e.get("capturing",0)) > 0:
 			continue
 		if float(e.get("stun",0.0)) > 0:
 			e.stun = maxf(0.0,float(e.stun)-delta)
@@ -1058,7 +1114,7 @@ func _physics_process(delta):
 			elif e.stage == 6 and float(e.get("dash_ready",0.0)) <= elapsed and e.p.distance_to(goal) > reach and e.p.distance_to(goal) <= 2.5:
 				e.p = e.p.move_toward(goal,minf(2.0,e.p.distance_to(goal)-reach+0.02))
 				e.dash_ready = elapsed+5.0
-				_hit_hero(target,float(e.damage))
+				_hit_hero(target,float(e.damage),false,e)
 				e.cd = e.period
 				continue
 		if e.p.distance_to(goal) > reach:
@@ -1078,24 +1134,9 @@ func _physics_process(delta):
 				elif not totem.is_empty():
 					totem.hp -= amount
 				else:
-					_hit_hero(target,amount)
+					_hit_hero(target,amount,false,e)
 				e.cd += float(e.period)
-	shot_clock -= delta
-	if shot_clock <= 0.0:
-		shots.append({"p":Vector2.ZERO,"v":aim*float(balance.towerFire.projectileSpeed)})
-		shot_clock += float(balance.towerFire.cooldownSeconds)
-	for i in range(shots.size()-1,-1,-1):
-		var shot: Dictionary = shots[i]
-		var next = shot.p + shot.v*delta
-		var consumed = false
-		for e in enemies:
-			if e.hp > 0 and Geometry2D.get_closest_point_to_segment(e.p,shot.p,next).distance_to(e.p) <= float(balance.towerFire.projectileRadius)+(0.75 if e.boss else 0.35):
-				_damage(e,float(balance.towerFire.damage),"")
-				consumed = true
-				break
-		shot.p = next
-		if consumed or not FIELD.has_point(_screen(next)):
-			shots.remove_at(i)
+	_step_tower(delta)
 	_resolve_deaths()
 	if tower_hp <= 0.0:
 		_finish(false)
@@ -1106,6 +1147,50 @@ func _physics_process(delta):
 			_reward(int(balance.economy.renownByStage[stage-1])*int(balance.economy.renownBossMultiplier))
 		_finish(true)
 	_refresh()
+
+func _fire_tower():
+	var t = _tower_tuning()
+	tower_cycles += 1
+	var damage = float(t.damage)*(2.0 if t.overload and tower_cycles%5 == 0 else 1.0)
+	var direction = aim.normalized()
+	var offsets = [0.0,0.22] if float(t.twin) > 0 else [0.0]
+	for offset in offsets:
+		shots.append({"p":direction*0.95+direction.orthogonal()*float(offset),"v":direction*float(balance.towerFire.projectileSpeed),"damage":damage*(1.0 if offset == 0.0 else float(t.twin)),"remaining":int(t.pierce)+1,"splash":t.splash,"hits":[],"splash_hits":[]})
+
+func _step_tower(delta: float):
+	shot_clock -= delta
+	while shot_clock <= 0.0:
+		_fire_tower()
+		shot_clock += float(_tower_tuning().cooldown)
+	for shot in shots.duplicate():
+		var origin = Vector2(shot.p)
+		var next = origin+Vector2(shot.v)*delta
+		var segment = next-origin
+		var chosen: Dictionary = {}
+		var nearest = INF
+		for e in enemies:
+			if e.hp <= 0 or int(e.get("uid",-1)) in shot.hits:
+				continue
+			var fraction = clampf((Vector2(e.p)-origin).dot(segment)/maxf(0.000001,segment.length_squared()),0.0,1.0)
+			var radius = 0.75 if e.boss else (0.48 if e.get("elite",false) else 0.35)
+			if Vector2(e.p).distance_to(origin+segment*fraction) <= float(balance.towerFire.projectileRadius)+radius and fraction < nearest:
+				nearest = fraction
+				chosen = e
+		if not chosen.is_empty():
+			shot.hits.append(chosen.uid)
+			_damage(chosen,float(shot.damage),"")
+			if float(shot.splash) > 0:
+				for e in _nearby(chosen.p,0.9):
+					if e.uid != chosen.uid and not e.uid in shot.splash_hits:
+						shot.splash_hits.append(e.uid)
+						_damage(e,float(shot.damage)*float(shot.splash),"")
+			shot.remaining -= 1
+			# Retain the untraversed segment for the next piercing step.
+			shot.p = origin+segment*nearest
+		else:
+			shot.p = next
+		if int(shot.remaining) <= 0 or not FIELD.grow(SCALE).has_point(_screen(shot.p)):
+			shots.erase(shot)
 
 func _reward(amount: int):
 	earned += amount
@@ -1135,7 +1220,14 @@ func _unhandled_input(event):
 		p = event.position
 	else:
 		return
-	if FIELD.has_point(p) and p.distance_to(FIELD.get_center()) > 1:
+	if not FIELD.has_point(p):
+		return
+	var pressed = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed)
+	if pressed and actions.pointer(self,(p-FIELD.get_center())/SCALE):
+		get_viewport().set_input_as_handled()
+		_refresh()
+		return
+	if actions.armed == "" and p.distance_to(FIELD.get_center()) > 1:
 		aim = (p-FIELD.get_center()).normalized()
 
 func _refresh():
@@ -1151,6 +1243,11 @@ func _refresh():
 	pause_button.disabled = mode != "battle"
 	pause_button.text = "Resume" if paused else "Pause"
 	test_toggle.disabled = mode != "prep"
+	for key in spell_buttons:
+		var equipped = key in actions.loadout(self)
+		var left = maxf(0.0,float(actions.ready_at.get(key,0.0))-elapsed)
+		spell_buttons[key].text = str(key).capitalize()+(" [armed]" if actions.armed == key else (" [equipped]" if equipped and mode == "prep" else (" %.1fs"%left if left > 0 else "")))
+		spell_buttons[key].disabled = not actions.known(self,key) or (mode != "prep" and (mode != "battle" or paused or not equipped or left > 0.000001))
 	add_test.disabled = mode != "prep" or not sandbox
 	test_stage_picker.disabled = mode != "prep" or not sandbox
 	test_prestige_picker.editable = mode == "prep" and sandbox
@@ -1166,11 +1263,20 @@ func _draw():
 		draw_circle(_screen(trap.p),float(trap.radius)*SCALE,Color("#cba95b"),false,2.0)
 	for zone in hazards:
 		draw_circle(_screen(zone.p),float(zone.radius)*SCALE,Color(0.85,0.7,0.2,0.20))
+	for zone in actions.zones:
+		var color = Color(actions.SPELLS[zone.key].color)
+		color.a = 0.25
+		draw_circle(_screen(zone.p),float(zone.radius)*SCALE,color)
 	for t in totems:
 		if t.hp > 0:
 			draw_circle(_screen(t.p),9,Color("#51dcc0"))
 			_draw_health(_screen(t.p),float(t.hp)/float(t.max_hp),9)
 	for h in heroes:
+		var c: Dictionary = h.get("capture",{})
+		if not c.is_empty():
+			draw_circle(_screen(h.p),18,Color("#d49c62"),false,3)
+			draw_arc(_screen(h.p),22,-PI/2,-PI/2+TAU*clampf((float(c.expires)-elapsed)/5.0,0,1),24,Color("#f4e3b2"),2)
+			draw_string(ThemeDB.fallback_font,_screen(h.p)+Vector2(-20,-25),"%d/%d"%[int(c.progress),int(c.required)],HORIZONTAL_ALIGNMENT_LEFT,-1,12)
 		if h.hp > 0:
 			if h.base.id == "necromancer" and h.beam_target != -1:
 				for e in enemies:
@@ -1204,7 +1310,7 @@ func _show_tree():
 		tree_panel.popup_centered()
 		return
 	tree_panel = Window.new()
-	tree_panel.title = "Imported skill catalogue — only four shop/economy nodes implemented"
+	tree_panel.title = "Imported skill catalogue — six initial shop / tower nodes implemented"
 	tree_panel.size = Vector2i(850,620)
 	tree_panel.close_requested.connect(tree_panel.hide)
 	add_child(tree_panel)
