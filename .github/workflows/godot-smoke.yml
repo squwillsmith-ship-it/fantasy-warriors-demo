@@ -45,10 +45,18 @@ jobs:
           timeout 60s godot --headless --path godot --quit-after 120 2>&1 | tee /tmp/godot-launch.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-launch.log; then exit 1; fi
       - name: Seeded campaign exploration
-        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[milestone]')
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[campaign]')
         shell: bash
         run: |
           set -euo pipefail
           timeout 150s godot --headless --path godot --script res://tests/campaign_exploration.gd 2>&1 | tee /tmp/godot-campaign.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-campaign.log; then exit 1; fi
           grep -F 'Native campaign exploration passed' /tmp/godot-campaign.log
+      - name: Focused bugfix verification
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[milestone]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path godot --script res://tests/bugfix_verification.gd 2>&1 | tee /tmp/godot-bugfix.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-bugfix.log; then exit 1; fi
+          grep -F 'Native bugfix verification passed' /tmp/godot-bugfix.log
