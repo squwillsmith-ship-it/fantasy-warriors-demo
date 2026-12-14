@@ -678,6 +678,14 @@ func _spawn_summon(owner: Dictionary, kind: String, p: Vector2, cap: int) -> Dic
 		lifetime = float(spec.undeadLifetimeSeconds)
 	base.hp = float(base.hp)*(1.0+_sum("summonAll")+_sum("summonHP",kind))
 	base.damage = float(base.damage)*(1.0+_sum("summonAll")+_sum("summonDamage",kind))
+	var counter = "hounds_summoned" if kind == "hound" else "undead_raised"
+	owner[counter] = int(owner.get(counter,0))+1
+	if (kind == "hound" and _owns("O-5-BM-B4") and owner[counter]%3 == 0) or (kind == "undead" and _owns("O-5-NE-B4") and owner[counter]%5 == 0):
+		base.hp += float(balance.summons[kind].hp)
+		base.damage += float(balance.summons[kind].damage)
+		base.name = "Alpha Hound" if kind == "hound" else "Death Knight"
+	if kind == "hound" and _owns("V2-BEA-02"):
+		base.damage += float(balance.summons.hound.damage)*minf(0.5,_sum("damage","beastmaster")*0.5)
 	var summon = _new_actor(base,p)
 	summon.summon = kind
 	summon.owner = owner.uid
@@ -867,6 +875,9 @@ func _nearby(origin: Vector2, radius: float) -> Array:
 	result.sort_custom(func(a,b): return origin.distance_squared_to(a.p) < origin.distance_squared_to(b.p))
 	return result
 
+func _timed_damage(h: Dictionary,amount: float) -> float:
+	return amount*(1.5 if _owns("O-4-G3") and (int(h.get("damaging_specials",0))+1)%5 == 0 else 1.0)*float(h.base.get("skin_multiplier",1.0))
+
 func _hero_special(h: Dictionary, delta: float):
 	var id: String = h.base.id
 	if not balance.abilities.has(id) or balance.abilities[id].trigger != "autoCharge":
@@ -886,7 +897,7 @@ func _hero_special(h: Dictionary, delta: float):
 			for e in _nearby(h.p,float(spec.bashRadius)):
 				e.stun = minf(0.5,float(spec.bashStunSeconds)) if e.boss else float(spec.bashStunSeconds)
 				if _owns("O-1-K-B3"):
-					_damage(e,float(h.base.damage)*0.5,id)
+					_damage(e,_timed_damage(h,float(h.base.damage)*0.5)/float(h.base.get("skin_multiplier",1.0)),id,h.uid)
 			if _owns("O-1-K-B5"):
 				h.bash_strikes = 2
 			if _owns("R-KNI-D"):
@@ -900,7 +911,7 @@ func _hero_special(h: Dictionary, delta: float):
 			for i in range(mini(nearby.size(),int(spec.volleyArrowCount))):
 				var e: Dictionary = nearby[i]
 				var crossfire = _owns("V2-ARC-01") and e.get("direct_hits",{}).keys().any(func(owner): return owner != h.uid and elapsed-float(e.direct_hits[owner]) <= 2.0)
-				var damage = float(spec.volleyDamage)*(2.0 if _owns("O-1-A-B5") and early_upgrades.crit(self) else 1.0)*(1.5 if crossfire else 1.0)
+				var damage = _timed_damage(h,float(spec.volleyDamage))*(2.0 if _owns("O-1-A-B5") and early_upgrades.crit(self) else 1.0)*(1.5 if crossfire else 1.0)
 				_damage(e,damage,id,h.uid)
 				if _owns("O-1-A-B4"):
 					early_upgrades.status(e,h,"volley_bleed",damage*0.5,3)
@@ -913,7 +924,7 @@ func _hero_special(h: Dictionary, delta: float):
 					break
 				used.append(current)
 				var origin = current.p
-				_damage(current,float(spec.chainDamage)*multipliers[i]*(2.0 if _owns("O-1-MG-B4") and (int(h.get("casts",0))+1)%3 == 0 else 1.0)*(1.5 if _owns("O-1-MG-B5") and early_upgrades.burning(current) else 1.0),id,h.uid)
+				_damage(current,_timed_damage(h,float(spec.chainDamage))*multipliers[i]*(2.0 if _owns("O-1-MG-B4") and (int(h.get("casts",0))+1)%3 == 0 else 1.0)*(1.5 if _owns("O-1-MG-B5") and early_upgrades.burning(current) else 1.0),id,h.uid)
 				current = {}
 				for e in _nearby(origin,float(spec.chainJumpRange)):
 					if not e in used:
@@ -979,10 +990,17 @@ func _hero_special(h: Dictionary, delta: float):
 					continue
 				var offset = Vector2(e.p)-Vector2(h.p)
 				if offset.length() <= float(spec.breathRange) and direction.dot(offset.normalized()) >= cos(deg_to_rad(float(spec.breathConeDegrees)*0.5)):
-					_damage(e,float(spec.breathDamage),id)
+					var damage = _timed_damage(h,float(spec.breathDamage))*(3.0 if _owns("V2-DRA-02") and (int(h.get("casts",0))+1)%3 == 0 else 1.0)*(1.5 if _owns("O-5-DR-B4") and early_upgrades.burning(e) else 1.0)
+					_damage(e,damage,id,h.uid)
+					if _owns("O-5-DR-B2"):
+						early_upgrades.status(e,h,"burn",damage*0.5,4)
 					count += 1
 			if count == 0:
 				return
+			if _owns("O-5-DR-B5"):
+				h.breath_lunges = 3
+	if id in ["archer","mage","warlock","dragonkin"] or (id == "knight" and _owns("O-1-K-B3")):
+		h.damaging_specials = int(h.get("damaging_specials",0))+1
 	h.charge = 0.0
 	h.casts = int(h.get("casts",0))+1
 	last_message = str(h.base.name)+" cast "+str(spec.name)
@@ -1018,6 +1036,17 @@ func _hit_hero(h: Dictionary, amount: float, linked: bool = false, source: Dicti
 		mid_upgrades.shield_broken(self,h)
 	var before = float(h.hp)
 	h.hp = maxf(0.0,before-amount+absorbed)
+	if h.hp < before and h.base.id == "dragonkin":
+		if _owns("O-5-DR-A3") and not source.is_empty() and source.hp > 0 and source in enemies:
+			early_upgrades.status(source,h,"burn",float(h.base.damage)*0.2,3)
+		if _owns("O-5-DR-A5") and h.hp > 0 and h.hp < float(h.base.hp)*0.25 and not h.get("dragonheart",false):
+			h.dragonheart = true
+			_heal(h,float(h.base.hp)*0.2)
+			early_upgrades.charge(self,h,1.0)
+	if h.hp <= 0 and h.summon == "undead" and _owns("V2-NEC-02") and not source.is_empty():
+		var owner = early_upgrades.actor(self,int(h.owner))
+		if not owner.is_empty():
+			owner.grave_vengeance = minf(1.0,float(owner.get("grave_vengeance",0))+0.05)
 	if h.base.id == "paladin" and h.hp < before and _owns("O-3-P-A3"):
 		h.damage_hits = int(h.get("damage_hits",0))+1
 		if h.damage_hits%5 == 0:
@@ -1098,10 +1127,27 @@ func _beam(h: Dictionary, target: Dictionary, delta: float):
 	if ticks > 0:
 		h.beam_clock -= ticks*interval
 		var mult = 1.0+(float(spec.beamMaxRampMultiplier)-1.0)*minf(1.0,float(h.beam_time)/float(spec.beamRampSeconds))
-		_damage(target,float(h.base.damage)*float(h.base.speed)*interval*mini(ticks,8)*mult,"necromancer")
+		var count = heroes.filter(func(a): return a.hp > 0 and a.summon == "undead" and a.get("owner",-1) == h.uid).size()
+		var bonus = (minf(0.5,count*0.1) if _owns("O-5-NE-A3") else 0.0)+float(h.get("grave_vengeance",0))
+		var elite = target.boss or target.get("elite",false)
+		if elite and _owns("R-NEC-B"):
+			mult *= 1.25
+		if elite and h.beam_time >= float(spec.beamRampSeconds) and _owns("O-5-NE-A5"):
+			mult *= 1.5
+		_damage(target,float(h.base.damage)*float(h.base.speed)*interval*mini(ticks,8)*(mult+bonus),"necromancer",h.uid)
 
 func _on_enemy_death(e: Dictionary):
 	early_upgrades.death(self,e)
+	if not e.boss and not e.get("generated",false):
+		var killer = early_upgrades.actor(self,int(e.get("last_owner",-1)))
+		if not killer.is_empty() and killer.summon == "":
+			killer.personal_kills = int(killer.get("personal_kills",0))+1
+			if _owns("O-2-G4") and killer.personal_kills%5 == 0:
+				_heal(killer,float(killer.base.hp)*0.05)
+			if _owns("O-4-G5") and killer.personal_kills%10 == 0:
+				early_upgrades.charge(self,killer,0.15)
+			if _owns("R-BEA-D") and e.get("last_kind","") == "summon_hound" and early_upgrades.cooldown(self,killer,"last_hound_kill",2):
+				_heal(killer,float(killer.base.hp)*0.05)
 	mid_upgrades.death(self,e)
 	if e.boss or bool(e.get("generated",false)):
 		return
@@ -1131,7 +1177,8 @@ func _bleed(target: Dictionary, h: Dictionary):
 	if matches.size() >= (3 if _owns("O-2-H-A3") else 1):
 		matches.sort_custom(func(a,b): return a.left < b.left)
 		effects.erase(matches[0])
-	effects.append({"owner":h.uid,"left":3.0,"clock":0.0,"damage":float(h.base.damage)*0.25/6.0*(1.5 if _owns("O-2-H-A2") else 1.0)})
+	var duration = 3.75 if _owns("O-4-G2") else 3.0
+	effects.append({"owner":h.uid,"left":duration,"clock":0.0,"damage":float(h.base.damage)*0.25*0.5/duration*(1.5 if _owns("O-2-H-A2") else 1.0)})
 	target.bleeds = effects
 
 func _basic_attack(h: Dictionary, target: Dictionary):
@@ -1142,6 +1189,13 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 	var damage = float(h.base.damage)
 	if h.summon == "":
 		var bonus = 0.0
+		if _owns("R-G06"):
+			var classes: Dictionary = {}
+			for ally in heroes:
+				if ally.hp > 0 and ally.summon == "":
+					classes[ally.base.id] = true
+			if classes.size() >= 3:
+				bonus += 0.15
 		if _owns("O-2-G3") and not h.get("first_basic_used",false):
 			h.first_basic_used = true
 			bonus += 0.5
@@ -1157,7 +1211,22 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 		if target.boss and _owns("R-PRI-D"):
 			damage *= 1.15
 	if h.summon != "":
-		_damage(target,damage,h.owner_hero,int(h.owner))
+		var owner = early_upgrades.actor(self,int(h.owner))
+		if h.summon == "hound":
+			if h.get("whip_boost",false):
+				h.whip_boost = false
+				damage *= 1.5
+			if _owns("R-BEA-B") and not h.get("first_valid_hit",false):
+				damage *= 1.5
+			if _owns("V2-BEA-01") and rng.randf() < 0.25:
+				damage *= 2.0
+		elif not owner.is_empty() and _owns("V2-NEC-01") and owner.beam_time >= float(progression.special(self,"necromancer").beamRampSeconds):
+			damage *= 1.5
+		var actual = _damage(target,damage,h.owner_hero,int(h.owner),"summon_"+str(h.summon))
+		if actual > 0:
+			h.first_valid_hit = true
+		if not owner.is_empty() and h.summon == "hound" and _owns("O-5-BM-A4"):
+			_heal(owner,actual*0.1)
 		h.cd = 1.0/maxf(0.01,float(h.base.speed))
 		return
 	match id:
@@ -1191,12 +1260,26 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 		"warlock":
 			mid_upgrades.warlock(self,h,target,damage)
 		"beastmaster":
-			_damage(target,damage,id)
+			var dogs = heroes.filter(func(a): return a.hp > 0 and a.summon == "hound" and a.get("owner",-1) == h.uid)
+			if _owns("O-5-BM-A5"):
+				damage *= 1.0+minf(1.0,dogs.size()*0.25)
+			_damage(target,damage,id,h.uid)
 			target.beast_focus = elapsed+3.0
+			if _owns("O-5-BM-A3") and h.basic_count%3 == 0:
+				for dog in dogs:
+					dog.whip_boost = true
 		"necromancer":
 			pass
 		"dragonkin":
-			_damage(target,damage,id)
+			if _owns("R-DRA-B") and h.basic_count%3 == 0:
+				damage *= 1.5
+			if int(h.get("breath_lunges",0)) > 0:
+				h.breath_lunges -= 1
+				damage *= 1.5
+				early_upgrades.status(target,h,"burn",float(h.base.damage)*0.25,4)
+			_damage(target,damage,id,h.uid)
+			if _owns("R-DRA-D") and (target.boss or target.get("elite",false)) and early_upgrades.cooldown(self,h,"last_lunge_shield",5):
+				early_upgrades.shield(self,h,float(h.base.hp)*0.1,3)
 			var direction = (Vector2(target.p)-Vector2(h.p)).normalized()
 			var destination = Vector2(h.p)+direction*0.32
 			if destination.length() > 1.2:
@@ -1206,7 +1289,8 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 				target.p = (Vector2(target.p)+(Vector2(target.p)-Vector2(h.p)).normalized()*0.6).clamp(-half,half)
 		_:
 			_damage(target,damage,id)
-	var rate = float(h.base.speed)*(1.25 if float(h.get("banner_until",0.0)) > elapsed else 1.0)*(1.25 if h.blessing_until > elapsed and _owns("O-3-PR-B4") else 1.0)
+	var removed = actions.removed_classes.filter(func(id): return id != h.base.id).size() if _owns("R-G10") else 0
+	var rate = float(h.base.speed)*(1.0+(0.25 if float(h.get("banner_until",0.0)) > elapsed else 0.0)+(0.25 if h.blessing_until > elapsed and _owns("O-3-PR-B4") else 0.0)+minf(0.25,removed*0.05))
 	if id == "druid" and float(h.bear_until) > elapsed:
 		rate *= 0.8/0.65
 	if id == "barbarian" and float(h.frenzy_until) > elapsed:
@@ -1437,6 +1521,10 @@ func _physics_process(delta):
 	totems = totems.filter(func(t): return t.hp > 0 and float(t.expires) > elapsed)
 	for h in heroes:
 		if h.summon != "" and float(h.expires) <= elapsed:
+			if h.hp > 0 and h.summon == "undead" and _owns("R-NEC-D"):
+				var owner = early_upgrades.actor(self,int(h.owner))
+				if not owner.is_empty() and early_upgrades.cooldown(self,owner,"last_undead_expiry",1):
+					_heal(owner,float(owner.base.hp)*0.03)
 			h.hp = 0.0
 	heroes = heroes.filter(func(h): return h.summon == "" or h.hp > 0)
 	_step_effects(delta)
