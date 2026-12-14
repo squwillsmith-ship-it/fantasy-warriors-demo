@@ -21,7 +21,13 @@ func _run():
 		g.native_ui.tree_change(category)
 		check(g.native_ui.body.get_child_count()>=3,"Skill graph category "+str(category))
 	g.native_ui.tree_change(0)
+	var first_tile = g.native_ui.graph_buttons["D-T1-1"]
 	g.native_ui.select_node("D-T1-1")
+	check(g.native_ui.graph_buttons["D-T1-1"]==first_tile,"Skill selection retains tile instances")
+	var persistent_tree = g.native_ui.body
+	g.native_ui.show_page("Campaign")
+	g.native_ui.show_page("Skill tree")
+	check(g.native_ui.body==persistent_tree and g.native_ui.pages.size()==6,"Persistent editor-visible page scenes")
 	check(g.native_ui.tree_selected=="D-T1-1","Connected skill tile inspection")
 	g.native_ui.show_page("Merchant")
 	check(g.world.catalog.skills.ordinary.size()==403 and g.world.catalog.skills.legacy.size()==32,"Redesigned catalogue")
