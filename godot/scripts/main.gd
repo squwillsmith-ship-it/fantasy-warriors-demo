@@ -2,12 +2,18 @@ extends Node2D
 # First native vertical slice. All baseline numbers come from the audit catalogue.
 const FIELD = Rect2(24, 108, 780, 520)
 const SCALE = 26.0
-const SAVE_PATH = "user://native_migration_v1.json"
+const SAVE_PATH = "user://native_design_v121.json"
 var catalog: Dictionary
 var progression = preload("res://scripts/progression_rules.gd").new()
 var early_upgrades = preload("res://scripts/recruit_outlaw_upgrades.gd").new()
 var mid_upgrades = preload("res://scripts/devotion_occult_upgrades.gd").new()
 var campaign = preload("res://scripts/campaign_rules.gd").new()
+var design_rules = preload("res://scripts/design_hero_rules.gd").new()
+var run_kills = 0
+var bounty_earned = 0
+var pending_bounty = 0
+var prep_bonus = 0
+var black_pending = false
 var discovered_heroes: Array = []
 var owned_skins: Array = []
 var skin_streak = 0
@@ -115,11 +121,11 @@ var hero_picker: OptionButton
 var add_test: Button
 var tree_panel: Window
 var last_message = ""
-const NATIVE_UPGRADES = ["O-1-G1","O-1-G2","O-1-G3","O-1-G4","O-TW01","O-TW02"]
+const NATIVE_UPGRADES = ["D-T1-1","D-T1-2","D-T1-3","D-T1-4","O-TW01","O-TW02"]
 
 func _ready():
 	rng.randomize()
-	var raw = JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json"))
+	var raw = JSON.parse_string(FileAccess.get_file_as_string("res://data/design-v1.21.json"))
 	if not raw is Dictionary:
 		push_error("Missing or invalid migration catalogue.")
 		return
@@ -138,7 +144,7 @@ func _ready():
 
 func _build_ui():
 	var title = Label.new()
-	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.10"
+	title.text = "FANTASY WARRIORS  /  DESIGN V1.21 CANDIDATE"
 	title.position = Vector2(24, 14)
 	title.add_theme_font_size_override("font_size", 25)
 	add_child(title)
@@ -273,6 +279,9 @@ func _load_progress():
 		endless_seconds = maxf(0,float(saved.get("endless_seconds",0)))
 		endless_last = saved.get("endless_last",{})
 		pending_theft = maxi(0,int(saved.get("pending_theft",0)))
+		run_kills = maxi(0,int(saved.get("run_kills",0)))
+		pending_bounty = clampi(int(saved.get("pending_bounty",0)),0,4)
+		black_pending = bool(saved.get("black_pending",false))
 		commission = str(saved.get("commission",""))
 		saved_preparation = saved.get("preparation",{})
 		for key in saved.get("spell_loadout",[]):
@@ -301,7 +310,7 @@ func _save_progress():
 		return
 	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({"schema": 1, "stage": mini(10,stage+1) if mode == "won" and not campaign_complete and not _endless_active() else stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete,"attempted_stages":attempted_stages,"pity":pity_ledger,"pack_opens":pack_opens,"gateways":gateways,"run_highest":run_highest,"prestige":prestige,"shards":shards,"legacy_owned":legacy_owned,"knowledge_remainder":knowledge_remainder,"renown_carry":renown_carry,"run_clears":run_clears,"discovered_heroes":discovered_heroes,"owned_skins":owned_skins,"skin_streak":skin_streak,"endless_wave":endless_wave,"endless_best":endless_best,"endless_seconds":endless_seconds,"endless_last":endless_last,"endless_battle":_endless_active() and mode == "battle","pending_theft":pending_theft,"preparation":_preparation_snapshot(),"commission":commission,"spell_loadout":spell_loadout}))
+		file.store_string(JSON.stringify({"schema": 1, "stage": mini(10,stage+1) if mode == "won" and not campaign_complete and not _endless_active() else stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete,"attempted_stages":attempted_stages,"pity":pity_ledger,"pack_opens":pack_opens,"gateways":gateways,"run_highest":run_highest,"prestige":prestige,"shards":shards,"legacy_owned":legacy_owned,"knowledge_remainder":knowledge_remainder,"renown_carry":renown_carry,"run_clears":run_clears,"discovered_heroes":discovered_heroes,"owned_skins":owned_skins,"skin_streak":skin_streak,"endless_wave":endless_wave,"endless_best":endless_best,"endless_seconds":endless_seconds,"endless_last":endless_last,"endless_battle":_endless_active() and mode == "battle","pending_theft":pending_theft,"run_kills":run_kills,"pending_bounty":pending_bounty,"black_pending":black_pending,"preparation":_preparation_snapshot(),"commission":commission,"spell_loadout":spell_loadout}))
 
 func _endless_active() -> bool:
 	return endless_wave > 0 and not sandbox
@@ -330,7 +339,12 @@ func _prestige_now():
 	gateways.clear()
 	for id in class_kills:
 		class_kills[id] = 0
-	renown = 10 if _owns("R-E03") else 0
+	renown = 2 if _owns("R-E03") else 0
+	run_kills = 0
+	pending_bounty = 0
+	prep_bonus = 0
+	black_pending = false
+	attempted_stages.clear()
 	renown_carry = 0.0
 	knowledge_remainder = 0
 	pending_theft = 0
@@ -370,7 +384,7 @@ func _open_skin_box():
 func _preparation_snapshot() -> Dictionary:
 	if mode != "prep" or sandbox or merchant_rules.stock.is_empty():
 		return {}
-	return {"stage":stage,"prestige":prestige,"endless":endless_wave,"coins":coins,"stock":merchant_rules.stock.duplicate(true),"spell_loadout":spell_loadout.duplicate()}
+	return {"stage":stage,"prestige":prestige,"endless":endless_wave,"coins":coins,"bonus":prep_bonus,"stock":merchant_rules.stock.duplicate(true),"spell_loadout":spell_loadout.duplicate(),"black":black_market.snapshot()}
 
 func _restore_preparation(snapshot: Dictionary) -> bool:
 	if snapshot.is_empty() or int(snapshot.get("stage",0)) != stage or int(snapshot.get("prestige",-1)) != prestige or int(snapshot.get("endless",-1)) != endless_wave:
@@ -380,7 +394,7 @@ func _restore_preparation(snapshot: Dictionary) -> bool:
 	if offers.size() != _slot_cap() or stock.get("tiers",[]) != merchant_rules.stock.tiers or stock.get("flags",[]) != merchant_rules.stock.flags:
 		return false
 	var saved_coins = int(snapshot.get("coins",-1))
-	if saved_coins < 0 or saved_coins > _coin_cap():
+	if saved_coins < 0 or saved_coins > _coin_cap()+4:
 		return false
 	for o in offers:
 		if not o is Dictionary or not str(o.get("type","")) in ["standard","individual","double","triple","box","golden","mixed"] or not int(o.get("pack",-1)) in stock.tiers or int(o.get("list_price",0)) < int(o.get("qty",1)):
@@ -390,11 +404,15 @@ func _restore_preparation(snapshot: Dictionary) -> bool:
 		if str(o.type) in ["individual","double","triple"] and not heroes_by_id.has(o.get("hero","")):
 			return false
 	merchant_rules.stock = stock.duplicate(true)
+	prep_bonus = clampi(int(snapshot.get("bonus",0)),0,4)
+	black_market.restore(snapshot.get("black",{}))
 	coins = saved_coins
 	queue.clear()
 	for o in offers:
 		if o.sold:
 			queue.append("offer")
+	if not black_market.units.is_empty():
+		queue.append("black")
 	spell_loadout = snapshot.get("spell_loadout",[]).duplicate()
 	_rebuild_shop()
 	_refresh()
@@ -405,7 +423,10 @@ func _prepare(persist: bool = true):
 	if _endless_active():
 		stage = int(campaign.wave(endless_wave).family)
 	paused = false
-	coins = _coin_cap()
+	prep_bonus = 0 if sandbox else pending_bounty
+	if not sandbox:
+		pending_bounty = 0
+	coins = _coin_cap()+prep_bonus
 	slots_left = _slot_cap()
 	tower_hp = _tower_max()
 	queue.clear()
@@ -434,7 +455,12 @@ func _prepare(persist: bool = true):
 	faction_eligible = false
 	scheduled_kills = 0
 	black_market.reset()
+	design_rules.reset()
+	bounty_earned = 0
 	_roll_shop()
+	if not sandbox and black_pending:
+		black_market.open_preview(rng)
+		black_pending = false
 	if not sandbox and pending_theft > 0:
 		var floor_price = merchant_rules.price(merchant_rules.stock.offers[0])
 		coins -= mini(pending_theft,maxi(0,coins-floor_price))
@@ -448,20 +474,22 @@ func _merchant_enabled() -> bool:
 	return (not sandbox or test_merchant) and not black_market.active
 
 func _black_preview_pressed():
-	if not sandbox or not test_merchant or mode != "prep":
+	if mode != "prep":
 		return
 	if black_market.active:
 		black_market.return_to_normal()
-	elif queue.is_empty():
+		_save_progress()
+	elif sandbox and test_merchant and queue.is_empty():
 		black_market.open_preview(rng)
 	_refresh()
 
 func _black_buy(index: int):
 	var before = black_market.units.size()
-	if black_market.buy_test(self,index,black_pack_picker.selected):
+	if black_market.buy_product(self,index,black_pack_picker.selected):
 		if black_market.units.size() > before and not "black" in queue:
 			queue.append("black")
-		last_message = "Test purchase: "+str(black_market.offers[index])+"."
+		last_message = "Black Market purchase: "+str(black_market.offers[index])+"."
+		_save_progress()
 		_refresh()
 
 func _roll_shop():
@@ -471,8 +499,9 @@ func _roll_shop():
 		tiers.append(int(tier)-1)
 	if sandbox and test_merchant:
 		tiers = [0,1,2,3,4]
-		for i in range(1,21):
-			flags.append("R-M%02d"%i)
+		for id in progression.nodes:
+			if id.begins_with("D-T") or id.begins_with("R-M"):
+				flags.append(id)
 		coins = 30
 	merchant_rules.roll(tiers,6 if sandbox and test_merchant else _slot_cap(),flags,coins,commission)
 	_rebuild_shop()
@@ -524,7 +553,12 @@ func _reserve_offer(i: int):
 		_refresh()
 
 func _reroll_shop():
-	if mode != "prep" or not _merchant_enabled():
+	if mode != "prep":
+		return
+	if black_market.active:
+		_black_preview_pressed()
+		return
+	if not _merchant_enabled():
 		return
 	var remaining = merchant_rules.reroll(coins)
 	if remaining >= 0:
@@ -554,20 +588,23 @@ func _sum(kind: String,key = null) -> float:
 	return progression.sum(self,kind,key)
 
 func _can_edit_progress() -> bool:
-	return not sandbox and mode == "prep" and queue.is_empty()
+	return not sandbox and mode == "prep" and queue.is_empty() and black_market.sold.is_empty()
 
 func _coin_cap() -> int:
 	var cap = int(balance.economy.startingCoinMax)+int(_sum("coins"))
 	for id in progression.gates:
 		if progression.has(self,id):
 			cap += int(balance.economy.coinsPerClassGate)
-	return mini(40,cap)
+	for tier in range(1,6):
+		if progression.tier_open(self,tier) and _owns("D-T%d-4"%tier) and run_kills >= int(catalog.design.killGoals[tier-1]):
+			cap += 2
+	return cap
 
 func _slot_cap() -> int:
 	return int(balance.economy.startingShopSlots)+int(_sum("slots"))+int(_owns("R-M01"))+int(_owns("R-M18"))
 
 func _commission_changed(index: int):
-	if not _can_edit_progress() or not _owns("R-M20"):
+	if not _can_edit_progress() or not _owns("D-T5-3"):
 		return
 	commission = str(commission_picker.get_item_metadata(index))
 	_roll_shop()
@@ -587,7 +624,7 @@ func _purchase(id: String):
 	else:
 		renown -= cost
 		owned.append(id)
-	coins = _coin_cap()
+	coins = _coin_cap()+prep_bonus
 	tower_hp = _tower_max()
 	_roll_shop()
 	_save_progress()
@@ -600,7 +637,7 @@ func _open_gateway(tier: int):
 		return
 	renown -= progression.gateway_cost(self,tier)
 	gateways.append(tier+1)
-	coins = _coin_cap()
+	coins = _coin_cap()+prep_bonus
 	_roll_shop()
 	_save_progress()
 	last_message = "Unlocked "+str(merchant.packs[tier].name)+" Pack"
@@ -692,9 +729,10 @@ func _start_or_continue():
 	if mode != "prep" or queue.is_empty() or (campaign_complete and not sandbox and not _endless_active()):
 		return
 	var deployed = queue.filter(func(id): return id != "offer" and id != "black")
-	if sandbox:
-		deployed.append_array(black_market.units)
-		black_market.begin(_tower_max())
+	deployed.append_array(black_market.units)
+	black_market.begin(_tower_max())
+	if not sandbox:
+		black_market.commit_rewards(self)
 	var result = merchant_rules.resolve([0,0,0,0,0] if sandbox else pity_ledger)
 	deployed.append_array(result.heroes)
 	if not sandbox:
@@ -706,12 +744,9 @@ func _start_or_continue():
 		if not sandbox and not id in discovered_heroes:
 			discovered_heroes.append(id)
 		var base: Dictionary = progression.base(self,heroes_by_id[id])
-		if not sandbox:
-			base = campaign.deploy_skin(self,base)
-		else:
-			base = black_market.apply_hero(self,base)
+		base = black_market.apply_hero(self,base)
 		var angle = TAU * float(i) / float(deployed.size())
-		heroes.append(_new_actor(base,Vector2.from_angle(angle)*2.0))
+		heroes.append(_new_actor(base,Vector2.from_angle(angle)*rng.randf_range(1.8,7.2)))
 	var protected = false if _endless_active() else (test_protected if sandbox else not stage in attempted_stages)
 	wave_plan = _plan_wave(stage,_wave_slots(),_effective_prestige(),protected)
 	faction_eligible = campaign.invasion(stage,_effective_prestige(),protected,endless_wave if _endless_active() else 0)
@@ -735,15 +770,15 @@ func _new_actor(base: Dictionary, p: Vector2) -> Dictionary:
 	if balance.abilities.has(base.id):
 		var spec: Dictionary = progression.special(self,base.id)
 		if spec.trigger == "autoCharge":
-			actor.charge = float(spec.get("chargeSeconds",balance.combat.specialChargeSeconds))*minf(1.0,1.0 if _owns("O-5-G5") else _sum("chargeStart"))
+			actor.charge = float(spec.get("chargeSeconds",balance.combat.specialChargeSeconds))*minf(1.0,1.0 if _owns("D-T5-4") else _sum("chargeStart"))
 		actor.shield = float(base.hp)*_sum("startShield")
 		actor.shield_until = INF if actor.shield > 0 else 0.0
 	next_uid += 1
 	return actor
 
-func _spawn_summon(owner: Dictionary, kind: String, p: Vector2, cap: int) -> Dictionary:
-	var active = heroes.filter(func(h): return h.hp > 0 and h.summon == kind and h.get("owner",-1) == owner.uid)
-	if active.size() >= cap:
+func _spawn_summon(owner: Dictionary, kind: String, p: Vector2, cap: int, temporary: bool = false) -> Dictionary:
+	var active = heroes.filter(func(h): return h.hp > 0 and h.summon == kind and h.get("owner",-1) == owner.uid and not h.get("temporary_army",false))
+	if not temporary and active.size() >= cap:
 		active[0].hp = 0.0
 	var spec: Dictionary = progression.special(self,owner.base.id)
 	var base: Dictionary = balance.summons[kind].duplicate(true)
@@ -761,18 +796,20 @@ func _spawn_summon(owner: Dictionary, kind: String, p: Vector2, cap: int) -> Dic
 	base.hp = float(base.hp)*(1.0+_sum("summonAll")+_sum("summonHP",kind))
 	base.damage = float(base.damage)*(1.0+_sum("summonAll")+_sum("summonDamage",kind))
 	var counter = "hounds_summoned" if kind == "hound" else "undead_raised"
-	owner[counter] = int(owner.get(counter,0))+1
-	if (kind == "hound" and _owns("O-5-BM-B4") and owner[counter]%3 == 0) or (kind == "undead" and _owns("O-5-NE-B4") and owner[counter]%5 == 0):
+	if not temporary:
+		owner[counter] = int(owner.get(counter,0))+1
+	if not temporary and ((kind == "hound" and design_rules.has(self,"beastmaster",16) and owner[counter]%(2 if design_rules.has(self,"beastmaster",22) else 3)==0) or (kind=="undead" and design_rules.has(self,"necromancer",16) and owner[counter]%5==0)):
 		base.hp += float(balance.summons[kind].hp)
 		base.damage += float(balance.summons[kind].damage)
 		base.name = "Alpha Hound" if kind == "hound" else "Death Knight"
-	if kind == "hound" and _owns("V2-BEA-02"):
-		base.damage += float(balance.summons.hound.damage)*minf(0.5,_sum("damage","beastmaster")*0.5)
+	if kind=="undead":
+		base.speed *= 1.0+_sum("summonRate","undead")
 	var summon = _new_actor(base,p)
 	summon.summon = kind
 	summon.owner = owner.uid
 	summon.owner_hero = owner.base.id
-	summon.expires = elapsed+lifetime
+	summon.expires = elapsed+(15.0 if temporary else lifetime)
+	summon.temporary_army = temporary
 	summon.cd = 0.2
 	heroes.append(summon)
 	return summon
@@ -784,7 +821,7 @@ func _toggle_pause():
 
 func _abandon():
 	if mode == "battle":
-		_finish(false)
+		_finish(false,false)
 
 func _stage_data() -> Dictionary:
 	return balance.stages[stage-1]
@@ -800,7 +837,7 @@ func _scaled(stats: Dictionary, mutated: bool = false) -> Dictionary:
 	var mult = pow(1.08,_effective_prestige())*(2.0 if mutated else 1.0)
 	var w = campaign.wave(endless_wave) if _endless_active() else {"hp":1.0,"damage":1.0,"speed":1.0}
 	var rate = pow(1.02,_effective_prestige())*float(w.speed)
-	out.hp = float(stats.hp)*mult*float(w.hp)*(1.5 if sandbox and black_market.owns("Blood Moon") else 1.0)
+	out.hp = float(stats.hp)*mult*float(w.hp)*(1.5 if black_market.owns("Blood Moon") else 1.0)
 	out.damage = float(stats.damage)*mult*float(w.damage)
 	out.speed = float(stats.speed)*rate
 	out.attackPeriod = float(stats.get("attackPeriod",1.0))/rate
@@ -936,8 +973,11 @@ func _damage(e: Dictionary, amount: float, hero_id: String, owner: int = -1, kin
 		amount *= 1.0-minf(0.4,0.1*nearby.size())*(0.75 if kind == "hunterBleed" and _owns("V2-HUN-01") else 1.0)
 	if e.boss and hero_id != "" and _owns("O-5-G2"):
 		amount *= 1.25
-	if hero_id != "" and hero_id != "priest" and float(e.get("priest_brand_until",0)) > elapsed:
-		amount *= 1.15
+	amount *= 1.0+design_rules.mark_value(self,e,"amp")
+	if float(e.get("bash_until",0))>elapsed:
+		amount *= 1.25
+	if hero_id != "" and hero_id != "priest" and float(e.get("priest_brand_until",0))>elapsed:
+		amount *= 1.25 if design_rules.has(self,"priest",19) else 1.15
 	var actual = minf(float(e.hp),amount)
 	e.hp -= amount
 	e.last_hero = hero_id
@@ -962,130 +1002,20 @@ func _timed_damage(h: Dictionary,amount: float) -> float:
 
 func _hero_special(h: Dictionary, delta: float):
 	var id: String = h.base.id
-	if not balance.abilities.has(id) or balance.abilities[id].trigger != "autoCharge":
+	if h.summon != "" or not balance.abilities.has(id) or balance.abilities[id].trigger != "autoCharge":
 		return
 	var spec: Dictionary = progression.special(self,id)
 	var limit = float(spec.get("chargeSeconds",balance.combat.specialChargeSeconds))
-	h.charge = minf(limit,h.charge+delta*(1.0+_sum("chargeRate",id)+(0.5 if id == "warlock" and _owns("O-4-W-B3") and h.hp < float(h.base.hp)*0.5 else 0.0)))
+	h.charge = minf(limit,h.charge+delta*(1.0+_sum("chargeRate",id)))
 	if h.charge < limit:
 		return
-	var target = _nearest(h.p,enemies,maxf(float(balance.combat.acquisitionRange),maxf(float(h.base.range),5.0)))
+	var target = _hero_target(h)
 	if target.is_empty() and not id in ["paladin","nun","priest"]:
 		return
-	match id:
-		"knight":
-			if h.p.distance_to(target.p) > 2.3:
-				return
-			for e in _nearby(h.p,float(spec.bashRadius)):
-				e.stun = minf(0.5,float(spec.bashStunSeconds)) if e.boss else float(spec.bashStunSeconds)
-				if _owns("O-1-K-B3"):
-					_damage(e,_timed_damage(h,float(h.base.damage)*0.5)/float(h.base.get("skin_multiplier",1.0)),id,h.uid)
-			if _owns("O-1-K-B5"):
-				h.bash_strikes = 2
-			if _owns("R-KNI-D"):
-				early_upgrades.shield(self,h,float(h.base.hp)*0.15,4)
-			if _owns("V2-KNI-02") and (int(h.get("casts",0))+1)%3 == 0:
-				for ally in heroes:
-					if ally.uid != h.uid and ally.hp > 0 and ally.summon == "":
-						ally.banner_until = elapsed+5.0
-		"archer":
-			var nearby = _nearby(target.p,float(spec.volleyRadius))
-			for i in range(mini(nearby.size(),int(spec.volleyArrowCount))):
-				var e: Dictionary = nearby[i]
-				var crossfire = _owns("V2-ARC-01") and e.get("direct_hits",{}).keys().any(func(owner): return owner != h.uid and elapsed-float(e.direct_hits[owner]) <= 2.0)
-				var damage = _timed_damage(h,float(spec.volleyDamage))*(2.0 if _owns("O-1-A-B5") and early_upgrades.crit(self) else 1.0)*(1.5 if crossfire else 1.0)
-				_damage(e,damage,id,h.uid)
-				if _owns("O-1-A-B4"):
-					early_upgrades.status(self,e,h,"volley_bleed",damage*0.5,3)
-		"mage":
-			var current = target
-			var used: Array = []
-			var multipliers = [1.0,0.8,0.6,0.4]
-			for i in range(mini(int(spec.chainJumpCount),multipliers.size())):
-				if current.is_empty():
-					break
-				used.append(current)
-				var origin = current.p
-				_damage(current,_timed_damage(h,float(spec.chainDamage))*multipliers[i]*(2.0 if _owns("O-1-MG-B4") and (int(h.get("casts",0))+1)%3 == 0 else 1.0)*(1.5 if _owns("O-1-MG-B5") and early_upgrades.burning(current) else 1.0),id,h.uid)
-				current = {}
-				for e in _nearby(origin,float(spec.chainJumpRange)):
-					if not e in used:
-						current = e
-						break
-			if _owns("V2-MAG-02"):
-				h.furnace_shots = 2
-		"hunter":
-			traps.append({"p":target.p,"radius":float(spec.trapRadius),"until":elapsed+float(spec.trapDurationSeconds),"slow":float(spec.trapSlowMultiplier),"owner":h.uid,"seen":[]})
-		"barbarian":
-			h.frenzy_until = elapsed+float(spec.frenzyDurationSeconds)
-			h.frenzy_active = true
-			h.frenzy_attacks = 0
-			h.frenzy_kills = 0
-			h.frenzy_extra = 0.0
-		"rogue":
-			h.invisible_until = elapsed+float(spec.invisibilityDurationSeconds)
-			h.smoke_active = true
-			h.smoke_heals = 0
-			h.smoke_targets = []
-		"paladin":
-			var allies = _allies_near(h.p,float(spec.shieldRadius))
-			if allies.is_empty():
-				return
-			mid_upgrades.aegis(self,h,spec,allies)
-		"nun":
-			var candidates = _allies_near(h.p,float(spec.sanctuaryEligibilityRadius))
-			if not bool(spec.sanctuarySelfHealingAllowed):
-				candidates.erase(h)
-			if not candidates.any(func(a): return a.hp < float(a.base.hp)-0.001 or _owns("O-3-N-B4")):
-				return
-			h.sanctuary_until = elapsed+float(spec.sanctuaryLifetimeSeconds)
-			h.sanctuary_tick = 0.0
-			h.sanctuary_active = true
-			h.sanctuary_healed = []
-			h.sanctuary_self_heal = 0.0
-		"priest":
-			var allies = _allies_near(h.p,float(spec.blessingRadius))
-			if allies.is_empty():
-				return
-			for ally in allies:
-				ally.blessing_until = elapsed+float(spec.blessingDurationSeconds)*(2.0 if _owns("V2-PRI-02") and (int(h.get("casts",0))+1)%3 == 0 else 1.0)
-		"shaman":
-			totems = totems.filter(func(t): return t.owner != h.uid)
-			var p = Vector2(h.p)+Vector2(-0.3,0)
-			totems.append({"p":p,"hp":float(spec.totemHealth),"max_hp":float(spec.totemHealth),"owner":h.uid,"expires":elapsed+float(spec.totemLifetimeSeconds),"radius":float(spec.totemAggroRadius)})
-		"druid":
-			h.bear_until = elapsed+float(spec.bearFormDurationSeconds)*(2.0 if _owns("V2-DRU-02") and (int(h.get("casts",0))+1)%3 == 0 else 1.0)
-			h.bear_active = true
-			h.claws = 0
-			if _owns("R-DRU-B") or _owns("V2-DRU-01"):
-				early_upgrades.shield(self,h,float(h.base.hp)*(0.25 if _owns("V2-DRU-01") else 0.15),4)
-		"warlock":
-			mid_upgrades.siphon(self,h,target,spec)
-		"beastmaster":
-			for i in range(2 if _owns("O-5-BM-B5") else 1):
-				_spawn_summon(h,"hound",Vector2(h.p)+Vector2(0.65,0.4+i*0.15),int(spec.maximumActiveHounds)+(2 if _owns("O-5-BM-B5") else 0))
-		"dragonkin":
-			var direction = (Vector2(target.p)-Vector2(h.p)).normalized()
-			var count = 0
-			for e in enemies:
-				if e.hp <= 0 or count >= 6:
-					continue
-				var offset = Vector2(e.p)-Vector2(h.p)
-				if offset.length() <= float(spec.breathRange) and direction.dot(offset.normalized()) >= cos(deg_to_rad(float(spec.breathConeDegrees)*0.5)):
-					var damage = _timed_damage(h,float(spec.breathDamage))*(3.0 if _owns("V2-DRA-02") and (int(h.get("casts",0))+1)%3 == 0 else 1.0)*(1.5 if _owns("O-5-DR-B4") and early_upgrades.burning(e) else 1.0)
-					_damage(e,damage,id,h.uid)
-					if _owns("O-5-DR-B2"):
-						early_upgrades.status(self,e,h,"burn",damage*0.5,4)
-					count += 1
-			if count == 0:
-				return
-			if _owns("O-5-DR-B5"):
-				h.breath_lunges = 3
-	if id in ["archer","mage","warlock","dragonkin"] or (id == "knight" and _owns("O-1-K-B3")):
-		h.damaging_specials = int(h.get("damaging_specials",0))+1
-	h.charge = 0.0
-	h.casts = int(h.get("casts",0))+1
-	last_message = str(h.base.name)+" cast "+str(spec.name)
+	if design_rules.special(self,h,target,spec):
+		h.charge = 0.0
+		h.casts = int(h.get("casts",0))+1
+		last_message = str(h.base.name)+" cast "+str(spec.name)
 
 func _allies_near(origin: Vector2, radius: float) -> Array:
 	return heroes.filter(func(h): return h.hp > 0 and h.summon == "" and origin.distance_to(h.p) <= radius)
@@ -1100,51 +1030,29 @@ func _heal(h: Dictionary, amount: float) -> float:
 func _hit_hero(h: Dictionary, amount: float, linked: bool = false, source: Dictionary = {}):
 	if h.hp <= 0 or amount <= 0 or float(h.get("rescue_until",0.0)) > elapsed:
 		return
-	amount = early_upgrades.incoming(self,h,amount,source)
-	if h.base.id == "druid" and float(h.bear_until) > elapsed:
-		amount *= 0.60 if _owns("O-4-D-B5") else 0.85
-	if h.base.id == "dragonkin" and _owns("O-5-DR-A4"):
-		amount *= 0.8
-	if float(h.get("resolve_until",0.0)) > elapsed:
+	amount = design_rules.incoming(self,h,amount,source)
+	if float(h.get("aegis_guard_until",0))>elapsed:
 		amount *= 0.75
-	if float(h.get("aegis_guard_until",0)) > elapsed:
-		amount *= 0.75
-	if float(h.shield_until) <= elapsed:
+	if float(h.shield_until)<=elapsed:
 		h.shield = 0.0
 		h.aegis_owner = -1
+		h.bash_shield = false
 	var absorbed = minf(float(h.shield),amount)
 	h.shield -= absorbed
-	if absorbed > 0 and h.shield <= 0:
-		mid_upgrades.shield_broken(self,h)
+	if absorbed>0 and h.shield<=0:
+		design_rules.shield_broken(self,h)
 	var before = float(h.hp)
 	h.hp = maxf(0.0,before-amount+absorbed)
-	if h.hp < before and h.base.id == "dragonkin":
-		if _owns("O-5-DR-A3") and not source.is_empty() and source.hp > 0 and source in enemies:
-			early_upgrades.status(self,source,h,"burn",float(h.base.damage)*0.2,3)
-		if _owns("O-5-DR-A5") and h.hp > 0 and h.hp < float(h.base.hp)*0.25 and not h.get("dragonheart",false):
-			h.dragonheart = true
-			_heal(h,float(h.base.hp)*0.2)
-			early_upgrades.charge(self,h,1.0)
-	if h.hp <= 0 and h.summon == "undead" and _owns("V2-NEC-02") and not source.is_empty():
-		var owner = early_upgrades.actor(self,int(h.owner))
-		if not owner.is_empty():
-			owner.grave_vengeance = minf(1.0,float(owner.get("grave_vengeance",0))+0.05)
-	if h.base.id == "paladin" and h.hp < before and _owns("O-3-P-A3"):
-		h.damage_hits = int(h.get("damage_hits",0))+1
-		if h.damage_hits%5 == 0:
-			h.next_hammer = true
-	if h.hp > 0 and h.hp < float(h.base.hp)*0.25 and not h.get("resolve_used",false) and h.summon == "" and _owns("O-5-G4"):
-		h.resolve_used = true
-		h.resolve_until = elapsed+5.0
-	if h.hp <= 0 and sandbox and black_market.revive(h):
+	design_rules.after_hit(self,h,before,source)
+	if h.hp<=0 and black_market.revive(h):
 		last_message = "Phoenix Feather revived "+str(h.base.name)
-	if h.hp <= 0:
-		if not sandbox and h.summon == "" and not source.is_empty() and source.get("elite",false) and int(source.get("stage",0)) == 3:
+	if h.hp<=0:
+		if not sandbox and h.summon=="" and not source.is_empty() and source.get("elite",false) and int(source.get("stage",0))==3:
 			pending_theft += 1
 			_save_progress()
 		actions.down(self,h,source)
 	if not linked:
-		boss_rules.share(self,h,before-float(h.hp))
+		boss_rules.share(self,h,maxf(0.0,before-float(h.hp)))
 
 func _enemy_target(origin: Vector2) -> Dictionary:
 	return _nearest(origin,heroes.filter(func(h): return float(h.invisible_until) <= elapsed),float(balance.combat.enemyHeroDetection))
@@ -1212,39 +1120,33 @@ func _beam(h: Dictionary, target: Dictionary, delta: float):
 		h.beam_clock -= ticks*interval
 		var mult = 1.0+(float(spec.beamMaxRampMultiplier)-1.0)*minf(1.0,float(h.beam_time)/float(spec.beamRampSeconds))
 		var count = heroes.filter(func(a): return a.hp > 0 and a.summon == "undead" and a.get("owner",-1) == h.uid).size()
-		var bonus = (minf(0.5,count*0.1) if _owns("O-5-NE-A3") else 0.0)+float(h.get("grave_vengeance",0))
+		var bonus = minf(0.5,count*0.1) if design_rules.has(self,"necromancer",12) else 0.0
 		var elite = target.boss or target.get("elite",false)
 		if elite and _owns("R-NEC-B"):
 			mult *= 1.25
 		if elite and h.beam_time >= float(spec.beamRampSeconds) and _owns("O-5-NE-A5"):
 			mult *= 1.5
-		_damage(target,float(h.base.damage)*float(h.base.speed)*interval*mini(ticks,8)*(mult+bonus),"necromancer",h.uid)
+		_damage(target,float(h.base.damage)*float(h.base.speed)*interval*mini(ticks,8)*(mult+bonus),"necromancer",h.uid,"beam")
 
 func _on_enemy_death(e: Dictionary):
-	early_upgrades.death(self,e)
-	if not e.boss and not e.get("generated",false):
-		var killer = early_upgrades.actor(self,int(e.get("last_owner",-1)))
-		if not killer.is_empty() and killer.summon == "":
-			killer.personal_kills = int(killer.get("personal_kills",0))+1
-			if _owns("O-2-G4") and killer.personal_kills%5 == 0:
-				_heal(killer,float(killer.base.hp)*0.05)
-			if _owns("O-4-G5") and killer.personal_kills%10 == 0:
-				early_upgrades.charge(self,killer,0.15)
-			if _owns("R-BEA-D") and e.get("last_kind","") == "summon_hound" and early_upgrades.cooldown(self,killer,"last_hound_kill",2):
-				_heal(killer,float(killer.base.hp)*0.05)
-	mid_upgrades.death(self,e)
+	design_rules.death(self,e)
 	if e.boss or bool(e.get("generated",false)):
 		return
-	if int(e.get("stage",0)) == 2 and not e.get("elite",false):
+	if int(e.get("stage",0))==2 and not e.get("elite",false):
 		enemy_zones.append({"p":e.p,"radius":1.0,"expires":elapsed+2.0,"dps":_signature_scale()})
-	var necros = heroes.filter(func(h): return h.hp > 0 and h.base.id == "necromancer")
+	var necros = heroes.filter(func(h): return h.hp>0 and h.base.id=="necromancer" and h.summon=="")
 	if necros.is_empty():
 		return
 	var owner: Dictionary = necros[necro_round_robin%necros.size()]
 	necro_round_robin = (necro_round_robin+1)%necros.size()
-	var undead = _spawn_summon(owner,"undead",e.p,9 if _owns("O-5-NE-B5") else 6)
-	if _owns("O-5-NE-B5"):
-		undead.base.speed *= 1.25
+	var number = 2 if design_rules.has(self,"necromancer",23) and e.get("last_kind","")=="beam" and e.get("last_owner",-1)==owner.uid else 1
+	var cap = int(progression.special(self,"necromancer").undeadCapacity)
+	for i in range(number):
+		_spawn_summon(owner,"undead",e.p,cap)
+	if design_rules.has(self,"necromancer",24) and owner.get("undead_raised",0)>=30 and not owner.get("army_called",false):
+		owner.army_called = true
+		for i in range(12):
+			_spawn_summon(owner,"undead",e.p+Vector2.from_angle(i*TAU/12)*0.7,cap,true)
 
 func _slow_at(p: Vector2) -> float:
 	var mult = 1.0
@@ -1265,120 +1167,52 @@ func _bleed(target: Dictionary, h: Dictionary):
 	effects.append({"owner":h.uid,"left":duration,"clock":0.0,"damage":float(h.base.damage)*0.25*0.5/duration*(1.5 if _owns("O-2-H-A2") else 1.0)})
 	target.bleeds = effects
 
-func _basic_attack(h: Dictionary, target: Dictionary):
+func _basic_attack(h: Dictionary,target: Dictionary):
 	if target.hp <= 0:
 		return
 	h.basic_count = int(h.get("basic_count",0))+1
 	var id: String = h.base.id
 	var damage = float(h.base.damage)
-	if h.summon == "":
-		var bonus = 0.0
-		if _owns("R-G06"):
-			var classes: Dictionary = {}
-			for ally in heroes:
-				if ally.hp > 0 and ally.summon == "":
-					classes[ally.base.id] = true
-			if classes.size() >= 3:
-				bonus += 0.15
-		if _owns("O-2-G3") and not h.get("first_basic_used",false):
-			h.first_basic_used = true
-			bonus += 0.5
-		if target.hp < float(target.get("max_hp",target.hp))*0.25:
-			bonus += _sum("lowEnemy",id)
-		if float(h.invisible_until) > elapsed:
-			bonus += _sum("smokeDamage",id)
-		if target.boss or target.get("elite",false):
-			bonus += _sum("eliteBoss",id)
-		damage *= 1.0+bonus
-	if float(h.blessing_until) > elapsed:
-		damage *= 1.0+float(progression.special(self,"priest").blessingDamageBonus)
-		if target.boss and _owns("R-PRI-D"):
-			damage *= 1.15
-	if h.summon != "":
+	if h.summon == "hound" or h.summon == "undead":
 		var owner = early_upgrades.actor(self,int(h.owner))
 		if h.summon == "hound":
 			if h.get("whip_boost",false):
 				h.whip_boost = false
-				damage *= 1.5
-			if _owns("R-BEA-B") and not h.get("first_valid_hit",false):
-				damage *= 1.5
-			if _owns("V2-BEA-01") and rng.randf() < 0.25:
+				damage *= 2.0 if design_rules.has(self,"beastmaster",15) else 1.5
+			if design_rules.has(self,"beastmaster",20) and rng.randf()<0.25:
 				damage *= 2.0
-		elif not owner.is_empty() and _owns("V2-NEC-01") and owner.beam_time >= float(progression.special(self,"necromancer").beamRampSeconds):
-			damage *= 1.5
 		var actual = _damage(target,damage,h.owner_hero,int(h.owner),"summon_"+str(h.summon))
-		if actual > 0:
-			h.first_valid_hit = true
-		if not owner.is_empty() and h.summon == "hound" and _owns("O-5-BM-A4"):
+		if h.summon=="hound" and not owner.is_empty() and design_rules.has(self,"beastmaster",12):
 			_heal(owner,actual*0.1)
 		h.cd = 1.0/maxf(0.01,float(h.base.speed))
 		return
-	match id:
-		"knight":
-			if int(h.get("bash_strikes",0)) > 0:
-				damage *= 1.5
-				h.bash_strikes -= 1
-			_damage(target,damage,id,h.uid)
-		"archer":
-			early_upgrades.archer(self,h,target,damage)
-		"mage":
-			early_upgrades.mage(self,h,target,damage)
-		"hunter":
-			_damage(target,damage,id,h.uid)
-			_bleed(target,h)
-		"barbarian":
-			early_upgrades.barbarian(self,h,target,damage)
-		"rogue":
-			early_upgrades.rogue(self,h,target,damage)
-		"paladin":
-			mid_upgrades.hammer(self,h,target,damage)
-		"nun":
-			mid_upgrades.combo(self,h,target,damage)
-		"priest":
-			for k in range(1,4):
-				pending_hits.append({"at":elapsed+k*0.3,"target":target,"damage":damage/3.0,"hero":id,"owner":h.uid})
-		"shaman":
-			mid_upgrades.vial(self,h,target,damage)
-		"druid":
-			mid_upgrades.druid(self,h,target,damage)
-		"warlock":
-			mid_upgrades.warlock(self,h,target,damage)
-		"beastmaster":
-			var dogs = heroes.filter(func(a): return a.hp > 0 and a.summon == "hound" and a.get("owner",-1) == h.uid)
-			if _owns("O-5-BM-A5"):
-				damage *= 1.0+minf(1.0,dogs.size()*0.25)
-			_damage(target,damage,id,h.uid)
-			target.beast_focus = elapsed+3.0
-			if _owns("O-5-BM-A3") and h.basic_count%3 == 0:
-				for dog in dogs:
-					dog.whip_boost = true
-		"necromancer":
-			pass
-		"dragonkin":
-			if _owns("R-DRA-B") and h.basic_count%3 == 0:
-				damage *= 1.5
-			if int(h.get("breath_lunges",0)) > 0:
-				h.breath_lunges -= 1
-				damage *= 1.5
-				early_upgrades.status(self,target,h,"burn",float(h.base.damage)*0.25,4)
-			_damage(target,damage,id,h.uid)
-			if _owns("R-DRA-D") and (target.boss or target.get("elite",false)) and early_upgrades.cooldown(self,h,"last_lunge_shield",5):
-				early_upgrades.shield(self,h,float(h.base.hp)*0.1,3)
-			var direction = (Vector2(target.p)-Vector2(h.p)).normalized()
-			var destination = Vector2(h.p)+direction*0.32
-			if destination.length() > 1.2:
-				h.p = destination
-			if not target.boss:
-				var half = FIELD.size/SCALE/2.0-Vector2.ONE*0.8
-				target.p = (Vector2(target.p)+(Vector2(target.p)-Vector2(h.p)).normalized()*0.6).clamp(-half,half)
-		_:
-			_damage(target,damage,id)
-	var removed = actions.removed_classes.filter(func(id): return id != h.base.id).size() if _owns("R-G10") else 0
-	var rate = float(h.base.speed)*(1.0+(0.25 if float(h.get("banner_until",0.0)) > elapsed else 0.0)+(0.25 if h.blessing_until > elapsed and _owns("O-3-PR-B4") else 0.0)+minf(0.25,removed*0.05))
-	if id == "druid" and float(h.bear_until) > elapsed:
+	var bonus = 0.0
+	if _owns("R-G06") and h.summon=="":
+		var classes: Dictionary = {}
+		for a in heroes:
+			if a.hp>0 and a.summon=="":
+				classes[a.base.id] = true
+		if classes.size()>=3:
+			bonus += 0.15
+	if target.boss or target.get("elite",false):
+		bonus += _sum("eliteBoss",id)
+	if h.invisible_until>elapsed:
+		bonus += _sum("smokeDamage",id)
+	damage *= 1.0+bonus
+	if h.blessing_until>elapsed:
+		damage *= 1.0+float(progression.special(self,"priest").blessingDamageBonus)
+	design_rules.basic(self,h,target,damage)
+	var rate = float(h.base.speed)
+	if h.blessing_until>elapsed and design_rules.has(self,"priest",12):
+		rate *= 1.25 if design_rules.has(self,"priest",18) else 1.15
+	if id=="druid" and h.bear_until>elapsed:
 		rate *= 0.8/0.65
-	if id == "barbarian" and float(h.frenzy_until) > elapsed:
+	if id=="barbarian" and h.frenzy_until>elapsed:
 		rate *= float(progression.special(self,"barbarian").frenzyAttackSpeedMultiplier)
+	if h.get("werewolf",false) or h.get("demon",false):
+		rate *= 1.5
+	if float(h.get("enlightened_until",0))>elapsed:
+		rate *= 2.0
 	h.cd = 1.0/maxf(0.01,rate)
 
 func _step_effects(delta: float):
@@ -1389,9 +1223,9 @@ func _step_effects(delta: float):
 		if float(hit.at) <= elapsed:
 			var caster = early_upgrades.actor(self,int(hit.get("owner",-1)))
 			if hit.hero != "priest" or (not caster.is_empty() and float(caster.get("root_until",0)) <= elapsed and float(caster.get("control_until",0)) <= elapsed):
-				if hit.hero == "priest" and _owns("O-3-PR-A3"):
+				if hit.hero == "priest" and design_rules.has(self,"priest",11):
 					hit.target.priest_brand_until = elapsed+3.0
-				var mult = 1.5 if hit.hero == "priest" and _owns("O-3-PR-A4") and hit.target.hp < float(hit.target.get("max_hp",hit.target.hp))*0.3 else 1.0
+				var mult = 1.0
 				_damage(hit.target,float(hit.damage)*mult,hit.hero,int(hit.get("owner",-1)))
 			pending_hits.remove_at(i)
 	for e in enemies:
@@ -1434,7 +1268,7 @@ func _step_effects(delta: float):
 				if not key in t.seen:
 					t.seen.append(key)
 					_bleed(e,owner)
-	mid_upgrades.sanctuary_tick(self,delta)
+	design_rules.tick(self,delta)
 
 func _enemy_special(e: Dictionary,delta: float) -> bool:
 	if e.get("generated",false):
@@ -1548,13 +1382,14 @@ func _resolve_deaths():
 			e.no_burn_burst = false
 			e.no_bleed_burst = false
 			e.doom_marks = []
+			e.bounty_marks = []
 			e.no_doom_proc = false
 			boss_rules.init(self,e)
 			continue
 		if e.get("faction",false):
 			if not sandbox:
 				shards += 1.0
-			_reward(2*int(balance.economy.renownByStage[stage-1])+(5 if _owns("R-E10") else 0))
+			_reward(2+(1 if _owns("R-E10") else 0))
 			enemies.erase(e)
 			continue
 		if e.boss:
@@ -1578,7 +1413,7 @@ func _resolve_deaths():
 				var goal = int(catalog.skills.gateGoals.get(id,999999))
 				class_kills[id] = int(class_kills.get(id,0))+1
 				if int(class_kills[id]) == goal and _owns("R-E07"):
-					_reward(5)
+					_reward(1)
 			var multiplier = int(balance.economy.renownBossMultiplier) if e.boss else (int(balance.economy.get("renownEliteMultiplier",2)) if e.get("elite",false) else 1)
 			_income_reward(int(balance.economy.renownByStage[stage-1])*multiplier)
 			if not sandbox and not e.boss and _owns("O-4-G4"):
@@ -1601,7 +1436,6 @@ func _physics_process(delta):
 			if h.hp > 0 and Vector2(h.p).distance_to(zone.p) <= float(zone.radius):
 				_hit_hero(h,float(zone.dps)*active)
 	enemy_zones = enemy_zones.filter(func(z): return float(z.expires) > elapsed)
-	mid_upgrades.tick(self)
 	totems = totems.filter(func(t): return t.hp > 0 and float(t.expires) > elapsed)
 	for h in heroes:
 		if h.summon != "" and float(h.expires) <= elapsed:
@@ -1687,7 +1521,7 @@ func _physics_process(delta):
 		if e.p.distance_to(goal) > reach:
 			if e.stage != 1 or e.boss or e.elite or fmod(elapsed+int(e.uid)*0.17,0.8) < 0.36:
 				var hop = 0.8/0.36 if e.stage == 1 and not e.boss and not e.elite else 1.0
-				e.p = e.p.move_toward(goal,float(e.speed)*delta*_slow_at(e.p)*hop)
+				e.p = e.p.move_toward(goal,float(e.speed)*delta*minf(_slow_at(e.p),1.0-design_rules.mark_value(self,e,"slow"))*hop)
 		else:
 			e.cd -= delta
 			if e.get("ethereal",false) and e.cd <= 0.25:
@@ -1695,11 +1529,11 @@ func _physics_process(delta):
 			if e.cd <= 0.0:
 				if e.get("ethereal",false):
 					e.vulnerable_until = elapsed+1.05
-				var amount = float(e.damage)*((0.775 if _owns("O-4-S-A4") else 0.85) if float(e.get("weak_until",0.0)) > elapsed else 1.0)*(1.5 if float(e.get("ritual_until",0.0)) > elapsed else 1.0)
+				var amount = float(e.damage)*(1.0-float(e.get("weak_amount",0.15)) if float(e.get("weak_until",0.0))>elapsed else 1.0)*(1.5 if float(e.get("ritual_until",0.0)) > elapsed else 1.0)
 				if target.is_empty():
 					_tower_hit(amount)
 				elif not totem.is_empty():
-					mid_upgrades.hit_totem(self,totem,amount)
+					design_rules.hit_totem(self,totem,amount)
 				else:
 					_hit_hero(target,amount,false,e)
 				e.cd += float(e.period)
@@ -1762,12 +1596,11 @@ func _step_tower(delta: float):
 			shots.erase(shot)
 
 func _tower_hit(amount: float):
-	if sandbox:
-		amount = black_market.absorb(amount)
+	amount = black_market.absorb(amount)
 	tower_hp = maxf(0.0,tower_hp-maxf(0.0,amount))
 
 func _income_reward(amount: int):
-	var total = float(amount)*(1.0+_sum("income"))*(2.0 if sandbox and black_market.owns("Blood Moon") else 1.0)+renown_carry
+	var total = float(amount)*(1.0+_sum("income"))*(2.0 if black_market.owns("Blood Moon") else 1.0)+renown_carry
 	var gain = int(floor(total+0.000001))
 	if not sandbox:
 		renown_carry = total-gain
@@ -1779,18 +1612,22 @@ func _reward(amount: int):
 		renown += amount
 		_save_progress()
 
-func _finish(won: bool):
+func _finish(won: bool,resolved: bool = true):
 	if mode != "battle":
 		return
 	mode = "won" if won else "lost"
 	paused = false
-	var bonus = 0
-	if _owns("R-E08") and scheduled_kills >= 6:
-		bonus += mini(10,int(floor(attempt_start_renown*0.1)))
-	if won and not _endless_active() and _owns("R-E11"):
-		bonus += 5*mini(2,int(floor(attempt_start_coins/2.0)))
-	var minimum = int(balance.economy.renownByStage[stage-1])*int(balance.economy.renownMinimumMultiplier)
-	_reward(bonus+maxi(0,minimum-earned-bonus))
+	var topup = 0
+	if resolved and not sandbox:
+		var bonus = 0
+		if won and not _endless_active() and _owns("R-E11"):
+			bonus = mini(2,int(floor(attempt_start_coins/2.0)))
+		var minimum = int(balance.economy.renownByStage[stage-1])*int(balance.economy.renownMinimumMultiplier)
+		topup = maxi(0,minimum-earned-bonus)
+		run_kills += scheduled_kills
+		pending_bounty = bounty_earned
+		black_pending = prestige>=3 and design_rules.has(self,"hunter",24) and bounty_earned>=design_rules.bounty_cap(self) and design_rules.bounty_cap(self)>0
+		_reward(bonus+topup)
 	if not sandbox:
 		if _endless_active():
 			endless_seconds += elapsed
@@ -1798,19 +1635,17 @@ func _finish(won: bool):
 				endless_best = maxi(endless_best,endless_wave)
 				endless_wave += 1
 			else:
-				endless_last = {"wave":endless_wave,"seconds":endless_seconds,"reason":"Tower defeated"}
+				endless_last = {"wave":endless_wave,"seconds":endless_seconds,"reason":"Tower defeated" if resolved else "Abandoned"}
 				endless_wave = 0
 				stage = 10
 		elif won:
 			if not stage in run_clears:
 				run_clears.append(stage)
-				if _owns("R-E06"):
-					_reward(5)
 			run_highest = maxi(run_highest,stage)
 			if stage == 10:
 				campaign_complete = true
 		_save_progress()
-	last_message = ("Stage cleared." if won else "Attempt ended.")+"  Earned "+str(earned)+" Renown"+(" (test only)." if sandbox else ".")
+	last_message = ("Stage cleared." if won else ("Attempt ended." if resolved else "Attempt abandoned."))+" Earned "+str(earned)+" Renown (including "+str(topup)+" top-up)."
 	_refresh()
 
 func _screen(world: Vector2) -> Vector2:
@@ -1850,12 +1685,12 @@ func _refresh():
 		var cost = merchant_rules.price(o)
 		offer_buttons[i].text = merchant_rules.label(o)+(" [Sold]" if o.sold else " · "+str(cost)+"c")
 		offer_buttons[i].disabled = mode != "prep" or not _merchant_enabled() or (campaign_complete and not sandbox and not _endless_active()) or o.sold or coins < cost
-		reserve_buttons[i].visible = "R-M03" in merchant_rules.stock.flags
+		reserve_buttons[i].visible = "D-T2-3" in merchant_rules.stock.flags
 		reserve_buttons[i].text = "Held" if o.reserved else "Hold"
 		reserve_buttons[i].disabled = mode != "prep" or not _merchant_enabled() or o.sold or o.anchor != ""
-	reroll_button.disabled = mode != "prep" or not _merchant_enabled() or not merchant_rules.can_reroll(coins)
+	reroll_button.disabled = mode != "prep" or (not black_market.active and (not _merchant_enabled() or not merchant_rules.can_reroll(coins)))
 	reroll_button.text = "Reroll (%d free / %d paid)"%[merchant_rules.stock.free,merchant_rules.stock.paid]
-	commission_picker.visible = _owns("R-M20") and not sandbox
+	commission_picker.visible = _owns("D-T5-3") and not sandbox
 	commission_picker.disabled = not _can_edit_progress()
 	if commission_picker.visible:
 		commission_picker.clear()
@@ -1868,19 +1703,19 @@ func _refresh():
 			if commission == id:
 				commission_picker.select(i)
 	test_merchant_toggle.disabled = mode != "prep" or not sandbox
-	black_preview_button.visible = sandbox and test_merchant
+	black_preview_button.visible = black_market.active or (sandbox and test_merchant)
 	black_preview_button.disabled = mode != "prep" or (not queue.is_empty() and not black_market.active) or black_market.returned
 	black_preview_button.text = "Return to normal merchant" if black_market.active else "Preview Black Market"
-	black_preview_label.visible = sandbox and test_merchant and (black_market.active or black_market.returned)
-	black_preview_label.text = "BLACK MARKET — developer pricing only\nModifiers: "+", ".join(PackedStringArray(black_market.modifiers))+"\nTest Shards: "+str(black_market.preview_shards)+" · Test skins: "+str(black_market.temporary_skins.size())
+	black_preview_label.visible = black_market.active or black_market.returned
+	black_preview_label.text = "BLACK MARKET — provisional pricing\nModifiers: "+", ".join(PackedStringArray(black_market.modifiers))+"\nQueued Shards: "+str(black_market.preview_shards)
 	black_pack_picker.visible = black_market.active
 	black_pack_picker.disabled = mode != "prep"
 	for i in range(black_product_buttons.size()):
 		var button: Button = black_product_buttons[i]
 		button.visible = black_market.active and i < black_market.offers.size()
-		button.disabled = mode != "prep" or i in black_market.sold or coins < black_market.TEST_PRICE
+		button.disabled = mode != "prep" or not black_market.can_buy(self,i,black_pack_picker.selected)
 		if i < black_market.offers.size():
-			button.text = str(black_market.offers[i])+(" [Sold]" if i in black_market.sold else " · 1 test coin")
+			button.text = str(black_market.offers[i])+(" [Sold]" if i in black_market.sold else " · "+str(black_market.price(self,i,black_pack_picker.selected))+"c")
 	for id in upgrade_buttons:
 		var node = _skill_node(id)
 		upgrade_buttons[id].disabled = progression.check(self,id) != ""
@@ -1954,7 +1789,7 @@ func _draw_health(p: Vector2, fraction: float, width: float):
 func _show_tree():
 	if not is_instance_valid(tree_panel):
 		tree_panel = Window.new()
-		tree_panel.title = "Skill tree — audit catalogue"
+		tree_panel.title = "Skill tree — v1.21 design candidate"
 		tree_panel.size = Vector2i(850,620)
 		tree_panel.close_requested.connect(tree_panel.hide)
 		add_child(tree_panel)
@@ -1985,17 +1820,21 @@ func _refresh_tree():
 	info.text = "Renown %d   |   Shards %.2f   |   Prestige %d"%[renown,shards,prestige]
 	tree_list.add_child(info)
 	for tier in range(1,5):
-		var btn = _button(tree_list,"Open "+str(merchant.packs[tier].name)+" · "+str(progression.gateway_cost(self,tier))+" Renown · Stage "+str(progression.gateway_stages[tier-1])+" clear",_open_gateway.bind(tier))
+		var btn = _button(tree_list,"Open "+str(merchant.packs[tier].name)+" · "+"Free · "+str(run_kills)+"/"+str(catalog.design.killGoals[tier-1])+" kills · Stage "+str(progression.gateway_stages[tier-1])+" clear",_open_gateway.bind(tier))
 		btn.disabled = not progression.can_gateway(self,tier)
 	for id in progression.gates:
 		var gate: Dictionary = progression.gates[id]
-		var line = str(gate.hero).capitalize()+" kill challenge: %d / %d"%[int(class_kills.get(gate.hero,0)),gate.goal]
+		if not progression.tier_open(self,int(gate.tier)):
+			continue
+		var line = str(heroes_by_id[gate.hero].name)+" kill challenge: %d / %d"%[int(class_kills.get(gate.hero,0)),gate.goal]
 		if query == "" or query in line.to_lower() or query in id.to_lower():
 			var lbl = Label.new()
 			lbl.text = line+(" · complete (+2 coins)" if progression.has(self,id) else "")
 			tree_list.add_child(lbl)
 	for id in progression.nodes:
 		var n: Dictionary = progression.nodes[id]
+		if not progression.tier_open(self,int(n.get("tier",1))) or int(n.get("p",0))>prestige:
+			continue
 		if query != "" and not query in (str(n.name)+" "+str(n.id)+" "+str(n.effect)).to_lower():
 			continue
 		var reason = progression.check(self,id)
