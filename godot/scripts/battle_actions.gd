@@ -129,6 +129,8 @@ func arm(g,k: String) -> bool:
 
 func apply(g,k: String,p: Vector2,v: Dictionary,potency: float):
 	if k == "lightning":
+		if not g.simulation_mode:
+			g.visual_event.emit("lightning",p,{"radius":v.radius})
 		for e in g._nearby(p,float(v.radius)):
 			g._damage(e,float(v.amount)*potency,"")
 	else:
