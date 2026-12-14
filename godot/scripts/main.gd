@@ -15,6 +15,7 @@ var class_kills: Dictionary = {}
 var slots_left = 0
 var upgrade_buttons: Dictionary = {}
 var campaign_complete = false
+var verification_mode = false
 var coins = 0
 var tower_hp = 0.0
 var mode = "prep"
@@ -102,7 +103,7 @@ func _build_ui():
 	panel.add_child(hero_picker)
 	add_test = _button(panel, "Queue selected test hero", _queue_test)
 	var note = Label.new()
-	note.text = "Aim with mouse or touch. Basic combat only; specials and full progression pending."
+	note.text = "Aim with mouse or touch. Recruit abilities ported; later specials and full progression pending."
 	note.custom_minimum_size = Vector2(300, 0)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(note)
@@ -116,7 +117,7 @@ func _button(parent: Control, label: String, action: Callable) -> Button:
 	return button
 
 func _load_progress():
-	if not FileAccess.file_exists(SAVE_PATH):
+	if verification_mode or not FileAccess.file_exists(SAVE_PATH):
 		return
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 	if saved is Dictionary and saved.get("schema", 0) == 1:
@@ -132,7 +133,7 @@ func _load_progress():
 		campaign_complete = bool(saved.get("campaign_complete",false))
 
 func _save_progress():
-	if sandbox:
+	if sandbox or verification_mode:
 		return
 	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
@@ -244,11 +245,14 @@ func _start_or_continue():
 		var id = _draw_pack() if queue[i] == "pack" else queue[i]
 		var base: Dictionary = heroes_by_id[id]
 		var angle = TAU * float(i) / float(queue.size())
-		heroes.append({"base":base, "p":Vector2.from_angle(angle)*2.0, "hp":float(base.hp), "cd":0.0})
+		heroes.append({"base":base, "p":Vector2.from_angle(angle)*2.0, "hp":float(base.hp), "cd":0.0,"charge":0.0})
 	mode = "battle"
 	spawn_clock = 0.0
 	shot_clock = 0.0
-	last_message = "Deployed: " + ", ".join(heroes.map(func(h): return str(h.base.name)))
+	var names: PackedStringArray = []
+	for h in heroes:
+		names.append(str(h.base.name))
+	last_message = "Deployed: " + ", ".join(names)
 	_refresh()
 
 func _toggle_pause():
@@ -294,6 +298,59 @@ func _nearest(origin: Vector2, group: Array, limit: float) -> Dictionary:
 			best = item
 	return best
 
+func _damage(e: Dictionary, amount: float, hero_id: String):
+	if e.hp > 0 and amount > 0:
+		e.hp -= amount
+		e.last_hero = hero_id
+
+func _nearby(origin: Vector2, radius: float) -> Array:
+	var result: Array = []
+	for e in enemies:
+		if e.hp > 0 and origin.distance_to(e.p) <= radius:
+			result.append(e)
+	result.sort_custom(func(a,b): return origin.distance_squared_to(a.p) < origin.distance_squared_to(b.p))
+	return result
+
+func _recruit_special(h: Dictionary, delta: float):
+	var id: String = h.base.id
+	if not id in ["knight","archer","mage"]:
+		return
+	var spec: Dictionary = balance.abilities[id]
+	var limit = float(spec.get("chargeSeconds",balance.combat.specialChargeSeconds))
+	h.charge = minf(limit,h.charge+delta)
+	if h.charge < limit:
+		return
+	var target = _nearest(h.p,enemies,maxf(float(balance.combat.acquisitionRange),maxf(float(h.base.range),5.0)))
+	if target.is_empty():
+		return
+	match id:
+		"knight":
+			if h.p.distance_to(target.p) > 2.3:
+				return
+			for e in _nearby(h.p,float(spec.bashRadius)):
+				e.stun = minf(0.5,float(spec.bashStunSeconds)) if e.boss else float(spec.bashStunSeconds)
+		"archer":
+			var nearby = _nearby(target.p,float(spec.volleyRadius))
+			for i in range(mini(nearby.size(),int(spec.volleyArrowCount))):
+				_damage(nearby[i],float(spec.volleyDamage),id)
+		"mage":
+			var current = target
+			var used: Array = []
+			var multipliers = [1.0,0.8,0.6,0.4]
+			for i in range(mini(int(spec.chainJumpCount),multipliers.size())):
+				if current.is_empty():
+					break
+				used.append(current)
+				var origin = current.p
+				_damage(current,float(spec.chainDamage)*multipliers[i],id)
+				current = {}
+				for e in _nearby(origin,float(spec.chainJumpRange)):
+					if not e in used:
+						current = e
+						break
+	h.charge = 0.0
+	last_message = str(h.base.name)+" cast "+str(spec.name)
+
 func _physics_process(delta):
 	if mode != "battle" or paused:
 		return
@@ -312,6 +369,7 @@ func _physics_process(delta):
 	for h in heroes:
 		if h.hp <= 0:
 			continue
+		_recruit_special(h,delta)
 		h.cd = maxf(0.0,h.cd-delta)
 		var target = _nearest(h.p,enemies,FIELD.size.length()/SCALE/2.0)
 		if target.is_empty():
@@ -320,11 +378,17 @@ func _physics_process(delta):
 		if distance > float(h.base.range):
 			h.p = h.p.move_toward(target.p,float(h.base.walk)*delta)
 		elif h.cd <= 0.0:
-			target.hp -= float(h.base.damage)
-			target.last_hero = h.base.id
+			_damage(target,float(h.base.damage),h.base.id)
+			if h.base.id == "mage":
+				var nearby = _nearby(target.p,1.05).filter(func(e): return e != target)
+				for i in range(mini(4,nearby.size())):
+					_damage(nearby[i],float(h.base.damage)*0.60,h.base.id)
 			h.cd = 1.0/maxf(0.01,float(h.base.speed))
 	for e in enemies:
 		if e.hp <= 0:
+			continue
+		if float(e.get("stun",0.0)) > 0:
+			e.stun = maxf(0.0,float(e.stun)-delta)
 			continue
 		var target = _nearest(e.p,heroes,float(balance.combat.enemyHeroDetection))
 		var goal = Vector2.ZERO if target.is_empty() else Vector2(target.p)
@@ -349,8 +413,7 @@ func _physics_process(delta):
 		var consumed = false
 		for e in enemies:
 			if e.hp > 0 and Geometry2D.get_closest_point_to_segment(e.p,shot.p,next).distance_to(e.p) <= float(balance.towerFire.projectileRadius)+(0.75 if e.boss else 0.35):
-				e.hp -= float(balance.towerFire.damage)
-				e.last_hero = ""
+				_damage(e,float(balance.towerFire.damage),"")
 				consumed = true
 				break
 		shot.p = next
