@@ -11,6 +11,19 @@ func _run():
 	g.verification_mode = true
 	root.add_child(g)
 	g.set_physics_process(false)
+	check(g.native_art.textures.has("title") and g.native_art.textures.has("field") and g.native_art.textures.has("portrait_knight"),"Interim WebP assets decoded")
+	check(g.native_ui.page=="Home" and g.native_ui.overlay.visible,"Native title menu")
+	for page in ["Campaign","Merchant","Skill tree","Collection","Developer"]:
+		g.native_ui.show_page(page)
+		check(g.native_ui.page==page and g.native_ui.body.get_child_count()>0,"Native screen "+page)
+	g.native_ui.show_page("Skill tree")
+	for category in range(4):
+		g.native_ui.tree_change(category)
+		check(g.native_ui.body.get_child_count()>=3,"Skill graph category "+str(category))
+	g.native_ui.tree_change(0)
+	g.native_ui.select_node("D-T1-1")
+	check(g.native_ui.tree_selected=="D-T1-1","Connected skill tile inspection")
+	g.native_ui.show_page("Merchant")
 	check(g.catalog.skills.ordinary.size()==403 and g.catalog.skills.legacy.size()==32,"Redesigned catalogue")
 	check(g.balance.heroes.size()==15 and g.heroes_by_id.hunter.name=="Bounty Hunter","Roster identity")
 	check(g.coins==2 and g.slots_left==1,"Opening economy")
@@ -49,6 +62,7 @@ func _run():
 		g._queue_test()
 	g._start_or_continue()
 	check(g.heroes.size()==15 and g.design_rules.eggs.size()==1,"All heroes and Dragon Egg")
+	check(g.native_ui.page=="Battle" and not g.native_ui.overlay.visible and g.native_ui.nav["Merchant"].disabled,"Battle HUD and navigation lock")
 	for h in g.heroes:
 		h.p=Vector2.ZERO
 	for i in range(12):
