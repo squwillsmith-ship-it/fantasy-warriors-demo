@@ -19,9 +19,15 @@ func _run():
 	check(world.queue.size()==1,"Headless purchase")
 	world._start_or_continue()
 	check(world.mode=="battle" and world.heroes.size()==1 and not world.paused,"Headless deploy")
+	check(world.heroes[0] is RefCounted and world.heroes[0].has("hp"),"Typed hero state")
+	var test_actor = world.heroes[0]
+	test_actor["test_extension"] = 42
+	check(test_actor.read("test_extension",0)==42 and test_actor.erase("test_extension"),"Optional effect state compatibility")
 	for i in range(120):
 		world._physics_process(1.0/60.0)
 	check(world.elapsed>0 and world.spawned>0,"Headless physics")
+	check(world.enemies[0] is RefCounted,"Typed enemy state")
+	check(world.progression.compile_count==1,"Stable loadout compiled once across ticks")
 	world._finish(false)
 	check(world.renown>=5,"Headless reward transaction")
 	world._start_or_continue()
@@ -37,6 +43,7 @@ func _run():
 	for i in range(60):
 		world._physics_process(1.0/60.0)
 	check(not world.in_combat_tick and not world.progression.tick_active,"Tick scope released")
+	check(world.progression.compile_count>=2,"Loadout recompiled after changing upgrades")
 	check(root.get_child_count()==0,"No gameplay scene nodes created")
 	if failures.is_empty():
 		print("Standalone architecture verification passed")
