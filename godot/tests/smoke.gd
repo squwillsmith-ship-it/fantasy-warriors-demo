@@ -543,7 +543,7 @@ func _run():
 	check(is_equal_approx(float(upgraded.hp),float(game.heroes_by_id.knight.hp)*1.5),"Hero health applied additively")
 	game._purchase("O-1-K-A1")
 	check(game.renown == old_renown-10,"Duplicate node purchase rejected")
-	check(game.progression.check(game,"O-5-DR-A3") == "Effect pending","Unported combat effect cannot charge Renown")
+	check(game.progression.check(game,"O-5-DR-A3").begins_with("Requires"),"Locked Mythic upgrade cannot charge Renown")
 	check(not game.progression.can_gateway(game,1),"Stage clear required for next pack")
 	game.run_highest = 1
 	game._open_gateway(1)
@@ -764,6 +764,106 @@ func _run():
 	for node in game.progression.nodes:
 		if node.begins_with("O-3-P-") or node.begins_with("O-4-W-"):
 			check(game.progression.supported(node),"Mid branch enabled "+node)
+	# Consolidated gameplay milestone: all audit nodes registered and campaign state transitions.
+	game._prepare()
+	game.test_spell_nodes.clear()
+	for i in range(12,15):
+		game.hero_picker.select(i)
+		game._queue_test()
+	game._start_or_continue()
+	beast = game.heroes[0]
+	necro = game.heroes[1]
+	dragon = game.heroes[2]
+	for h in game.heroes:
+		h.p = Vector2.ZERO
+	game.enemies.clear()
+	enemy = game._spawn(false)
+	enemy.p = Vector2(1,0)
+	enemy.hp = 10000.0
+	enemy.max_hp = 10000.0
+	game.test_spell_nodes = ["O-5-BM-B4","O-5-BM-A3","O-5-BM-A4","O-5-BM-A5"]
+	var hound: Dictionary = {}
+	for i in range(3):
+		hound = game._spawn_summon(beast,"hound",Vector2.ZERO,4)
+	check(hound.base.name == "Alpha Hound" and hound.base.hp > game.balance.summons.hound.hp,"Third hound is Alpha")
+	beast.basic_count = 2
+	game._basic_attack(beast,enemy)
+	check(hound.whip_boost,"Whip primes owned hounds")
+	beast.hp = float(beast.base.hp)*0.5
+	var owner_hp = float(beast.hp)
+	game._basic_attack(hound,enemy)
+	check(beast.hp > owner_hp and not hound.whip_boost,"Hound lifesteal and one-use boost")
+	game.test_spell_nodes = ["O-5-NE-B4","V2-NEC-02"]
+	var raised: Dictionary = {}
+	for i in range(5):
+		raised = game._spawn_summon(necro,"undead",Vector2.ZERO,9)
+	check(raised.base.name == "Death Knight","Fifth undead is Death Knight")
+	game._hit_hero(raised,1000.0,false,enemy)
+	check(is_equal_approx(float(necro.grave_vengeance),0.05),"Undead destruction adds beam bonus")
+	game.test_spell_nodes = ["O-5-DR-A3","O-5-DR-A5","O-5-DR-B2","O-5-DR-B5","V2-DRA-02"]
+	dragon.hp = float(dragon.base.hp)*0.3
+	game._hit_hero(dragon,float(dragon.base.hp)*0.1,false,enemy)
+	check(dragon.dragonheart and dragon.hp > float(dragon.base.hp)*0.25,"Dragonheart activates once")
+	check(game.early_upgrades.burning(enemy),"Dragon retaliation burn")
+	dragon.casts = 2
+	game._hero_special(dragon,20.0)
+	check(dragon.breath_lunges == 3 and game.early_upgrades.own(enemy,dragon,"burn").size() == 1,"Dragon breath upgrades and refresh")
+	for id in game.progression.nodes:
+		check(game.progression.supported(id),"Audit upgrade enabled "+id)
+	check(game.campaign.wave(1).slots == 100 and game.campaign.wave(5).boss == 1 and game.campaign.wave(50).boss == 10,"Endless schedule normalization")
+	check(game.campaign.invasion(2,5,false) and not game.campaign.invasion(2,5,true),"Faction eligibility respects protection")
+	game._abandon()
+	game._start_or_continue()
+	game._toggle_test(false)
+	game._prepare()
+	game.owned.clear()
+	game.legacy_owned = ["R-E03","R-G01"]
+	game.run_highest = 5
+	game.prestige = 2
+	game.shards = 2.0
+	game.discovered_heroes = ["knight"]
+	game.owned_skins = ["knight:epic"]
+	game.class_kills["knight"] = 5
+	game.gateways = [2,3]
+	game._prestige_now()
+	check(game.prestige == 3 and game.shards == 7.0 and game.renown == 10,"Prestige payout and starting Renown")
+	check(game.stage == 1 and game.gateways.is_empty() and game.class_kills.knight == 0 and game.legacy_owned.size() == 2 and "knight:epic" in game.owned_skins,"Prestige resets only run state")
+	game.skin_streak = 3
+	var skin = game.campaign.box(game)
+	check(not skin.is_empty() and not skin.duplicate and game.shards == 6.0 and game.owned_skins.size() == 2,"Guaranteed new skin after three duplicates")
+	game._buy_offer(0)
+	var snapshot = game._preparation_snapshot()
+	var old_balance = game.coins
+	game._prepare(false)
+	check(game._restore_preparation(snapshot) and game.coins == old_balance and game.queue.size() == 1,"Restore sold stock without duplicate purchase")
+	game._start_or_continue()
+	game.enemies.clear()
+	var mutation = game._spawn(false,"mutated")
+	mutation.hp = 0.0
+	var old_shards = game.shards
+	game._resolve_deaths()
+	check(game.shards == old_shards+1.0,"Mutated enemy awards Shard")
+	var legion = game._spawn_faction(0)
+	legion.hp = 0.0
+	old_shards = game.shards
+	game._resolve_deaths()
+	check(game.shards == old_shards+1.0 and game.enemies.is_empty(),"Faction reward independent of campaign boss")
+	game._abandon()
+	game._start_or_continue()
+	game.campaign_complete = true
+	game.run_highest = 10
+	game._toggle_endless()
+	check(game.endless_wave == 1 and game.stage == 1 and game._wave_slots() == 100,"Enter Endless after campaign")
+	game._buy_offer(0)
+	game._start_or_continue()
+	game._finish(true)
+	check(game.endless_wave == 2 and game.endless_best == 1,"Endless clear advances wave")
+	game._start_or_continue()
+	check(game.stage == 2,"Endless family updates on preparation")
+	game._buy_offer(0)
+	game._start_or_continue()
+	game._finish(false)
+	check(game.endless_wave == 0 and game.campaign_complete and game.stage == 10,"Endless loss retains campaign completion")
 	game.enemies.clear()
 	game.queue_free()
 	if failures.is_empty():
