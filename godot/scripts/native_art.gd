@@ -6,6 +6,7 @@ const CREATURE_ATLAS = preload("res://art/creature_atlas.svg")
 const TERRAIN_ATLAS = preload("res://art/terrain_atlas.svg")
 const HERO_ACTION_ATLAS = preload("res://art/hero_action_atlas.svg")
 const CREATURE_ACTION_ATLAS = preload("res://art/creature_action_atlas.svg")
+const BOSS_ATLAS = preload("res://art/boss_atlas.svg")
 const PORTRAIT_ATLAS = preload("res://art/portrait_atlas.svg")
 const INTERFACE_ATLAS = preload("res://art/interface_atlas.svg")
 const UI_IDS = ["recruit","outlaw","devotion","occult","mythic","golden","mixed","box","coin","renown","shard","lightning","healing","frost","ember","tower","quest","upgrade","hero","prestige","settings","victory","defeat","lock","heart","capture","rescue","reroll","shop","map","skin","shiny","mercenary","phoenix","cursed","royal_guard","blood_moon","lucky_dice","royal_loot","shard_pouch"]
@@ -17,6 +18,7 @@ var textures: Dictionary = {}
 var hero_frames: Array = []
 var creature_frames: Array = []
 var terrain_frames: Array = []
+var boss_frames: Array = []
 var icons: Dictionary = {}
 
 func _cell(atlas: Texture2D, x: int, y: int, size: Vector2i) -> AtlasTexture:
@@ -38,6 +40,7 @@ func load_art():
 	hero_frames.clear()
 	creature_frames.clear()
 	terrain_frames.clear()
+	boss_frames.clear()
 	icons.clear()
 	for i in range(UI_IDS.size()):
 		icons[UI_IDS[i]] = _cell(INTERFACE_ATLAS,i%8,floori(i/8.0),Vector2i(32,32))
@@ -55,6 +58,11 @@ func load_art():
 		for f in range(4):
 			frames.append(_cell(CREATURE_ACTION_ATLAS,f,i,CELL))
 		creature_frames.append(frames)
+	for i in range(13):
+		var frames: Array = []
+		for f in range(8):
+			frames.append(_cell(BOSS_ATLAS,f,i,Vector2i(64,64)))
+		boss_frames.append(frames)
 	for i in range(10):
 		terrain_frames.append(_cell(TERRAIN_ATLAS,0,i,Vector2i(156,104)))
 	for i in range(IDS.size()):
@@ -124,7 +132,9 @@ func draw_background(g):
 
 func enemy_row(e) -> int:
 	if e.faction:
-		return 30+clampi(e.faction_index,0,2)
+		return 51+clampi(e.faction_index,0,2)
+	if e.boss:
+		return 41+clampi(e.stage-1,0,9)
 	if str(e.kind).contains("skeleton"):
 		return int(SPECIAL.undead)
 	if e.kind=="decoy":
@@ -134,8 +144,9 @@ func enemy_row(e) -> int:
 	return clampi(e.stage-1,0,9)*3+(2 if e.boss else (1 if e.elite else 0))
 
 func draw_creature(g,row: int,p: Vector2,size: float,frame: int=0,facing: int=1,tint: Color=Color.WHITE):
-	var texture: Texture2D = creature_frames[clampi(row,0,40)][clampi(frame,0,7)]
-	var dimensions = Vector2(size,size*1.2)
+	var is_boss = row>=41
+	var texture: Texture2D = boss_frames[clampi(row-41,0,12)][clampi(frame,0,7)] if is_boss else creature_frames[clampi(row,0,40)][clampi(frame,0,7)]
+	var dimensions = Vector2(size,size if is_boss else size*1.2)
 	var rect = Rect2(p-Vector2(dimensions.x/2,dimensions.y*0.88),dimensions)
 	if facing < 0:
 		rect.position.x += dimensions.x
