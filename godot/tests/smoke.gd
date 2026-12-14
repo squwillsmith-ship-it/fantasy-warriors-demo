@@ -119,6 +119,81 @@ func _run():
 	game.elapsed += 1.0
 	game._step_effects(1.0)
 	check(game.pending_hits.is_empty() and float(enemy.hp) < before_ray,"Delayed hits resolve after caster death")
+	# Occult/Mythic fixtures: full actor records with stable unique identities.
+	game._abandon()
+	game._start_or_continue()
+	for index in range(9,15):
+		game.hero_picker.select(index)
+		game._queue_test()
+	game._start_or_continue()
+	for h in game.heroes:
+		h.p = Vector2.ZERO
+	var shaman: Dictionary = game.heroes[0]
+	var druid: Dictionary = game.heroes[1]
+	var warlock: Dictionary = game.heroes[2]
+	var beast: Dictionary = game.heroes[3]
+	var necro: Dictionary = game.heroes[4]
+	var dragon: Dictionary = game.heroes[5]
+	for i in range(3):
+		game._spawn(false)
+		game.enemies[i].p = Vector2(1.0+i*0.5,0.0)
+		game.enemies[i].hp = 1000.0
+		game.enemies[i].max_hp = 1000.0
+	enemy = game.enemies[0]
+	second = game.enemies[1]
+	var initial_hp = float(second.hp)
+	game._basic_attack(shaman,enemy)
+	check(is_equal_approx(float(second.hp),initial_hp-float(shaman.base.damage)*0.6) and second.weak_until > game.elapsed,"Shaman splash and weakening")
+	game._hero_special(shaman,10.0)
+	check(game.totems.size() == 1 and not game._totem_target(enemy.p).is_empty(),"Totem attracts enemies")
+	game._hero_special(shaman,10.0)
+	check(game.totems.size() == 1,"Totem replacement")
+	initial_hp = float(second.hp)
+	game._basic_attack(druid,enemy)
+	check(is_equal_approx(float(second.hp),initial_hp-float(druid.base.damage)*0.7),"Druid vine wave")
+	game._hero_special(druid,12.0)
+	var druid_hp = float(druid.hp)
+	game._hit_hero(druid,4.0)
+	check(is_equal_approx(float(druid.hp),druid_hp-3.4),"Bear form damage reduction")
+	initial_hp = float(second.hp)
+	game._basic_attack(druid,enemy)
+	check(is_equal_approx(float(second.hp),initial_hp),"Bear uses single-target claw")
+	game._basic_attack(warlock,enemy)
+	check(enemy.doom_marks.size() == 1,"Warlock doom mark")
+	warlock.hp = float(warlock.base.hp)-5.0
+	var warlock_hp = float(warlock.hp)
+	game._hero_special(warlock,10.0)
+	check(is_equal_approx(float(warlock.hp),warlock_hp+4.0),"Life siphon heals half actual damage")
+	enemy.hp = 0.0
+	initial_hp = float(second.hp)
+	game._on_enemy_death(enemy)
+	check(is_equal_approx(float(second.hp),initial_hp-float(warlock.base.damage)*0.6),"Doom death explosion")
+	check(game.heroes.filter(func(h): return h.summon == "undead" and h.hp > 0).size() == 1,"Necromancer raises a defeated enemy")
+	for i in range(3):
+		game._hero_special(beast,10.0)
+	var dogs = game.heroes.filter(func(h): return h.summon == "hound" and h.hp > 0)
+	check(dogs.size() == 2,"Hound cap evicts oldest")
+	game._basic_attack(beast,second)
+	check(second.beast_focus > game.elapsed and game._summon_target(dogs[0]) == second,"Hounds prioritize whip target")
+	game._basic_attack(dogs[0],second)
+	check(second.last_hero == "beastmaster","Summon damage credits owner class")
+	var before_beam = float(second.hp)
+	game._beam(necro,second,0.2)
+	check(float(second.hp) < before_beam and necro.beam_target == second.uid,"Necromancer continuous beam")
+	game._beam(necro,second,3.0)
+	check(float(necro.beam_time) >= 3.0,"Beam ramps while sustained")
+	game._beam(necro,game.enemies[2],0.2)
+	check(is_equal_approx(float(necro.beam_time),0.2),"Beam ramp resets on retarget")
+	initial_hp = float(second.hp)
+	game._hero_special(dragon,12.0)
+	check(is_equal_approx(float(second.hp),initial_hp-float(game.balance.abilities.dragonkin.breathDamage)),"Dragon breath cone damage")
+	for i in range(8):
+		game._on_enemy_death(enemy)
+	check(game.heroes.filter(func(h): return h.summon == "undead" and h.hp > 0).size() == 6,"Undead owner cap")
+	game.elapsed = 20.0
+	game._physics_process(0.01)
+	check(game.heroes.filter(func(h): return h.summon != "" and h.hp > 0).is_empty(),"Summons expire")
+	check(game.totems.is_empty(),"Totems expire")
 	game.enemies.clear()
 	game.queue_free()
 	if failures.is_empty():
