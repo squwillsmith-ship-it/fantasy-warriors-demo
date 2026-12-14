@@ -4,6 +4,8 @@ const FIELD = Rect2(24, 108, 780, 520)
 const SCALE = 26.0
 const SAVE_PATH = "user://native_design_v121.json"
 var catalog: Dictionary
+var native_art = preload("res://scripts/native_art.gd").new()
+var native_ui = preload("res://scripts/native_ui.gd").new()
 var progression = preload("res://scripts/progression_rules.gd").new()
 var early_upgrades = preload("res://scripts/recruit_outlaw_upgrades.gd").new()
 var mid_upgrades = preload("res://scripts/devotion_occult_upgrades.gd").new()
@@ -137,7 +139,9 @@ func _ready():
 	for h in balance.heroes:
 		heroes_by_id[h.id] = h
 	_load_progress()
+	native_art.load_art()
 	_build_ui()
+	native_ui.build(self)
 	_prepare(false)
 	_restore_preparation(saved_preparation)
 	_save_progress()
@@ -1745,12 +1749,14 @@ func _refresh():
 	test_stage_picker.disabled = mode != "prep" or not sandbox
 	test_prestige_picker.editable = mode == "prep" and sandbox
 	test_protected_toggle.disabled = mode != "prep" or not sandbox
+	native_ui.refresh()
 	queue_redraw()
 
 func _draw():
-	draw_rect(FIELD,Color("#263b34"))
-	draw_rect(FIELD,Color("#a89973"),false,2)
-	draw_circle(FIELD.get_center(),24,Color("#cab480"))
+	draw_rect(Rect2(0,0,1152,768),Color("#10141c"))
+	if balance.is_empty():
+		return
+	native_art.draw_background(self)
 	draw_line(FIELD.get_center(),FIELD.get_center()+aim*35,Color.WHITE,2)
 	for trap in traps:
 		draw_circle(_screen(trap.p),float(trap.radius)*SCALE,Color("#cba95b"),false,2.0)
@@ -1764,6 +1770,13 @@ func _draw():
 		if t.hp > 0:
 			draw_circle(_screen(t.p),9,Color("#51dcc0"))
 			_draw_health(_screen(t.p),float(t.hp)/float(t.max_hp),9)
+	for egg in design_rules.eggs:
+		var p = _screen(egg.p)
+		draw_circle(p,10,Color("#dfad78"))
+		draw_circle(p,10,Color("#a45d42"),false,2)
+		_draw_health(p,1.0-clampf((float(egg.hatch)-elapsed)/30.0,0,1),10)
+	for cloud in design_rules.clouds:
+		draw_circle(_screen(cloud.p),1.5*SCALE,Color(.42,.55,.44,.25))
 	for h in heroes:
 		var c: Dictionary = h.get("capture",{})
 		if not c.is_empty():
@@ -1779,8 +1792,21 @@ func _draw():
 				draw_circle(_screen(h.p),float(balance.abilities.nun.sanctuaryRadius)*SCALE,Color(0.6,0.85,0.65,0.2))
 			if float(h.shield) > 0 and float(h.shield_until) > elapsed:
 				draw_circle(_screen(h.p),15,Color("#9ddaff"),false,2)
-			draw_circle(_screen(h.p),14 if float(h.bear_until) > elapsed else (7 if h.summon != "" else 10),Color(h.base.color))
-			_draw_health(_screen(h.p),float(h.hp)/float(h.base.hp),12)
+			var p = _screen(h.p)
+			var tint = Color.WHITE
+			if h.summon=="spectral":
+				tint = Color(0.65,0.9,1.0,0.5)
+			elif h.invisible_until>elapsed:
+				tint.a = 0.45
+			elif str(h.base.get("skin","")).contains(":epic"):
+				tint = Color("#d6b8ff")
+			elif str(h.base.get("skin","")).contains(":legendary"):
+				tint = Color("#ffe4a0")
+			var actor_scale = 1.35 if h.bear_until>elapsed or h.get("werewolf",false) or h.get("demon",false) else (0.7 if h.summon!="" else 1.0)
+			var sprite_id = str(h.summon) if h.summon in ["hound","undead","young_dragon"] else str(h.base.id)
+			var bob = sin(elapsed*8.0+float(h.uid))*1.0 if mode=="battle" else 0.0
+			native_art.draw_actor(self,sprite_id,p+Vector2(0,bob),actor_scale,tint)
+			_draw_health(p+Vector2(0,-12*actor_scale),float(h.hp)/float(h.base.hp),12)
 	for zone in enemy_zones:
 		draw_circle(_screen(zone.p),float(zone.radius)*SCALE,Color(0.85,0.3,0.15,0.25))
 	for pulse in boss_rules.pulses:
@@ -1789,10 +1815,11 @@ func _draw():
 		var sig: Dictionary = e.get("signature",{})
 		if not sig.is_empty():
 			draw_circle(_screen(sig.p),float(sig.radius)*SCALE,Color("#e78b9c"),false,2.0)
-		draw_circle(_screen(e.p),18 if e.boss else (13 if e.get("elite",false) else 9),Color("#d56a68"))
-		_draw_health(_screen(e.p),float(e.hp)/float(e.max_hp),14)
+		native_art.draw_enemy(self,e,_screen(e.p))
+		_draw_health(_screen(e.p)+Vector2(0,-10 if e.boss else -3),float(e.hp)/float(e.max_hp),14)
 	for shot in shots:
-		draw_circle(_screen(shot.p),4,Color("#f4de89"))
+		draw_line(_screen(shot.p)-Vector2(shot.v).normalized()*12,_screen(shot.p),Color("#edc879"),3)
+		draw_circle(_screen(shot.p),3,Color("#fff0b5"))
 
 func _draw_health(p: Vector2, fraction: float, width: float):
 	draw_rect(Rect2(p+Vector2(-width,-19),Vector2(width*2,4)),Color("#111820"))
