@@ -412,7 +412,12 @@ func _restore_preparation(snapshot: Dictionary) -> bool:
 		if not stock.has(key):
 			return false
 	var offers: Array = stock.get("offers",[])
-	if offers.size() != _slot_cap() or stock.get("tiers",[]) != merchant_rules.stock.tiers or stock.get("flags",[]) != merchant_rules.stock.flags:
+	if not stock.tiers is Array or not stock.flags is Array:
+		return false
+	# JSON decodes numbers as floats; normalize before strict Array comparison.
+	var restored_tiers = stock.tiers.map(func(t): return int(t))
+	var expected_tiers = merchant_rules.stock.tiers.map(func(t): return int(t))
+	if offers.size() != _slot_cap() or restored_tiers != expected_tiers or stock.flags != merchant_rules.stock.flags:
 		return false
 	var saved_coins = int(snapshot.get("coins",-1))
 	if saved_coins < 0 or saved_coins > _coin_cap()+4:
@@ -431,7 +436,16 @@ func _restore_preparation(snapshot: Dictionary) -> bool:
 			return false
 		if str(o.type) in ["individual","double","triple"] and not heroes_by_id.has(o.get("hero","")):
 			return false
-	merchant_rules.stock = stock.duplicate(true)
+	var restored = stock.duplicate(true)
+	restored.tiers = restored_tiers
+	for key in ["capacity","rerolls","free","paid","serial"]:
+		restored[key] = int(restored[key])
+	for o in restored.offers:
+		for key in ["pack","other","qty","list_price","discount","order"]:
+			o[key] = int(o[key])
+		if o.has("paid_price"):
+			o.paid_price = int(o.paid_price)
+	merchant_rules.stock = restored
 	prep_bonus = clampi(int(snapshot.get("bonus",0)),0,4)
 	black_market.restore(snapshot.get("black",{}))
 	coins = saved_coins
