@@ -1,8 +1,9 @@
 extends RefCounted
+const ActorFields = preload("res://core/entities/actor_state.gd")
 # Scene-independent targeting system. The world owns authoritative state.
 
-static func _nearest(g, origin: Vector2, group: Array, limit: float) -> Dictionary:
-	var best: Dictionary = {}
+static func _nearest(g, origin: Vector2, group: Array, limit: float):
+	var best = {}
 	var distance = limit
 	for item in group:
 		if item.hp <= 0:
@@ -24,8 +25,8 @@ static func _nearby(g, origin: Vector2, radius: float) -> Array:
 static func _allies_near(g, origin: Vector2, radius: float) -> Array:
 	return g.heroes.filter(func(h): return h.hp > 0 and h.summon == "" and origin.distance_to(h.p) <= radius)
 
-static func _enemy_target(g, origin: Vector2) -> Dictionary:
-	var best: Dictionary = {}
+static func _enemy_target(g, origin: Vector2):
+	var best = {}
 	var distance = float(g.balance.combat.enemyHeroDetection)
 	var candidates = g.hero_index.radius(origin,distance) if g.hero_index_active else g.heroes
 	for h in candidates:
@@ -37,12 +38,12 @@ static func _enemy_target(g, origin: Vector2) -> Dictionary:
 			best = h
 	return best
 
-static func _enemy_moved(g, e: Dictionary):
+static func _enemy_moved(g, e):
 	if g.enemy_index_active:
 		g.enemy_index.moved(e)
 
 static func _totem_target(g, origin: Vector2) -> Dictionary:
-	var best: Dictionary = {}
+	var best = {}
 	var distance = INF
 	for t in g.totems:
 		var d = origin.distance_to(t.p)
@@ -51,31 +52,31 @@ static func _totem_target(g, origin: Vector2) -> Dictionary:
 			distance = d
 	return best
 
-static func _hero_target(g, h: Dictionary) -> Dictionary:
+static func _hero_target(g, h):
 	# A living target stays committed until death; do not abandon it just because another is nearer.
-	var committed = int(h.get("target_uid",-1))
+	var committed = int(ActorFields.read_field(h,"target_uid",-1))
 	if g.enemy_index_active:
-		var target: Dictionary = g.enemy_index.lookup(committed)
+		var target = g.enemy_index.lookup(committed)
 		if not target.is_empty() and target.hp>0:
 			return target
 	else:
 		for e in g.enemies:
-			if int(e.get("uid",-2)) == committed and e.hp > 0:
+			if int(ActorFields.read_field(e,"uid",-2)) == committed and e.hp > 0:
 				return e
-	var best: Dictionary = {}
+	var best = {}
 	var distance = float(g.balance.combat.acquisitionRange)
 	for e in g.enemies:
-		if e.hp <= 0 or (e.get("ethereal",false) and float(e.get("vulnerable_until",0.0)) <= g.elapsed):
+		if e.hp <= 0 or (ActorFields.read_field(e,"ethereal",false) and float(ActorFields.read_field(e,"vulnerable_until",0.0)) <= g.elapsed):
 			continue
 		var d = Vector2(h.p).distance_to(e.p)
 		if d < distance:
 			best = e
 			distance = d
-	h.target_uid = int(best.get("uid",-1))
+	h.target_uid = int(ActorFields.read_field(best,"uid",-1))
 	return best
 
-static func _summon_target(g, h: Dictionary) -> Dictionary:
-	var best: Dictionary = {}
+static func _summon_target(g, h):
+	var best = {}
 	var score = INF
 	var limit = g.FIELD.size.length()/g.SCALE/2.0
 	for e in g.enemies:
@@ -83,7 +84,7 @@ static func _summon_target(g, h: Dictionary) -> Dictionary:
 			continue
 		var distance = Vector2(h.p).distance_to(e.p)
 		var rank = distance
-		if h.summon == "hound" and float(e.get("beast_focus",0.0)) > g.elapsed:
+		if h.summon == "hound" and float(ActorFields.read_field(e,"beast_focus",0.0)) > g.elapsed:
 			rank *= 0.35
 		if distance <= limit and rank < score:
 			score = rank
