@@ -852,5 +852,5 @@ func _reward(amount: int):
 func _finish(won: bool,resolved: bool = true):
 	world._finish(won,resolved)
 
-func _screen(world: Vector2) -> Vector2:
-	return world._screen(world)
+func _screen(position_in_world: Vector2) -> Vector2:
+	return world._screen(position_in_world)
