@@ -27,6 +27,7 @@ var design_rules:
 func configure(source,art):
 	world = source
 	native_art = art
+	world.visual_events_enabled = true
 	if not world.visual_event.is_connected(_visual_event):
 		world.visual_event.connect(_visual_event)
 	queue_redraw()
