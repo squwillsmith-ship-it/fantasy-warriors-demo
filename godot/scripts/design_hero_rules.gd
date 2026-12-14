@@ -34,7 +34,7 @@ func start_eggs(g):
 			eggs.append({"p":p,"owner":h.uid,"base":h.base.duplicate(true),"hatch":g.elapsed+30.0})
 
 func has(g,id: String,n: int) -> bool:
-	return g._owns("D-H-%s-%02d"%[CODES[id],n])
+	return g.progression.has_rank(g,id,n)
 
 func count(g,id: String,ranks: Array) -> int:
 	var total = 0
