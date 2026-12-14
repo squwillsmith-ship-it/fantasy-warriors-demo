@@ -15,10 +15,6 @@ static func _simulate_tick(g, delta):
 	g.totems = g.totems.filter(func(t): return t.hp > 0 and float(t.expires) > g.elapsed)
 	for h in g.heroes:
 		if h.summon != "" and float(h.expires) <= g.elapsed:
-			if h.hp > 0 and h.summon == "undead" and g._owns("R-NEC-D"):
-				var owner = g.early_upgrades.actor(g,int(h.owner))
-				if not owner.is_empty() and g.early_upgrades.cooldown(g,owner,"last_undead_expiry",1):
-					g._heal(owner,float(owner.base.hp)*0.03)
 			h.hp = 0.0
 	g.heroes = g.heroes.filter(func(h): return h.summon == "" or h.hp > 0)
 	g._step_effects(delta)
