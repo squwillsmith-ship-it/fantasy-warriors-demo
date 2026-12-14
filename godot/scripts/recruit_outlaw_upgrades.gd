@@ -44,6 +44,7 @@ func shield(g,h: Dictionary,amount: float,duration: float):
 	if h.hp > 0 and amount >= float(h.shield):
 		h.shield = amount
 		h.shield_until = g.elapsed+duration
+		h.aegis_owner = -1
 
 func incoming(g,h: Dictionary,amount: float,source: Dictionary) -> float:
 	if h.base.id == "knight":
