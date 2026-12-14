@@ -514,15 +514,7 @@ func refresh():
 	wave_bar.max_value = maxf(1.0,float(g._wave_slots()))
 	wave_bar.value = g.scheduled_kills
 	if g.mode=="battle":
-		var alive = g.heroes.filter(func(h): return h.hp>0 and h.summon=="").size()
-		var captured = g.heroes.filter(func(h): return not h.get("capture",{}).is_empty()).size()
-		hero_status.text = "Tower: %d / %d HP\nLiving warriors: %d\nCaptured: %d\nDefeated: %d / %d\nRenown earned: %d\nTime: %02d:%02d"%[ceil(g.tower_hp),ceil(g._tower_max()),alive,captured,g.scheduled_kills,g._wave_slots(),g.earned,int(g.elapsed/60),int(g.elapsed)%60]
-		for e in g.enemies:
-			if e.boss and e.hp>0:
-				hero_status.text += "\nBOSS · %d / %d HP"%[ceil(e.hp),ceil(e.max_hp)]
-		for h in g.heroes:
-			if h.summon=="" and (h.hp>0 or not h.get("capture",{}).is_empty()):
-				hero_status.text += "\n"+str(h.base.name)+" · "+("%d HP"%ceil(h.hp) if h.hp>0 else "CAPTURED")
+		refresh_battle_hud()
 	else:
 		hero_status.text = "Equip available spells before battle."
 		var key = str([page,g.stage,g.mode,g.coins,g.owned,g.legacy_owned,g.discovered_heroes,g.owned_skins,g.renown,g.shards,g.queue,g.merchant_rules.stock.get("offers",[]),g.black_market.active,g.run_kills,g.class_kills,g.prestige,g.test_spell_nodes.size()])
@@ -530,3 +522,19 @@ func refresh():
 			last_key = key
 			if overlay.visible:
 				rebuild()
+
+func refresh_battle_hud():
+	if not is_instance_valid(overlay) or g.mode!="battle":
+		return
+	wave_label.text = ("PAUSED" if g.paused else "BATTLE")+"  ·  "+stage_name(g.stage)
+	wave_bar.max_value = maxf(1.0,float(g._wave_slots()))
+	wave_bar.value = g.scheduled_kills
+	var alive = g.heroes.filter(func(h): return h.hp>0 and h.summon=="").size()
+	var captured = g.heroes.filter(func(h): return not h.get("capture",{}).is_empty()).size()
+	hero_status.text = "Tower: %d / %d HP\nLiving warriors: %d\nCaptured: %d\nDefeated: %d / %d\nRenown earned: %d\nTime: %02d:%02d"%[ceil(g.tower_hp),ceil(g._tower_max()),alive,captured,g.scheduled_kills,g._wave_slots(),g.earned,int(g.elapsed/60),int(g.elapsed)%60]
+	for e in g.enemies:
+		if e.boss and e.hp>0:
+			hero_status.text += "\nBOSS · %d / %d HP"%[ceil(e.hp),ceil(e.max_hp)]
+	for h in g.heroes:
+		if h.summon=="" and (h.hp>0 or not h.get("capture",{}).is_empty()):
+			hero_status.text += "\n"+str(h.base.name)+" · "+("%d HP"%ceil(h.hp) if h.hp>0 else "CAPTURED")
