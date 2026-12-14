@@ -197,6 +197,81 @@ func _run():
 	game._physics_process(0.01)
 	check(game.heroes.filter(func(h): return h.summon != "" and h.hp > 0).is_empty(),"Summons expire")
 	check(game.totems.is_empty(),"Totems expire")
+	# Encounter fixtures: exercise actual spawn/death/reward pathways.
+	game._abandon()
+	game.stage = 1
+	game._start_or_continue()
+	game.hero_picker.select(0)
+	game._queue_test()
+	game._start_or_continue()
+	var plan = game._plan_wave(1,48,5,false)
+	check(plan.count("elite") == 8 and plan.count("mutated") == 2,"Prestige elite and mutation quotas")
+	check(game._plan_wave(1,48,5,true).count("basic") == 48,"Protected first attempt planner")
+	var before_reward = game.earned
+	var king = game._spawn(true)
+	king.hp = float(king.max_hp)*0.5
+	game._resolve_deaths()
+	check(game.enemies.size() == 4 and game.boss_reward_pending and game.earned == before_reward,"King splits without premature reward")
+	for child in game.enemies:
+		child.hp = 0.0
+	game._resolve_deaths()
+	check(game.enemies.is_empty() and game.earned == before_reward,"Generated children award no Renown")
+	game.boss_spawned = true
+	game.spawned = int(game._stage_data().slots)
+	game._physics_process(0.01)
+	check(game.mode == "won" and game.earned == 10,"Split encounter pays one boss reward")
+	game._start_or_continue()
+	game.stage = 10
+	game.hero_picker.select(0)
+	game._queue_test()
+	game._start_or_continue()
+	var horror = game._spawn(true)
+	check(is_equal_approx(float(horror.hp),390.0),"Horror phase one HP")
+	horror.hp = 0.0
+	game._resolve_deaths()
+	check(horror.phase == 2 and is_equal_approx(float(horror.hp),455.0) and game.earned == 0,"Horror rebirth phase two")
+	horror.hp = 0.0
+	game._resolve_deaths()
+	check(horror.phase == 3 and is_equal_approx(float(horror.hp),545.0) and game.earned == 0,"Horror rebirth phase three")
+	horror.hp = 0.0
+	game._resolve_deaths()
+	check(game.enemies.is_empty() and game.earned == int(game.balance.economy.renownByStage[9])*int(game.balance.economy.renownBossMultiplier),"Horror final reward once")
+	game.stage = 5
+	var shield_enemy = game._spawn(false)
+	var shield_hp = float(shield_enemy.hp)
+	game._damage(shield_enemy,2.0,"knight")
+	check(is_equal_approx(float(shield_enemy.hp),shield_hp) and not shield_enemy.first_shield,"Kobold first-hit shield")
+	game._damage(shield_enemy,2.0,"knight")
+	check(is_equal_approx(float(shield_enemy.hp),shield_hp-2.0),"Kobold shield consumed")
+	game.stage = 8
+	var wraith = game._spawn(false)
+	var wraith_hp = float(wraith.hp)
+	game._damage(wraith,2.0,"knight")
+	check(is_equal_approx(float(wraith.hp),wraith_hp),"Wraith ethereal immunity")
+	wraith.vulnerable_until = game.elapsed+1.0
+	game._damage(wraith,2.0,"knight")
+	check(is_equal_approx(float(wraith.hp),wraith_hp-2.0),"Wraith attack vulnerability")
+	var pile = game._spawn(false,"elite")
+	pile.hp = 0.0
+	game._resolve_deaths()
+	check(game.enemies.filter(func(e): return e.kind == "skeleton").size() == 3,"Bone pile spawns three skeletons")
+	game.enemies.clear()
+	game.stage = 2
+	var plant = game._spawn(true)
+	game.heroes[0].p = plant.p
+	plant.next_signature = game.elapsed
+	game.boss_rules.step(game,plant)
+	check(float(game.heroes[0].root_until) > game.elapsed,"Plant boss root")
+	game.enemies.clear()
+	game.stage = 3
+	var orc = game._spawn(true)
+	game.heroes[0].hp = 100.0
+	game.heroes[0].p = orc.p
+	orc.next_signature = game.elapsed
+	check(game.boss_rules.step(game,orc) and not orc.signature.is_empty(),"Orc warning before slam")
+	game.elapsed += 1.2
+	game.boss_rules.step(game,orc)
+	check(is_equal_approx(float(game.heroes[0].hp),86.0),"Orc slam resolves after warning")
 	game.enemies.clear()
 	game.queue_free()
 	if failures.is_empty():
