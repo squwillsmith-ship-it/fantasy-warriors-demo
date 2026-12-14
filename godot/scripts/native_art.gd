@@ -4,6 +4,9 @@ const ActorFields = preload("res://core/entities/actor_state.gd")
 const HERO_ATLAS = preload("res://art/hero_atlas.svg")
 const CREATURE_ATLAS = preload("res://art/creature_atlas.svg")
 const TERRAIN_ATLAS = preload("res://art/terrain_atlas.svg")
+const INTERFACE_ATLAS = preload("res://art/interface_atlas.svg")
+const UI_IDS = ["recruit","outlaw","devotion","occult","mythic","golden","mixed","box","coin","renown","shard","lightning","healing","frost","ember","tower","quest","upgrade","hero","prestige","settings","victory","defeat","lock","heart","capture","rescue","reroll","shop","map","skin","shiny","mercenary","phoenix","cursed","royal_guard","blood_moon","lucky_dice","royal_loot","shard_pouch"]
+const BLACK_ICONS = {"Golden Pack":"golden","Mercenary Company":"mercenary","Phoenix Feather":"phoenix","Cursed Idol":"cursed","Royal Guard":"royal_guard","Blood Moon":"blood_moon","Lucky Dice":"lucky_dice","Royal Loot Box":"royal_loot","Shard Pouch":"shard_pouch"}
 const IDS = ["knight","archer","mage","hunter","barbarian","rogue","paladin","nun","priest","shaman","druid","warlock","beastmaster","necromancer","dragonkin"]
 const SPECIAL = {"hound":33,"undead":34,"young_dragon":35,"bear":36,"werewolf":37,"demon":38,"totem":39,"egg":40}
 const CELL = Vector2i(40,48)
@@ -11,6 +14,7 @@ var textures: Dictionary = {}
 var hero_frames: Array = []
 var creature_frames: Array = []
 var terrain_frames: Array = []
+var icons: Dictionary = {}
 
 func _cell(atlas: Texture2D, x: int, y: int, size: Vector2i) -> AtlasTexture:
 	var texture = AtlasTexture.new()
@@ -31,6 +35,9 @@ func load_art():
 	hero_frames.clear()
 	creature_frames.clear()
 	terrain_frames.clear()
+	icons.clear()
+	for i in range(UI_IDS.size()):
+		icons[UI_IDS[i]] = _cell(INTERFACE_ATLAS,i%8,floori(i/8.0),Vector2i(32,32))
 	for i in range(45):
 		var frames: Array = []
 		for f in range(6):
@@ -48,6 +55,23 @@ func load_art():
 		# Existing approved portrait illustrations remain distinct from battlefield sprites.
 		if not textures.has("portrait_"+IDS[i]):
 			textures["portrait_"+IDS[i]] = hero_frames[i*3][0]
+
+func icon(id: String) -> Texture2D:
+	return icons.get(id,icons.get("upgrade"))
+
+func offer_art(o: Dictionary) -> Texture2D:
+	var kind = str(o.get("type","standard"))
+	if kind in ["individual","double","triple"]:
+		return sprite(str(o.get("hero","knight")))
+	if kind in ["box","golden","mixed"]:
+		return icon(kind)
+	return icon(UI_IDS[clampi(int(o.get("pack",0)),0,4)])
+
+func black_art(product: String) -> Texture2D:
+	return icon(str(BLACK_ICONS.get(product,"shop")))
+
+func stage_icon(stage: int) -> Texture2D:
+	return creature_frames[clampi(stage-1,0,9)*3][0]
 
 func skin_rank(skin: String) -> int:
 	if skin.to_lower().contains("legendary"):
