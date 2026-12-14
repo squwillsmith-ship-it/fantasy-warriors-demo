@@ -129,8 +129,8 @@ func _load_progress():
 func _save_progress():
 	ProfileService._save_progress(self)
 
-func _flush_progress():
-	ProfileService._flush_progress(self)
+func _flush_progress(background: bool = false):
+	ProfileService._flush_progress(self,background)
 
 func _endless_active() -> bool:
 	return CampaignSession._endless_active(self)
@@ -364,6 +364,8 @@ func _resolve_deaths():
 	DeathSystem._resolve_deaths(self)
 
 func _physics_process(delta):
+	if not verification_mode:
+		save_failed = not save_io.poll()
 	if mode != "battle" or paused:
 		return
 	progression.begin_tick(self)
@@ -374,7 +376,7 @@ func _physics_process(delta):
 	enemy_index_active = false
 	hero_index_active = false
 	if save_dirty:
-		_flush_progress()
+		_flush_progress(true)
 	if not simulation_mode:
 		frame_changed.emit()
 		if mode=="battle":
@@ -440,3 +442,10 @@ func initialize_session():
 	_prepare(false)
 	_restore_preparation(saved_preparation)
 	_save_progress()
+
+func shutdown():
+	if save_dirty:
+		_flush_progress()
+	if not save_io.flush():
+		save_failed = true
+		push_warning("Latest campaign checkpoint could not be committed.")
