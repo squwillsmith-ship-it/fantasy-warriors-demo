@@ -27,7 +27,7 @@ Statuses distinguish structural integration from visual approval. An imported no
 | Collection / skin preview | Integrated first-pass | Portraits and selectable rarity art. |
 | Reveal / outcome motion | Integrated second-pass | Staggered reveal, sparks, fade, outcome overlay, page transitions, successful skin-box reveal and prestige ritual. Reduced motion and effect settings; no full loading screen, as startup remains synchronous. |
 | Font / style | Partial | Existing readable UI font and composition retained; dedicated pixel font and full device layout QA outstanding. Separate visual preference file controls reduced interface motion, extra particles and floating numbers. |
-| Automated verification | Verified (automated) | Latest boss/portrait checkpoint passed asset smoke, startup, native checks, bugfix, architecture, replay, save and scripted campaign equivalence; see CI below. |
+| Automated verification | Verified (automated) | Latest second-pass checkpoint passed asset smoke, startup, native checks, rendered fixtures, bugfix, architecture, replay, save and scripted campaign equivalence; see CI below. |
 | Physical visual / device QA | Outstanding | Software-rendered Linux fixture screenshots cover all ten stages and menu states; physical desktop/mobile inspection, animation timing and performance/memory on representative hardware remain. |
 | Audio | Outside this visual pass | No new audio. |
 
@@ -67,10 +67,10 @@ scripts/native_art.gd owns cached atlas references and selection; presentation/b
 - 0a02cfd425292cca8f26f8a8589994467b69fd4e: new asset checks passed; native smoke caught Signal.has_connections() unsupported by Godot 4.3. Replaced with explicit presentation opt-in flag.
 - b43a12573efd4c87ce2ee3b31c6489836467e287: regression run 49363537455 succeeded, including deterministic replay and scripted campaign equivalence; includes the active menus, tower, effects, skill icons, settings and ritual changes.
 - 01f1dbfd53adadb7b168c687d4de642c4b66e10d: first Xvfb/llvmpipe actual-render fixture run 49363656362 captured 21 screenshots and reported Rendered visual review passed. Workflow still failed on ALSA unavailable audio device (no game script error). Screenshot upload was skipped.
-- 2475594e095924a5c90cc13b39b47a23dcd7d3b5: reruns rendered and regression checks with Godot Dummy audio, run 49363826004. Check final outcome before claiming acceptance.
+- 2475594e095924a5c90cc13b39b47a23dcd7d3b5: rendered and regression checks with Godot Dummy audio, run 49363826004: all requested steps passed, including screenshot artifact upload, deterministic replay, scripted campaign equivalence, save writer and native tests. Organic campaign exploration was skipped. This is a software-render fixture check, not physical-device acceptance.
 
 ## Resume priorities
-1. Confirm final rendered workflow, inspect archived screenshot files and fix any visual issues.
+1. Inspect archived screenshot files for artistic/layout quality and fix any visual issues; final rendered workflow passed.
 2. Refine class faces, skin silhouettes, elite individuality and detailed motion frames; physical desktop and landscape-mobile render/performance profiling.
 3. Add bespoke visual effects for the remaining individually triggered upgrade hooks and all critical paths; detailed paired capture sequences and boss phases.
 4. Dedicated pixel font, startup/loading screen polish, remaining original manifesto UI parity (including settings and full-screen layouts).
