@@ -49,8 +49,20 @@ func _initialize():
 	for i in range(art.UI_IDS.size()):
 		check(art.icon(art.UI_IDS[i]) is AtlasTexture,"UI icon "+str(art.UI_IDS[i]))
 		check(ui_image.get_region(Rect2i((i%8)*32,floori(i/8.0)*32,32,32)).get_used_rect().has_area(),"nonempty UI icon")
+	check(art.BOSS_ATLAS.get_size()==Vector2(512,832),"boss atlas dimensions")
+	check(art.PORTRAIT_ATLAS.get_size()==Vector2(320,240),"portrait atlas dimensions")
+	check(art.boss_frames.size()==13,"boss row count")
+	var boss_image: Image = art.BOSS_ATLAS.get_image()
+	var portrait_image: Image = art.PORTRAIT_ATLAS.get_image()
+	for row in range(13):
+		for frame in range(8):
+			check(boss_image.get_region(Rect2i(frame*64,row*64,64,64)).get_used_rect().has_area(),"nonempty boss cell")
+			check(art.boss_frames[row][frame].get_size()==Vector2(64,64),"boss frame size")
+	for i in range(15):
+		check(art.portrait(art.IDS[i]).get_size()==Vector2(64,80),"portrait frame size")
+		check(portrait_image.get_region(Rect2i((i%5)*64,floori(i/5.0)*80,64,80)).get_used_rect().has_area(),"nonempty portrait")
 	if failures.is_empty():
-		print("Visual asset coverage passed: 540 hero cells, 328 creature cells, 40 icons, 10 terrains")
+		print("Visual asset coverage passed: 540 hero cells, 328 creature cells, 104 dedicated boss cells, 15 portraits, 40 icons, 10 terrains")
 		quit(0)
 	else:
 		quit(1)
