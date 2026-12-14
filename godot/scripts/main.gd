@@ -428,11 +428,11 @@ func _restore_preparation(snapshot: Dictionary) -> bool:
 		for key in ["type","pack","other","hero","qty","list_price","discount","sold","anchor","reserved","order"]:
 			if not o.has(key):
 				return false
-		if not str(o.get("type","")) in ["standard","individual","double","triple","box","mixed"] or not int(o.get("pack",-1)) in stock.tiers or int(o.get("list_price",0)) < int(o.get("qty",1)):
+		if not str(o.get("type","")) in ["standard","individual","double","triple","box","mixed"] or not int(o.get("pack",-1)) in restored_tiers or int(o.get("list_price",0)) < int(o.get("qty",1)):
 			return false
 		if o.get("sold",false) and int(o.get("order",0)) <= 0:
 			return false
-		if o.type=="mixed" and (not int(o.other) in stock.tiers or int(o.other)==int(o.pack)):
+		if o.type=="mixed" and (not int(o.other) in restored_tiers or int(o.other)==int(o.pack)):
 			return false
 		if str(o.type) in ["individual","double","triple"] and not heroes_by_id.has(o.get("hero","")):
 			return false
