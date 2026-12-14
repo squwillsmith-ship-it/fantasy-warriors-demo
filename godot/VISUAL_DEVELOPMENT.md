@@ -27,7 +27,7 @@ Statuses distinguish structural integration from visual approval. An imported no
 | Collection / skin preview | Integrated first-pass | Portraits and selectable rarity art. |
 | Reveal / outcome motion | Partial | Staggered reveal, sparks, fade and outcome overlay; bespoke loot box opening, prestige ritual, complete page transitions, settings/loading polish outstanding. |
 | Font / style | Partial | Existing UI font and composition retained; dedicated pixel font and full device layout QA outstanding. |
-| Automated verification | Verified at prior checkpoints | See CI below. Latest boss/portrait checkpoint has its own full test run. |
+| Automated verification | Verified (automated) | Latest boss/portrait checkpoint passed asset smoke, startup, native checks, bugfix, architecture, replay, save and scripted campaign equivalence; see CI below. |
 | Physical visual / device QA | Outstanding | Desktop and mobile rendered inspection, animation timing review, performance/memory measurement on representative hardware. |
 | Audio | Outside this visual pass | No new audio. |
 
@@ -56,10 +56,10 @@ scripts/native_art.gd owns cached atlas references and selection; presentation/b
 - 809da6b728: initial hero/creature/terrain import and native tests passed; run 49354351588.
 - c761bed5ec: interface integration smoke passed; run 49355150905.
 - 813aba89134e461dc8064d70695f9c1550d515a2: full combat visual checkpoint passed asset smoke, import, startup, native design and bugfix smoke, standalone architecture, save writer, deterministic replay and scripted campaign equivalence; run 49355984735. Organic campaign exploration was skipped.
-- 76a28ee766ac83f74e0a5de12efabe4e77101fe7: dedicated boss and portrait asset coverage, full CI requested. Do not infer completion of this run from earlier checkpoints.
+- 76a28ee766ac83f74e0a5de12efabe4e77101fe7: dedicated boss and portrait asset coverage, full CI passed in run 49357644627. Asset smoke, import, startup, native checks, bugfix checks, standalone architecture, deterministic replay, bounded benchmark, ordered save and scripted campaign equivalence all succeeded. Seeded campaign exploration skipped. Physical render/device QA remains outstanding.
 
 ## Resume priorities
-1. Confirm latest CI and fix regressions before merging.
+1. Preserve latest passing CI; fix any regressions revealed by rendered review before merging.
 2. Run physical rendered review and representative device profiling; refine distinct faces, enemy silhouettes, motion and skin designs.
 3. Produce remaining bespoke effect/capture/status/upgrade visual assets and replace retained illustration/tower/font assets.
 4. Finish UI motion and loot/prestige/settings/loading polish, then repeat full tests and visual acceptance.
