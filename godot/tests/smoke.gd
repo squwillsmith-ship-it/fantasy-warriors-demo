@@ -376,6 +376,97 @@ func _run():
 	check(game.stage == 10 and is_equal_approx(game._signature_scale(),pow(1.08,5)),"Developer stage and prestige")
 	game._toggle_test(false)
 	check(game.stage == 1 and game.prestige == 0,"Test stage and prestige do not leak to campaign")
+	# Capture and manual magic use independent test entitlements.
+	game._toggle_test(true)
+	game.test_prestige = 0
+	game._toggle_test_magic(true)
+	game.hero_picker.select(0)
+	game._queue_test()
+	game._start_or_continue()
+	knight = game.heroes[0]
+	knight.p = Vector2(3,0)
+	var captor = game._spawn(false)
+	captor.p = knight.p+Vector2(0.5,0)
+	game._hit_hero(knight,1000.0,false,captor)
+	check(knight.capture.required == 10 and captor.capturing == knight.capture.id,"First capture and captor lock")
+	game.paused = true
+	check(not game.actions.press(game,knight),"Paused capture input blocked")
+	game.paused = false
+	for i in range(9):
+		game.actions.pointer(game,knight.p)
+	check(knight.hp == 0 and knight.capture.progress == 9,"Nine taps insufficient")
+	game.actions.pointer(game,knight.p)
+	check(knight.hp == 1 and knight.rescues == 1 and captor.capturing == 0,"Tenth tap rescues at one HP")
+	game._hit_hero(knight,1000.0,false,captor)
+	check(knight.hp == 1,"Rescue invulnerability")
+	game.elapsed += 1.01
+	game._hit_hero(knight,1000.0,false,captor)
+	check(knight.capture.required == 20,"Second capture doubles threshold")
+	game.actions.press(game,knight)
+	game.elapsed += 1.5
+	game.actions.capture_tick(game)
+	check(is_equal_approx(float(knight.capture.progress),0.5),"Capture progress decays")
+	captor.hp = 0.0
+	game.actions.capture_tick(game)
+	check(knight.hp == 1 and knight.rescues == 2,"Captor death releases hero")
+	game.elapsed += 1.01
+	game._hit_hero(knight,1000.0)
+	check(knight.capture.required == 0,"No third rescue")
+	game.elapsed += 5.0
+	game.actions.capture_tick(game)
+	check(knight.capture.is_empty() and knight.hp == 0 and "knight" in game.actions.removed_classes,"Failed capture removes hero for attempt")
+	game._abandon()
+	game._start_or_continue()
+	game.hero_picker.select(0)
+	game._queue_test()
+	game._spell_pressed("lightning")
+	game._spell_pressed("healing")
+	check(game.actions.loadout(game).size() == 2,"Dual spell loadout")
+	game._start_or_continue()
+	knight = game.heroes[0]
+	knight.p = Vector2(3,0)
+	knight.hp = float(knight.base.hp)-10.0
+	var dummy = game._spawn(false)
+	dummy.p = knight.p
+	dummy.hp = 100.0
+	dummy.max_hp = 100.0
+	check(game.actions.arm(game,"lightning") and game.actions.cast(game,dummy.p),"Manual lightning cast")
+	check(is_equal_approx(float(dummy.hp),79.0) and not game.actions.ready(game,"lightning"),"Upgraded lightning and cooldown")
+	check(game.actions.arm(game,"healing") and game.actions.cast(game,knight.p),"Independent healing cooldown")
+	var health_before = float(knight.hp)
+	game.elapsed += 1.0
+	game.actions.tick(game,1.0)
+	check(is_equal_approx(float(knight.hp),health_before+3.5),"Upgraded healing per second")
+	game.actions.apply(game,"healing",knight.p,game.actions.values(game,"healing"),0.5)
+	health_before = float(knight.hp)
+	game.elapsed += 1.0
+	game.actions.tick(game,1.0)
+	check(is_equal_approx(float(knight.hp),health_before+3.5),"Overlapping healing does not stack")
+	game.actions.apply(game,"frost",dummy.p,game.actions.values(game,"frost"),1.0)
+	check(is_equal_approx(game._slow_at(dummy.p),0.65),"Frost slow and trap integration")
+	game.actions.apply(game,"ember",dummy.p,game.actions.values(game,"ember"),1.0)
+	var before_ember = float(dummy.hp)
+	game.elapsed += 1.0
+	game.actions.tick(game,1.0)
+	check(is_equal_approx(float(dummy.hp),before_ember-2.625),"Upgraded ember damage")
+	game.elapsed = 100.0
+	game.actions.arm(game,"lightning")
+	game.actions.cast(game,dummy.p)
+	check(game.actions.echoes.size() == 1,"Third spell casts echo")
+	var before_echo = float(dummy.hp)
+	game.elapsed += 0.5
+	game.actions.tick(game,0.5)
+	check(is_equal_approx(float(dummy.hp),before_echo-10.5),"Echo at half potency")
+	check(is_equal_approx(game._tower_max(),225.0),"Tower health upgrades additive")
+	game.shots.clear()
+	game.tower_cycles = 4
+	game._fire_tower()
+	check(game.shots.size() == 2 and is_equal_approx(float(game.shots[0].damage),12.0) and is_equal_approx(float(game.shots[1].damage),7.2),"Twin and fifth-cycle overload")
+	check(game.shots[0].remaining == 2 and is_equal_approx(float(game.shots[0].splash),0.4),"Pierce and splash properties")
+	game._abandon()
+	game._start_or_continue()
+	game._toggle_test(false)
+	check(not game._owns("O-SP01") and not game._owns("O-TW10"),"Developer magic never grants campaign entitlements")
 	game.enemies.clear()
 	game.queue_free()
 	if failures.is_empty():
