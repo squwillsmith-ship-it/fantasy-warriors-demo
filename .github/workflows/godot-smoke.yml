@@ -54,6 +54,23 @@ jobs:
           set -euo pipefail
           timeout 60s godot --headless --path godot --quit-after 120 2>&1 | tee /tmp/godot-launch.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-launch.log; then exit 1; fi
+      - name: Rendered visual review
+        if: github.ref_name == 'godot-visual-v1.21' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[render-review]'))
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p visual-review
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 180s xvfb-run -a -s '-screen 0 1280x900x24' godot --path godot --rendering-method gl_compatibility --script res://tests/rendered_visual_review.gd 2>&1 | tee /tmp/fw-rendered.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/fw-rendered.log; then exit 1; fi
+          grep -F 'Rendered visual review passed' /tmp/fw-rendered.log
+          test -f visual-review/battle-10.png
+      - name: Upload visual review screenshots
+        if: github.ref_name == 'godot-visual-v1.21' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[render-review]'))
+        uses: actions/upload-artifact@v4
+        with:
+          name: fantasy-warriors-render-review
+          path: visual-review/*.png
+          if-no-files-found: error
       - name: Seeded campaign exploration
         if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[campaign]')
         shell: bash
