@@ -96,3 +96,29 @@ jobs:
           print('ARCHITECTURE_COMPARISON '+json.dumps(results))
           assert all(r['state_match'] for r in results),'Combat replay mismatch'
           PY
+      - name: Ordered save writer verification
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[milestone]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 60s godot --headless --path godot --script res://tests/ordered_save_verification.gd 2>&1 | tee /tmp/fw-save.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/fw-save.log; then exit 1; fi
+          grep -F 'Ordered save verification passed' /tmp/fw-save.log
+      - name: Scripted campaign equivalence
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[architecture-replay]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp godot/tests/campaign_equivalence.gd /tmp/fw-before/godot/tests/campaign_equivalence.gd
+          timeout 90s godot --headless --path /tmp/fw-before/godot --script res://tests/campaign_equivalence.gd 2>&1 | tee /tmp/fw-before-campaign.log
+          timeout 90s godot --headless --path godot --script res://tests/campaign_equivalence.gd 2>&1 | tee /tmp/fw-after-campaign.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/fw-before-campaign.log /tmp/fw-after-campaign.log; then exit 1; fi
+          python3 - <<'PY'
+          import json
+          def report(path):
+              return json.loads(next(l.split('CAMPAIGN_EQUIVALENCE ',1)[1] for l in open(path) if l.startswith('CAMPAIGN_EQUIVALENCE ')))
+          before=report('/tmp/fw-before-campaign.log')
+          after=report('/tmp/fw-after-campaign.log')
+          assert before==after, 'Campaign replay mismatch'
+          print('CAMPAIGN_EQUIVALENCE_MATCH '+json.dumps(dict(clears=after['clears'],prestiges=after['prestiges'],bosses=len(after['bosses']),checkpoints=len(after['trace']))))
+          PY
