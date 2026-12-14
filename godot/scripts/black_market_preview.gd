@@ -158,7 +158,7 @@ func apply_hero(g,base: Dictionary) -> Dictionary:
 		out.damage *= 2.0
 	return out
 
-func revive(h: Dictionary) -> bool:
+func revive(h) -> bool:
 	if not owns("Phoenix Feather") or phoenix_used or h.summon != "" or h.hp > 0:
 		return false
 	phoenix_used = true
