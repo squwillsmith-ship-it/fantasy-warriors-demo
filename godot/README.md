@@ -1,38 +1,42 @@
-# Fantasy Warriors — Godot migration 0.10
+# Fantasy Warriors — Godot design candidate v1.21
 
-**Gameplay integration milestone. Not full browser parity, not a release candidate.**
+**Major design-reconciliation milestone; candidate, not final balance or release.** The previous tested audit implementation remains on `godot-migration` (0.10). The browser branches are unchanged. This branch uses its own native save, `user://native_design_v121.json`, to avoid silently interpreting old purchases as new effects.
 
-Open this directory's `project.godot` in Godot 4.3 or newer (standard GDScript edition). Compatibility renderer, landscape 1152×768. F5 runs the project. The Godot 4.3 GitHub Actions runner imports the project on ordinary migration pushes; the full regression suite and main-scene launch run for commits containing `[milestone]` or manual workflow dispatches.
+Open `godot/project.godot` in Godot 4.3 or newer (GDScript, compatibility renderer). F5 runs the project.
 
-## Source and native gameplay
+## Source and reconciliation
 
-The native branch uses the exact data export from browser audit branch `audit-v1.20.2`, including 15 heroes, five packs, ten stages, 228 ordinary and 120 Legacy nodes. Existing browser source files remain unchanged. The later approved designs are not yet reconciled with this audit snapshot.
+Authority: [Master Gameplay Manifesto, consolidated design v1.21.0, audited 1 December 2026](https://docs.google.com/document/d/1Jg4X-tenlmFmtnbXrM7_f4z1uWIxIY-Ux9uEhomb3-M/edit). `data/approved-upgrades-v1.21.json` preserves the 360 approved hero effect descriptions and selected 32 Legacy entries. `data/catalog.json` preserves the older exact audit snapshot. `data/design-v1.21.json` is the candidate runtime profile. It uses fresh D-H and D-T identifiers for redesigned nodes, retains stable IDs for selected Legacy and tower/spell migration inventory, and retains internal hero ID hunter for Bounty Hunter. 
 
-- All 15 hero baseline attacks and specials, all ten boss encounters, enemy wave/elite/mutation scheduling, faction invasions, Goblin Thief coin theft, summons, capture and rescue, all four spells and tower upgrade mechanics have native implementations.
-- All 348 audit upgrade IDs are enabled (228 ordinary, 120 Legacy). Representative effects and progression are covered by regression tests; not every interaction or exact timing has been proven equivalent. General, Mythic, and Legacy economy hooks are now included.
-- Campaign gateways, class challenges, voluntary prestige payouts/resets, persistent Legacy purchases and mutation/faction Shards. Ordinary unlocks and class kills reset on prestige. Persistent skin discovery/collection and box duplicate protection use the audit rules.
-- Merchant packs, contracts, boxes, golden/mixed products, pity, free/paid rerolls, reservations, commissions and preparation-stock persistence. Native save records campaign/Endless state and skin collection. A restored preparation validates stage, prestige, unlocked tiers, flags and finite stock; active battles are not resumable. Browser backup import is not implemented.
-- Endless gameplay cycles enemy families, uses every-fifth-wave bosses, scales normalized enemies, awards Shards on qualifying kills and saves a best wave record. Full audit scorecard/session parity and reload behavior still need expanded acceptance tests.
-- Black Market developer-only transactions implement nine of the ten product concepts (Duo Pack excluded), including Golden Pack, Mercenary Company, Phoenix Feather, Cursed Idol, Royal Guard, Blood Moon, Lucky Dice, Royal Loot Box and Shard Pouch. The one-coin developer transaction cost and improved skin weights are expressly temporary and do not establish campaign balance. Test rewards do not change persistent campaign currency or skins. Campaign activation remains blocked on the approved Bounty Hunter bounty-cap/final-perk trigger, combined-unit design, and final prices/odds. Ordinary Golden Packs still follow the older audit merchant until design reconciliation.
-- Placeholder circles, searchable skill list and basic Control UI; final art, animation, menu flow and audio are not integrated.
+| Area | Candidate status |
+|---|---|
+| 15 heroes | Revised base stats and redesigned mechanics; 360 ordinary hero nodes (200 numeric entries, 160 event hooks). |
+| Ordinary trunk | 20 ordered feature/economy purchases, cumulative scheduled kill quests 50/100/150/250/400, stage milestones 1/3/5/7/10, free pack gateways without prestige bypass. |
+| Legacy | Exactly 32 selected permanent upgrades; 88 retired entries excluded. Revised Prepared Notes, scholarship, Legion Ledger and Frugal Victory. |
+| Merchant | Tier-specific Expanded Wares, revised weights and box prices, reservation and finite rerolls, five ordinary and two Legacy slot expansions, no normal-shop Golden Pack. |
+| Bounty Hunter and Black Market | Mark slow/amplification, shared cap 2/3/4, earned next-preparation coin bonus, P3 Black Market opportunity with three slots and one-way return to ordinary stock. Nine non-duo product concepts available in campaign with explicitly provisional prices/rarity odds. |
+| Combat capstones | Heavenly Army spectral copies, Primal Instinct, Forbidden Ritual, Primal Avatar, Army of the Dead, Dragon Egg and other rank effects implemented as candidate logic. Exact interaction parity is unproven. |
+| Progression and saves | Existing native prestige/skins/Endless retained, resolved-attempt top-up (no abandon top-up), persisted bounty and market preparation data. No old-save migration or compensation yet. |
+| Tower/spell inventory | Existing 10 tower and 13 spell nodes retained as migration inputs. Arcane Ward and expanded per-tier branches not implemented. |
 
-## Verification
+Total registered purchases: 403 ordinary (360 hero + 20 trunk + 23 tower/spell inventory), 32 permanent Legacy. Registration does not prove complete interaction correctness.
 
-The full integrated gameplay regression and main scene launch passed on Godot 4.3 in GitHub Actions run **49312129312** (code and tests commit fb4d5568d6b9d5902f7378051f74aa17ec7a89c0). Earlier checks also passed. This is representative headless acceptance evidence, not proof of every upgrade, Windows/mobile visuals, full campaign balance, or crash-safe transaction behavior. Smoke fixtures disable real persistence and test preparation snapshot restoration in memory.
+## Explicitly provisional or pending
 
-From the repository root:
+- Knight costs follow manifesto's provisional schedule. Other hero and trunk costs are draft estimates, not balance-approved. Connected four-column hero grids and semantic prerequisites are provisional; do not mistake these for the user's final editor layout. Legacy uses the manifesto's provisional prerequisite repairs, not the final pyramid/Renown-spine layout. The earlier editor JSON discovered in Library predates the 360-node redesign and was not blindly imported.
+- Duo pairings, combined abilities, odds, cost and user-placed links remain unfinalized. Duo Pack is excluded until these are defined; Black Market prices and enhanced skin odds are draft assumptions.
+- New special geometry where unspecified (for example young-dragon breath) is provisional. No exhaustive combat effect audit, exact collision/steering/idle behavior parity, status-timing audit, complete save/reload/crash acceptance, or campaign/economy simulation has been done. No approved newer tower/spell grid imported. Final UI, graphics, animations and audio pending.
+- Existing saves remain intact on the earlier branch. Define retired-node compensation and save migration before replacing production gameplay. The separate candidate profile avoids an irreversible conversion.
+
+## Milestone verification
+
+Godot 4.3 import, consolidated design smoke and native launch passed in [run 49316660741](https://github.com/squwillsmith-ship-it/fantasy-warriors-demo/actions/runs/49316660741), commit f89cd887340a40b4c9819d51e64a7272cb002ce4. Smoke covers catalogue registration, trunk, pack unlock, merchant gates, resolved vs abandoned floor, all-hero basic/special execution, Bounty Hunter, Heavenly Army, Dragon Egg and earned market snapshot restore. These are representative checks, not a fully validated balance or all-upgrade acceptance suite. The original audit smoke file remains historical on this branch; use `design_smoke.gd` for the new profile. Full tests run only at milestones or manual dispatch; ordinary pushes import.
 
 ```sh
 godot --headless --path godot --editor --import
-godot --headless --path godot --script res://tests/smoke.gd
+godot --headless --path godot --script res://tests/design_smoke.gd
 ```
 
-On Windows use the Godot console executable's full path or add it to PATH.
+## Next milestone
 
-## Remaining major phases
-
-1. Reconcile current manifesto and newer ordinary/Legacy tree-editor JSON, Bounty Hunter, duo pairing/unlocks, Black Market and other later approved changes. Preserve audit data until differences are explicitly mapped. Complete remaining AI/steering/collision and exact gameplay parity gaps; do not treat registry counts as proof of effect correctness.
-2. Build native campaign menus/map, graphical skill trees, merchant opening/collection scenes, battle HUD and developer lab, then integrate final graphics, animations and audio.
-3. Consolidated seeded campaign simulations, browser/native comparison, exact timings, economy balance, persistent save and performance tests, then Windows/mobile playtesting. Full regression at significant milestones rather than individually testing every small edit.
-
-Native simulation currently uses a central scene controller and separate rules services for merchant, progression, boss actions, hero upgrades, campaign and Black Market. Existing browser build remains the reference until acceptance gates pass.
+Build the actual native campaign interface, artwork, map, connected skill tree screens, shop/pack reveal, collection and battle portrait/HUD. Reconcile outstanding design items and run consolidated campaign/balance/interaction/performance and physical-device acceptance before replacing the earlier migration branch.
