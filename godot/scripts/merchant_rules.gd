@@ -154,11 +154,25 @@ func alternatives(coins: int) -> Array:
 	var remaining = coins-(0 if stock.free > 0 else 1)
 	return stock.tiers.filter(func(t): return t != stock.offers[0].pack and maxi(1,int(data.packs[t].price)-(1 if stock.first_discount and not stock.first_used else 0)) <= remaining)
 
-func can_reroll(coins: int) -> bool:
-	return (stock.free > 0 or (stock.paid > 0 and coins > 0)) and (stock.offers.any(func(o): return not o.sold and o.anchor == "" and not o.reserved) or not alternatives(coins).is_empty())
+func has_affordable_unit(coins: int) -> bool:
+	return stock.offers.any(func(o): return not o.sold and price(o)<=coins)
 
-func reroll(coins: int) -> int:
-	if not can_reroll(coins):
+func can_reroll(coins: int,require_unit: bool = true) -> bool:
+	if not (stock.free > 0 or (stock.paid > 0 and coins > 0)):
+		return false
+	var single = alternatives(coins)
+	var replaceable = stock.offers.any(func(o): return not o.sold and o.anchor == "" and not o.reserved)
+	if not replaceable and single.is_empty():
+		return false
+	if require_unit and single.is_empty():
+		var remaining = coins-(0 if stock.free>0 else 1)
+		# A retained affordable offer guarantees that a player can still deploy.
+		if not stock.offers.any(func(o): return not o.sold and (o.anchor!="" or o.reserved) and price(o)<=remaining):
+			return false
+	return true
+
+func reroll(coins: int,require_unit: bool = true) -> int:
+	if not can_reroll(coins,require_unit):
 		return -1
 	var single = alternatives(coins)
 	if stock.free > 0:
