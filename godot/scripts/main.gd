@@ -6,6 +6,7 @@ const SAVE_PATH = "user://native_migration_v1.json"
 var catalog: Dictionary
 var progression = preload("res://scripts/progression_rules.gd").new()
 var early_upgrades = preload("res://scripts/recruit_outlaw_upgrades.gd").new()
+var mid_upgrades = preload("res://scripts/devotion_occult_upgrades.gd").new()
 var gateways: Array = []
 var run_highest = 0
 var shards = 0.0
@@ -109,7 +110,7 @@ func _ready():
 
 func _build_ui():
 	var title = Label.new()
-	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.8"
+	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.9"
 	title.position = Vector2(24, 14)
 	title.add_theme_font_size_override("font_size", 25)
 	add_child(title)
@@ -698,6 +699,8 @@ func _damage(e: Dictionary, amount: float, hero_id: String, owner: int = -1, kin
 		amount *= 1.0-minf(0.4,0.1*nearby.size())*(0.75 if kind == "hunterBleed" and _owns("V2-HUN-01") else 1.0)
 	if e.boss and hero_id != "" and _owns("O-5-G2"):
 		amount *= 1.25
+	if hero_id != "" and hero_id != "priest" and float(e.get("priest_brand_until",0)) > elapsed:
+		amount *= 1.15
 	var actual = minf(float(e.hp),amount)
 	e.hp -= amount
 	e.last_hero = hero_id
@@ -723,7 +726,7 @@ func _hero_special(h: Dictionary, delta: float):
 		return
 	var spec: Dictionary = progression.special(self,id)
 	var limit = float(spec.get("chargeSeconds",balance.combat.specialChargeSeconds))
-	h.charge = minf(limit,h.charge+delta*(1.0+_sum("chargeRate",id)))
+	h.charge = minf(limit,h.charge+delta*(1.0+_sum("chargeRate",id)+(0.5 if id == "warlock" and _owns("O-4-W-B3") and h.hp < float(h.base.hp)*0.5 else 0.0)))
 	if h.charge < limit:
 		return
 	var target = _nearest(h.p,enemies,maxf(float(balance.combat.acquisitionRange),maxf(float(h.base.range),5.0)))
@@ -788,37 +791,36 @@ func _hero_special(h: Dictionary, delta: float):
 			var allies = _allies_near(h.p,float(spec.shieldRadius))
 			if allies.is_empty():
 				return
-			for ally in allies:
-				var shield = float(ally.base.hp)*0.20*(1.35 if _owns("O-3-P-B2") else 1.0)
-				if _owns("O-3-P-B3"):
-					_heal(ally,float(ally.base.hp)*0.075)
-				if shield >= float(ally.shield):
-					ally.shield = shield
-					ally.shield_until = elapsed+float(spec.shieldDurationSeconds)
+			mid_upgrades.aegis(self,h,spec,allies)
 		"nun":
 			var candidates = _allies_near(h.p,float(spec.sanctuaryEligibilityRadius))
 			if not bool(spec.sanctuarySelfHealingAllowed):
 				candidates.erase(h)
-			if not candidates.any(func(a): return a.hp < float(a.base.hp)-0.001):
+			if not candidates.any(func(a): return a.hp < float(a.base.hp)-0.001 or _owns("O-3-N-B4")):
 				return
 			h.sanctuary_until = elapsed+float(spec.sanctuaryLifetimeSeconds)
 			h.sanctuary_tick = 0.0
+			h.sanctuary_active = true
+			h.sanctuary_healed = []
+			h.sanctuary_self_heal = 0.0
 		"priest":
 			var allies = _allies_near(h.p,float(spec.blessingRadius))
 			if allies.is_empty():
 				return
 			for ally in allies:
-				ally.blessing_until = elapsed+float(spec.blessingDurationSeconds)
+				ally.blessing_until = elapsed+float(spec.blessingDurationSeconds)*(2.0 if _owns("V2-PRI-02") and (int(h.get("casts",0))+1)%3 == 0 else 1.0)
 		"shaman":
 			totems = totems.filter(func(t): return t.owner != h.uid)
 			var p = Vector2(h.p)+Vector2(-0.3,0)
 			totems.append({"p":p,"hp":float(spec.totemHealth),"max_hp":float(spec.totemHealth),"owner":h.uid,"expires":elapsed+float(spec.totemLifetimeSeconds),"radius":float(spec.totemAggroRadius)})
 		"druid":
-			h.bear_until = elapsed+float(spec.bearFormDurationSeconds)
+			h.bear_until = elapsed+float(spec.bearFormDurationSeconds)*(2.0 if _owns("V2-DRU-02") and (int(h.get("casts",0))+1)%3 == 0 else 1.0)
+			h.bear_active = true
+			h.claws = 0
+			if _owns("R-DRU-B") or _owns("V2-DRU-01"):
+				early_upgrades.shield(self,h,float(h.base.hp)*(0.25 if _owns("V2-DRU-01") else 0.15),4)
 		"warlock":
-			var before = float(target.hp)
-			_damage(target,float(spec.siphonDamage)*(1.5 if _owns("O-4-W-B2") else 1.0),id)
-			_heal(h,maxf(0.0,before-maxf(0.0,float(target.hp)))*0.5)
+			mid_upgrades.siphon(self,h,target,spec)
 		"beastmaster":
 			for i in range(2 if _owns("O-5-BM-B5") else 1):
 				_spawn_summon(h,"hound",Vector2(h.p)+Vector2(0.65,0.4+i*0.15),int(spec.maximumActiveHounds)+(2 if _owns("O-5-BM-B5") else 0))
@@ -841,9 +843,12 @@ func _hero_special(h: Dictionary, delta: float):
 func _allies_near(origin: Vector2, radius: float) -> Array:
 	return heroes.filter(func(h): return h.hp > 0 and h.summon == "" and origin.distance_to(h.p) <= radius)
 
-func _heal(h: Dictionary, amount: float):
-	if h.hp > 0:
-		h.hp = minf(float(h.base.hp),float(h.hp)+maxf(0.0,amount)*(1.25 if _owns("O-3-G2") and h.summon == "" else 1.0))
+func _heal(h: Dictionary, amount: float) -> float:
+	if h.hp <= 0:
+		return 0.0
+	var actual = minf(maxf(0.0,float(h.base.hp)-float(h.hp)),maxf(0.0,amount)*(1.25 if _owns("O-3-G2") and h.summon == "" else 1.0))
+	h.hp += actual
+	return actual
 
 func _hit_hero(h: Dictionary, amount: float, linked: bool = false, source: Dictionary = {}):
 	if h.hp <= 0 or amount <= 0 or float(h.get("rescue_until",0.0)) > elapsed:
@@ -855,12 +860,21 @@ func _hit_hero(h: Dictionary, amount: float, linked: bool = false, source: Dicti
 		amount *= 0.8
 	if float(h.get("resolve_until",0.0)) > elapsed:
 		amount *= 0.75
+	if float(h.get("aegis_guard_until",0)) > elapsed:
+		amount *= 0.75
 	if float(h.shield_until) <= elapsed:
 		h.shield = 0.0
+		h.aegis_owner = -1
 	var absorbed = minf(float(h.shield),amount)
 	h.shield -= absorbed
+	if absorbed > 0 and h.shield <= 0:
+		mid_upgrades.shield_broken(self,h)
 	var before = float(h.hp)
 	h.hp = maxf(0.0,before-amount+absorbed)
+	if h.base.id == "paladin" and h.hp < before and _owns("O-3-P-A3"):
+		h.damage_hits = int(h.get("damage_hits",0))+1
+		if h.damage_hits%5 == 0:
+			h.next_hammer = true
 	if h.hp > 0 and h.hp < float(h.base.hp)*0.25 and not h.get("resolve_used",false) and h.summon == "" and _owns("O-5-G4"):
 		h.resolve_used = true
 		h.resolve_until = elapsed+5.0
@@ -938,16 +952,7 @@ func _beam(h: Dictionary, target: Dictionary, delta: float):
 
 func _on_enemy_death(e: Dictionary):
 	early_upgrades.death(self,e)
-	if not bool(e.get("no_doom_proc",false)):
-		for mark in e.get("doom_marks",[]):
-			if float(mark.until) <= elapsed or not heroes.any(func(h): return h.uid == mark.owner and h.hp > 0):
-				continue
-			var nearby = _nearby(e.p,1.25)
-			for i in range(mini(4,nearby.size())):
-				var other: Dictionary = nearby[i]
-				_damage(other,float(mark.damage),"warlock")
-				if other.hp <= 0:
-					other.no_doom_proc = true
+	mid_upgrades.death(self,e)
 	if e.boss or bool(e.get("generated",false)):
 		return
 	if int(e.get("stage",0)) == 2 and not e.get("elite",false):
@@ -999,6 +1004,8 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 		damage *= 1.0+bonus
 	if float(h.blessing_until) > elapsed:
 		damage *= 1.0+float(progression.special(self,"priest").blessingDamageBonus)
+		if target.boss and _owns("R-PRI-D"):
+			damage *= 1.15
 	if h.summon != "":
 		_damage(target,damage,h.owner_hero,int(h.owner))
 		h.cd = 1.0/maxf(0.01,float(h.base.speed))
@@ -1021,41 +1028,18 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 		"rogue":
 			early_upgrades.rogue(self,h,target,damage)
 		"paladin":
-			_damage(target,damage,id)
-			hazards.append({"p":target.p,"left":2.0,"clock":0.0,"radius":1.1,"dps":float(h.base.damage)*0.3/2.0,"hero":id})
+			mid_upgrades.hammer(self,h,target,damage)
 		"nun":
-			h.combo = (int(h.combo)+1)%3
-			_damage(target,damage,id)
-			if int(h.combo) == 0 and not target.boss:
-				var half = FIELD.size/SCALE/2.0-Vector2.ONE*0.8
-				var pushed = Vector2(target.p)+(Vector2(target.p)-Vector2(h.p)).normalized()*0.45
-				target.p = pushed.clamp(-half,half)
+			mid_upgrades.combo(self,h,target,damage)
 		"priest":
 			for k in range(1,4):
-				pending_hits.append({"at":elapsed+k*0.3,"target":target,"damage":damage/3.0,"hero":id})
+				pending_hits.append({"at":elapsed+k*0.3,"target":target,"damage":damage/3.0,"hero":id,"owner":h.uid})
 		"shaman":
-			target.weak_until = elapsed+3.0
-			_damage(target,damage,id)
-			var nearby = _nearby(target.p,1.15).filter(func(e): return e != target)
-			for i in range(mini(4,nearby.size())):
-				nearby[i].weak_until = elapsed+3.0
-				_damage(nearby[i],damage*0.6,id)
+			mid_upgrades.vial(self,h,target,damage)
 		"druid":
-			if float(h.bear_until) > elapsed:
-				_damage(target,damage*(1.0+_sum("bearDamage",id)),id)
-			else:
-				var end = Vector2(h.p)+(Vector2(target.p)-Vector2(h.p)).normalized()*float(h.base.range)
-				_damage(target,damage,id)
-				var nearby = enemies.filter(func(e): return e != target and e.hp > 0 and Geometry2D.get_closest_point_to_segment(e.p,h.p,end).distance_to(e.p) < 0.45)
-				nearby.sort_custom(func(a,b): return Vector2(h.p).distance_squared_to(a.p) < Vector2(h.p).distance_squared_to(b.p))
-				for i in range(mini(3,nearby.size())):
-					_damage(nearby[i],damage*0.7,id)
+			mid_upgrades.druid(self,h,target,damage)
 		"warlock":
-			var marks: Array = target.get("doom_marks",[])
-			marks = marks.filter(func(m): return m.owner != h.uid and float(m.until) > elapsed)
-			marks.append({"owner":h.uid,"until":elapsed+5.0,"damage":float(h.base.damage)*0.6})
-			target.doom_marks = marks
-			_damage(target,damage,id)
+			mid_upgrades.warlock(self,h,target,damage)
 		"beastmaster":
 			_damage(target,damage,id)
 			target.beast_focus = elapsed+3.0
@@ -1072,7 +1056,7 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 				target.p = (Vector2(target.p)+(Vector2(target.p)-Vector2(h.p)).normalized()*0.6).clamp(-half,half)
 		_:
 			_damage(target,damage,id)
-	var rate = float(h.base.speed)*(1.25 if float(h.get("banner_until",0.0)) > elapsed else 1.0)
+	var rate = float(h.base.speed)*(1.25 if float(h.get("banner_until",0.0)) > elapsed else 1.0)*(1.25 if h.blessing_until > elapsed and _owns("O-3-PR-B4") else 1.0)
 	if id == "druid" and float(h.bear_until) > elapsed:
 		rate *= 0.8/0.65
 	if id == "barbarian" and float(h.frenzy_until) > elapsed:
@@ -1085,7 +1069,12 @@ func _step_effects(delta: float):
 	for i in range(pending_hits.size()-1,-1,-1):
 		var hit: Dictionary = pending_hits[i]
 		if float(hit.at) <= elapsed:
-			_damage(hit.target,float(hit.damage),hit.hero)
+			var caster = early_upgrades.actor(self,int(hit.get("owner",-1)))
+			if hit.hero != "priest" or (not caster.is_empty() and float(caster.get("root_until",0)) <= elapsed and float(caster.get("control_until",0)) <= elapsed):
+				if hit.hero == "priest" and _owns("O-3-PR-A3"):
+					hit.target.priest_brand_until = elapsed+3.0
+				var mult = 1.5 if hit.hero == "priest" and _owns("O-3-PR-A4") and hit.target.hp < float(hit.target.get("max_hp",hit.target.hp))*0.3 else 1.0
+				_damage(hit.target,float(hit.damage)*mult,hit.hero,int(hit.get("owner",-1)))
 			pending_hits.remove_at(i)
 	for e in enemies:
 		var bleed_counts: Dictionary = {}
@@ -1102,14 +1091,19 @@ func _step_effects(delta: float):
 					mult *= 1.5
 				_damage(e,float(b.damage)*mult,"hunter",b.owner,"hunterBleed")
 		e.bleeds = e.get("bleeds",[]).filter(func(b): return float(b.left) > 0.000001)
+	var patches: Dictionary = {}
 	for zone in hazards:
 		var active = minf(delta,float(zone.left))
 		zone.left -= active
-		zone.clock += active
-		while float(zone.clock)+0.000001 >= 0.25:
-			zone.clock -= 0.25
-			for e in _nearby(zone.p,float(zone.radius)):
-				_damage(e,float(zone.dps)*0.25,zone.hero)
+		for e in _nearby(zone.p,float(zone.radius)):
+			var key = str(e.get("uid",e.p))+":"+str(zone.get("owner",zone.hero))
+			var amount = float(zone.dps)*active
+			if not patches.has(key) or amount > float(patches[key].amount):
+				patches[key] = {"target":e,"zone":zone,"amount":amount}
+	for record in patches.values():
+		_damage(record.target,float(record.amount),record.zone.hero,int(record.zone.get("owner",-1)),"status")
+		if record.target.hp <= 0 and record.zone.get("no_doom",false):
+			record.target.no_doom_proc = true
 	hazards = hazards.filter(func(z): return float(z.left) > 0.000001)
 	traps = traps.filter(func(t): return float(t.until) > elapsed)
 	if _owns("O-2-H-B3"):
@@ -1122,25 +1116,7 @@ func _step_effects(delta: float):
 				if not key in t.seen:
 					t.seen.append(key)
 					_bleed(e,owner)
-	# Sanctuary follows its living owner, and overlapping healing never stacks.
-	var spec: Dictionary = progression.special(self,"nun")
-	var heals: Dictionary = {}
-	var tick = float(spec.sanctuaryTickIntervalSeconds)
-	for h in heroes:
-		if h.hp <= 0 or float(h.sanctuary_until) <= elapsed-delta:
-			continue
-		h.sanctuary_tick += minf(delta,maxf(0.0,float(h.sanctuary_until)-(elapsed-delta)))
-		var ticks = int(floor((float(h.sanctuary_tick)+0.000001)/tick))
-		if ticks <= 0:
-			continue
-		h.sanctuary_tick -= ticks*tick
-		for a in _allies_near(h.p,float(spec.sanctuaryRadius)):
-			if a == h and not bool(spec.sanctuarySelfHealingAllowed):
-				continue
-			heals[a.uid] = maxf(float(heals.get(a.uid,0.0)),float(spec.sanctuaryHealPerSecond)*tick*ticks)
-	for h in heroes:
-		if heals.has(h.uid):
-			_heal(h,float(heals[h.uid]))
+	mid_upgrades.sanctuary_tick(self,delta)
 
 func _enemy_special(e: Dictionary,delta: float) -> bool:
 	if e.get("generated",false):
@@ -1292,6 +1268,7 @@ func _physics_process(delta):
 			if h.hp > 0 and Vector2(h.p).distance_to(zone.p) <= float(zone.radius):
 				_hit_hero(h,float(zone.dps)*active)
 	enemy_zones = enemy_zones.filter(func(z): return float(z.expires) > elapsed)
+	mid_upgrades.tick(self)
 	totems = totems.filter(func(t): return t.hp > 0 and float(t.expires) > elapsed)
 	for h in heroes:
 		if h.summon != "" and float(h.expires) <= elapsed:
@@ -1377,7 +1354,7 @@ func _physics_process(delta):
 				if target.is_empty():
 					tower_hp = maxf(0.0,tower_hp-amount)
 				elif not totem.is_empty():
-					totem.hp -= amount
+					mid_upgrades.hit_totem(self,totem,amount)
 				else:
 					_hit_hero(target,amount,false,e)
 				e.cd += float(e.period)
