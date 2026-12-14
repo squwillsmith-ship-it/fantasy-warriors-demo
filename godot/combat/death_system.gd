@@ -103,11 +103,5 @@ static func _resolve_deaths(g):
 					g._reward(1)
 			var multiplier = int(g.balance.economy.renownBossMultiplier) if e.boss else (int(g.balance.economy.get("renownEliteMultiplier",2)) if ActorFields.read_field(e,"elite",false) else 1)
 			g._income_reward(int(g.balance.economy.renownByStage[g.stage-1])*multiplier)
-			if not g.sandbox and not e.boss and g._owns("O-4-G4"):
-				g.knowledge_remainder += 1
-				if g.knowledge_remainder >= 15:
-					g.knowledge_remainder -= 15
-					g._reward(5)
-				g._save_progress()
 		g.enemies.erase(e)
 
