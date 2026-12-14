@@ -1,6 +1,9 @@
 extends RefCounted
 # Presentation-only pixel assets. Atlas cells are integer-aligned and cached.
 const ActorFields = preload("res://core/entities/actor_state.gd")
+const VARIANT_ATLAS = preload("res://art/variant_atlas.svg")
+const MENU_ATLAS = preload("res://art/menu_atlas.svg")
+const TOWER_ATLAS = preload("res://art/tower_atlas.svg")
 const HERO_ATLAS = preload("res://art/hero_atlas.svg")
 const CREATURE_ATLAS = preload("res://art/creature_atlas.svg")
 const TERRAIN_ATLAS = preload("res://art/terrain_atlas.svg")
@@ -13,6 +16,7 @@ const UI_IDS = ["recruit","outlaw","devotion","occult","mythic","golden","mixed"
 const BLACK_ICONS = {"Golden Pack":"golden","Mercenary Company":"mercenary","Phoenix Feather":"phoenix","Cursed Idol":"cursed","Royal Guard":"royal_guard","Blood Moon":"blood_moon","Lucky Dice":"lucky_dice","Royal Loot Box":"royal_loot","Shard Pouch":"shard_pouch"}
 const IDS = ["knight","archer","mage","hunter","barbarian","rogue","paladin","nun","priest","shaman","druid","warlock","beastmaster","necromancer","dragonkin"]
 const SPECIAL = {"hound":33,"undead":34,"young_dragon":35,"bear":36,"werewolf":37,"demon":38,"totem":39,"egg":40}
+const VARIANTS = {"alpha_hound":10,"death_knight":11,"wolf_form":12,"demon_form":13,"dragon_form":14,"primal_hound":15}
 const CELL = Vector2i(40,48)
 var textures: Dictionary = {}
 var hero_frames: Array = []
@@ -20,6 +24,8 @@ var creature_frames: Array = []
 var terrain_frames: Array = []
 var boss_frames: Array = []
 var icons: Dictionary = {}
+var variant_frames: Array = []
+var tower_frames: Array = []
 
 func _cell(atlas: Texture2D, x: int, y: int, size: Vector2i) -> AtlasTexture:
 	var texture = AtlasTexture.new()
@@ -29,14 +35,28 @@ func _cell(atlas: Texture2D, x: int, y: int, size: Vector2i) -> AtlasTexture:
 	return texture
 
 func load_art():
-	# Retain existing interface and tower illustration until replacements pass review.
-	var raw = JSON.parse_string(FileAccess.get_file_as_string("res://data/interim_art.json"))
-	if raw is Dictionary:
-		for key in raw:
-			var encoded = str(raw[key]).get_slice(",",1)
-			var img = Image.new()
-			if img.load_webp_from_buffer(Marshalls.base64_to_raw(encoded)) == OK:
-				textures[key] = ImageTexture.create_from_image(img)
+	# All active artwork now loads as editable imported textures; legacy JSON is retained in source only.
+	textures.clear()
+	textures["title"] = _cell(MENU_ATLAS,0,0,Vector2i(390,260))
+	var map = AtlasTexture.new()
+	map.atlas = MENU_ATLAS
+	map.region = Rect2(0,260,390,190)
+	map.filter_clip = true
+	textures["map"] = map
+	textures["merchant"] = _cell(MENU_ATLAS,0,2,Vector2i(390,260))
+	variant_frames.clear()
+	tower_frames.clear()
+	for i in range(16):
+		var frames: Array = []
+		for f in range(8):
+			frames.append(_cell(VARIANT_ATLAS,f,i,CELL))
+		variant_frames.append(frames)
+	for i in range(4):
+		var frames: Array = []
+		for f in range(3):
+			frames.append(_cell(TOWER_ATLAS,f,i,Vector2i(48,64)))
+		tower_frames.append(frames)
+	textures["tower"] = tower_frames[0][0]
 	hero_frames.clear()
 	creature_frames.clear()
 	terrain_frames.clear()
@@ -65,11 +85,11 @@ func load_art():
 		boss_frames.append(frames)
 	for i in range(10):
 		terrain_frames.append(_cell(TERRAIN_ATLAS,0,i,Vector2i(156,104)))
+	textures["field"] = terrain_frames[0]
+	textures["pack"] = icons["recruit"]
 	for i in range(IDS.size()):
 		textures[IDS[i]] = hero_frames[i*3][0]
 		var key = "portrait_"+IDS[i]
-		if textures.has(key):
-			textures["legacy_"+key] = textures[key]
 		textures[key] = _cell(PORTRAIT_ATLAS,i%5,floori(i/5.0),Vector2i(64,80))
 
 func icon(id: String) -> Texture2D:
@@ -100,9 +120,14 @@ func sprite(id: String, frame: int = 0, rarity: int = 0) -> Texture2D:
 	var i = IDS.find(id)
 	if i >= 0 and not hero_frames.is_empty():
 		return hero_frames[i*3+clampi(rarity,0,2)][clampi(frame,0,11)]
+	if VARIANTS.has(id) and not variant_frames.is_empty():
+		return variant_frames[int(VARIANTS[id])][clampi(frame,0,7)]
 	if SPECIAL.has(id) and not creature_frames.is_empty():
 		return creature_frames[int(SPECIAL[id])][clampi(frame,0,7)]
 	return textures.get(id,textures.get("knight"))
+
+func is_creature(id: String) -> bool:
+	return id in SPECIAL or id in VARIANTS
 
 func portrait(id: String) -> Texture2D:
 	return textures.get("portrait_"+id,sprite(id))
@@ -125,8 +150,10 @@ func draw_background(g):
 	else:
 		g.draw_rect(field,Color("#263b34"))
 	g.draw_rect(field,Color("#a89973"),false,2)
-	if textures.has("tower"):
-		g.draw_texture_rect(textures.tower,Rect2(field.get_center()-Vector2(36,53),Vector2(72,88)),false)
+	if not tower_frames.is_empty():
+		var ratio: float = clampf(float(g.world.tower_hp)/maxf(1.0,float(g.world._tower_max())),0.0,1.0)
+		var damage_row: int = mini(3,int((1.0-ratio)*4.0))
+		g.draw_texture_rect(tower_frames[damage_row][int(g.elapsed*4.0)%3],Rect2(field.get_center()-Vector2(36,65),Vector2(72,96)),false)
 	else:
 		g.draw_circle(field.get_center(),24,Color("#cab480"))
 
@@ -141,11 +168,13 @@ func enemy_row(e) -> int:
 		return 1
 	if e.kind=="king-split":
 		return 0
+	if e.mutated:
+		return 54+clampi(e.stage-1,0,9)
 	return clampi(e.stage-1,0,9)*3+(2 if e.boss else (1 if e.elite else 0))
 
 func draw_creature(g,row: int,p: Vector2,size: float,frame: int=0,facing: int=1,tint: Color=Color.WHITE):
-	var is_boss = row>=41
-	var texture: Texture2D = boss_frames[clampi(row-41,0,12)][clampi(frame,0,7)] if is_boss else creature_frames[clampi(row,0,40)][clampi(frame,0,7)]
+	var is_boss = row>=41 and row<54
+	var texture: Texture2D = variant_frames[clampi(row-54,0,9)][clampi(frame,0,7)] if row>=54 else (boss_frames[clampi(row-41,0,12)][clampi(frame,0,7)] if is_boss else creature_frames[clampi(row,0,40)][clampi(frame,0,7)])
 	var dimensions = Vector2(size,size if is_boss else size*1.2)
 	var rect = Rect2(p-Vector2(dimensions.x/2,dimensions.y*0.88),dimensions)
 	if facing < 0:
