@@ -1,0 +1,50 @@
+# Fantasy Warriors: native architecture v1.21
+
+This branch modernises the existing Godot implementation without changing the approved catalogue, upgrade costs, wave values or ability coefficients. The scene and engine are now separate. Prior verified gameplay is preserved on `godot-design-v1.21` and the earlier performance candidate on `godot-performance-v1.21`.
+
+## Import and edit
+
+Open `project.godot` from this folder in Godot 4.3 or newer. Run `main.tscn` with F5. The same candidate save schema and filename are retained. The standalone world can run without loading the scene, artwork or UI.
+
+| Location | Responsibility |
+|---|---|
+| `core/battle_world.gd` | Authoritative world state, commands, signals, tick transaction |
+| `core/campaign_session.gd` | Preparation, deployment, attempts, prestige, rewards |
+| `core/progression_service.gd` | Economy caps, upgrade and gateway commands |
+| `core/entities/` | Typed HeroState, EnemyState, ProjectileState and TimedStatus; common actor identity |
+| `combat/` | Spawn, targeting, damage, death, hero, status, enemy, projectile and battle systems |
+| `combat/heroes/` | Separate class-specific basic and special behavior scripts; Necromancer beam |
+| `combat/effect_helpers.gd` | Shared shield, charge, status, healing and actor helpers |
+| `services/` | Merchant commands, save/load and preparation persistence |
+| `scripts/progression_rules.gd` | Compiled prerequisite groups, ownership/rank masks, cached modifiers and immutable ability tuning |
+| `presentation/battle_view.tscn` | Editable battlefield scene and read-only renderer |
+| `presentation/native_shell.tscn` | Editable menu/header/rail/page shell; dynamic page contents built by native_ui |
+| `presentation/world_bridge.gd` | Compatibility adapter; forwards old UI/test access to the world, no second state |
+| `scripts/main.gd` | Root scene/controller, presentation setup and input |
+| `data/design-v1.21.json` | Unchanged candidate gameplay data |
+
+## Rules for future development
+
+- New gameplay code should take the world as its context and never access Control or Node2D objects. Keep presentation changes on the scene side of world signals.
+- Preserve the existing synchronous ordering of spawning, effects, attacks, death and rewards. Do not silently change RNG calls, tie breaking, damage timing or save durability.
+- Modify the authoritative catalogue for stat changes; keep hero mechanics in the dedicated hero scripts or shared combat primitives. Retired audit-era class helpers are no longer loaded by the current world.
+- Typed actor records have a compatibility extension dictionary for uncommon class-specific state. New shared, frequently accessed fields should be typed explicitly; migrate old extension keys only with replay evidence.
+- The world bridge is transitional. New tools should address the world directly. Current UI controls remain compatible so the user can play the existing game while more screens are gradually converted to native scenes.
+
+## Validation
+
+Godot 4.3 automated tests include scene import, startup, native design and UI smoke, focused bug regressions, standalone engine lifecycle and deterministic replay comparisons. The bounded benchmark uses matching fixtures on the same runner, measuring CPU physics tick work only; it compares recorded state hashes every 15 ticks.
+
+At verified checkpoint ec2db6aae86339f2a7c00e4391881d9c09a4ed48 ([run 49346183342](https://github.com/squwillsmith-ship-it/fantasy-warriors-demo/actions/runs/49346183342)), all three recorded traces matched the original bug-fixed design build 4b8ec50. Two repeats per workload:
+
+| Fixture | Ticks | Before ms | After ms | Speedup |
+|---|---:|---:|---:|---:|
+| 3 heroes / 16 enemies | 120 | 17.18 | 32.59 | 0.53x |
+| 15 heroes / 40 enemies, all upgrades | 60 | 1424.22 | 174.14 | 8.18x |
+| 24 heroes / 96 enemies, all upgrades | 30 | 1186.29 | 355.96 | 3.33x |
+
+The small case regressed by approximately 0.13 ms per tick; large upgraded workloads improved substantially. These are short stress fixtures, not a full campaign, rendered FPS, or Windows performance measurement.
+
+## Remaining architecture work and limits
+
+The scene-independent engine, module separation, typed combat records, class scripts, compiled prerequisite/loadout caches and native scene shell are implemented. The compatibility bridge and optional actor extensions remain, as do shared cross-class hooks and a phase-ordered synchronous battle loop. Spatial indexing still rebuilds at phase boundaries; persistent buckets, ordered event queues, pooled allocations, texture atlases, and asynchronous save I/O are not claimed. Save writes remain synchronous and batched at tick boundaries to retain current durability. The original WebP artwork is still bundled in JSON. Dynamic UI pages are not yet all standalone scenes. Final graphical/device QA and exhaustive upgrade interaction parity remain unverified. No balance simulations or design-completion work were undertaken in this refactor.
