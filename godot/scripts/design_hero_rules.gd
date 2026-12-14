@@ -1,4 +1,5 @@
 extends RefCounted
+const ActorFields = preload("res://core/entities/actor_state.gd")
 # v1.21 approved redesign: new IDs, no aliases to retired audit hero upgrades.
 const CODES = {"knight":"K","archer":"A","mage":"MG","hunter":"H","barbarian":"B","rogue":"R","paladin":"P","nun":"N","priest":"PR","shaman":"S","druid":"D","warlock":"W","beastmaster":"BM","necromancer":"NE","dragonkin":"DR"}
 # These are explicitly registered hooks; complex capstones not listed remain locked.
@@ -45,23 +46,23 @@ func count(g,id: String,ranks: Array) -> int:
 func crit(g) -> bool:
 	return has(g,"archer",6) and g.rng.randf() < 0.2+0.05*count(g,"archer",[7,17])
 
-func poison(g,h: Dictionary,e: Dictionary):
+func poison(g,h,e):
 	if has(g,"rogue",6):
 		var cap = 6+2*count(g,"rogue",[8,14,18])
 		g.early_upgrades.status(g,e,h,"poison",float(h.base.damage)*0.175*(1.0+0.25*count(g,"rogue",[7,12,19])),6,cap)
 
-func mark(g,h: Dictionary,e: Dictionary,spec: Dictionary):
-	var marks: Array = e.get("bounty_marks",[])
+func mark(g,h,e,spec: Dictionary):
+	var marks: Array = ActorFields.read_field(e,"bounty_marks",[])
 	marks = marks.filter(func(m): return m.owner != h.uid and m.until > g.elapsed)
 	marks.append({"owner":h.uid,"until":g.elapsed+float(spec.markDuration),"slow":float(spec.markSlow),"amp":float(spec.markAmplification)})
 	e.bounty_marks = marks
 
-func marked(g,e: Dictionary,uid: int = -1) -> bool:
-	return e.get("bounty_marks",[]).any(func(m): return m.until > g.elapsed and (uid < 0 or m.owner == uid))
+func marked(g,e,uid: int = -1) -> bool:
+	return ActorFields.read_field(e,"bounty_marks",[]).any(func(m): return m.until > g.elapsed and (uid < 0 or m.owner == uid))
 
-func mark_value(g,e: Dictionary,field: String) -> float:
+func mark_value(g,e,field: String) -> float:
 	var value = 0.0
-	for m in e.get("bounty_marks",[]):
+	for m in ActorFields.read_field(e,"bounty_marks",[]):
 		if m.until > g.elapsed:
 			value = maxf(value,float(m[field]))
 	return value
@@ -69,10 +70,10 @@ func mark_value(g,e: Dictionary,field: String) -> float:
 func bounty_cap(g) -> int:
 	return 4 if has(g,"hunter",23) else (3 if has(g,"hunter",15) else (2 if has(g,"hunter",11) else 0))
 
-func dogs(g,h: Dictionary) -> Array:
-	return g.heroes.filter(func(a): return a.hp > 0 and a.summon == "hound" and a.get("owner",-1) == h.uid)
+func dogs(g,h) -> Array:
+	return g.heroes.filter(func(a): return a.hp > 0 and a.summon == "hound" and ActorFields.read_field(a,"owner",-1) == h.uid)
 
-func incoming(g,h: Dictionary,amount: float,source: Dictionary) -> float:
+func incoming(g,h,amount: float,source) -> float:
 	var id = str(h.base.id)
 	if h.summon!="":
 		return amount
@@ -92,7 +93,7 @@ func incoming(g,h: Dictionary,amount: float,source: Dictionary) -> float:
 		amount *= 0.85
 	return amount
 
-func bash(g,h: Dictionary,spec: Dictionary):
+func bash(g,h,spec: Dictionary):
 	for e in g._nearby(h.p,float(spec.bashRadius)):
 		e.stun = minf(0.5,float(spec.bashStunSeconds)) if e.boss else float(spec.bashStunSeconds)
 		if has(g,"knight",21):
@@ -105,13 +106,13 @@ func bash(g,h: Dictionary,spec: Dictionary):
 			g.early_upgrades.shield(g,h,amount,4)
 			h.bash_shield = true
 
-func shield_broken(g,h: Dictionary):
-	if h.get("bash_shield",false):
+func shield_broken(g,h):
+	if ActorFields.read_field(h,"bash_shield",false):
 		h.bash_shield = false
 		if has(g,"knight",20):
 			for e in g._nearby(h.p,1.25):
 				g._damage(e,float(h.base.damage),"knight",h.uid,"derived")
-	var owner = g.early_upgrades.actor(g,int(h.get("aegis_owner",-1)))
+	var owner = g.early_upgrades.actor(g,int(ActorFields.read_field(h,"aegis_owner",-1)))
 	h.aegis_owner = -1
 	if owner.is_empty():
 		return
@@ -123,23 +124,23 @@ func shield_broken(g,h: Dictionary):
 		for e in g._nearby(h.p,1.25):
 			g._damage(e,float(owner.base.damage)*0.5,"paladin",owner.uid,"derived")
 
-func after_hit(g,h: Dictionary,before: float,source: Dictionary):
+func after_hit(g,h,before: float,source):
 	var id = str(h.base.id)
 	if id == "dragonkin" and h.summon=="" and h.hp < before:
 		if has(g,id,10) and not source.is_empty() and source in g.enemies and source.hp > 0:
 			g.early_upgrades.status(g,source,h,"burn",float(h.base.damage)*(0.4 if has(g,id,14) else 0.2),3)
-		if has(g,id,16) and h.hp > 0 and before >= float(h.base.hp)*0.25 and h.hp < float(h.base.hp)*0.25 and not h.get("dragonheart",false):
+		if has(g,id,16) and h.hp > 0 and before >= float(h.base.hp)*0.25 and h.hp < float(h.base.hp)*0.25 and not ActorFields.read_field(h,"dragonheart",false):
 			h.dragonheart = true
 			g._heal(h,float(h.base.hp)*0.2)
 			g.early_upgrades.charge(g,h,1)
 	if h.hp > 0:
 		return
-	if h.summon=="" and id == "knight" and has(g,id,24) and not h.get("final_stand",false):
+	if h.summon=="" and id == "knight" and has(g,id,24) and not ActorFields.read_field(h,"final_stand",false):
 		h.final_stand = true
 		h.hp = 1.0
 		h.charge = 0.0
 		bash(g,h,g.progression.special(g,id))
-	elif h.summon=="" and id == "druid" and h.bear_until <= g.elapsed and has(g,id,24) and not h.get("primal_instinct",false):
+	elif h.summon=="" and id == "druid" and h.bear_until <= g.elapsed and has(g,id,24) and not ActorFields.read_field(h,"primal_instinct",false):
 		h.primal_instinct = true
 		h.hp = float(h.base.hp)*0.5
 		h.charge = 0.0
@@ -149,17 +150,17 @@ func after_hit(g,h: Dictionary,before: float,source: Dictionary):
 		if has(g,"necromancer",20) and not owner.is_empty():
 			for e in g._nearby(h.p,1.25):
 				g._damage(e,float(h.base.damage)*1.5,"necromancer",owner.uid,"derived")
-		if has(g,"necromancer",19) and not h.get("resurrected",false) and g.rng.randf() < 0.25:
+		if has(g,"necromancer",19) and not ActorFields.read_field(h,"resurrected",false) and g.rng.randf() < 0.25:
 			h.resurrected = true
 			h.hp = float(h.base.hp)*0.5
 
-func enter_bear(g,h: Dictionary,spec: Dictionary):
+func enter_bear(g,h,spec: Dictionary):
 	h.bear_until = g.elapsed+float(spec.bearFormDurationSeconds)
 	h.bear_active = true
 	h.bear_kills = 0
 	h.bear_extra = 0.0
 
-func basic(g,h: Dictionary,target: Dictionary,damage: float):
+func basic(g,h,target,damage: float):
 	var id = str(h.base.id)
 	match id:
 		"knight":
@@ -229,13 +230,13 @@ func basic(g,h: Dictionary,target: Dictionary,damage: float):
 			h.combo = (int(h.combo)+1)%2
 		"paladin":
 			g._damage(target,damage,id,h.uid)
-			g.hazards.append({"p":target.p,"left":2.0,"clock":0.0,"radius":1.1*(1.0+0.25*count(g,id,[7,22])),"dps":float(h.base.damage)*0.15*(1.0+0.25*count(g,id,[6,14]))*(2.0 if h.get("next_patch",false) else 1.0),"hero":id,"owner":h.uid})
+			g.hazards.append({"p":target.p,"left":2.0,"clock":0.0,"radius":1.1*(1.0+0.25*count(g,id,[7,22])),"dps":float(h.base.damage)*0.15*(1.0+0.25*count(g,id,[6,14]))*(2.0 if ActorFields.read_field(h,"next_patch",false) else 1.0),"hero":id,"owner":h.uid})
 			h.next_patch = false
 		"nun":
 			h.combo = (int(h.combo)+1)%3
 			g._damage(target,damage*(3.0 if has(g,id,19) else (2.0 if has(g,id,11) else 1.0)) if h.combo == 0 else damage,id,h.uid)
 			if h.combo == 0:
-				if not target.boss and int(target.get("capturing",0)) == 0:
+				if not target.boss and int(ActorFields.read_field(target,"capturing",0)) == 0:
 					var half = g.FIELD.size/g.SCALE/2.0-Vector2.ONE*0.8
 					target.p = (Vector2(target.p)+(Vector2(target.p)-Vector2(h.p)).normalized()*0.45).clamp(-half,half)
 					g._enemy_moved(target)
@@ -270,7 +271,7 @@ func basic(g,h: Dictionary,target: Dictionary,damage: float):
 						t.hp = minf(float(t.max_hp),float(t.hp)+float(t.max_hp)*0.2)
 		"druid":
 			if h.bear_until > g.elapsed:
-				var actual = g._damage(target,damage*(1.0+g._sum("bearDamage",id)+(minf(1.0,int(h.get("bear_kills",0))*0.1) if has(g,id,20) else 0.0)),id,h.uid)
+				var actual = g._damage(target,damage*(1.0+g._sum("bearDamage",id)+(minf(1.0,int(ActorFields.read_field(h,"bear_kills",0))*0.1) if has(g,id,20) else 0.0)),id,h.uid)
 				g._heal(h,actual*(0.25 if has(g,id,15) else (0.15 if has(g,id,11) else 0.0)))
 			else:
 				var end = Vector2(h.p)+(Vector2(target.p)-Vector2(h.p)).normalized()*float(h.base.range)
@@ -283,14 +284,14 @@ func basic(g,h: Dictionary,target: Dictionary,damage: float):
 						g.early_upgrades.status(g,e,h,"thorns",amount*(0.5 if has(g,id,22) else 0.25),4)
 					g._damage(e,amount,id,h.uid)
 		"warlock":
-			var marks: Array = target.get("doom_marks",[]).filter(func(m): return m.owner != h.uid and float(m.until)>g.elapsed)
+			var marks: Array = ActorFields.read_field(target,"doom_marks",[]).filter(func(m): return m.owner != h.uid and float(m.until)>g.elapsed)
 			marks.append(doom_mark(g,h,false))
 			target.doom_marks = marks
-			g._damage(target,damage*(1.0+float(h.get("doom_bonus",0))),id,h.uid)
+			g._damage(target,damage*(1.0+float(ActorFields.read_field(h,"doom_bonus",0))),id,h.uid)
 		"beastmaster":
-			var actual = g._damage(target,damage*(1.5 if h.get("werewolf",false) else 1.0),id,h.uid)
+			var actual = g._damage(target,damage*(1.5 if ActorFields.read_field(h,"werewolf",false) else 1.0),id,h.uid)
 			target.beast_focus = g.elapsed+3.0
-			if h.get("werewolf",false):
+			if ActorFields.read_field(h,"werewolf",false):
 				g._heal(h,actual*0.2)
 			if has(g,id,11) and h.basic_count%3 == 0:
 				for dog in dogs(g,h):
@@ -301,12 +302,12 @@ func basic(g,h: Dictionary,target: Dictionary,damage: float):
 			var dest = Vector2(h.p)+direction*0.32
 			if dest.length() > 1.2:
 				h.p = dest
-			if not target.boss and int(target.get("capturing",0)) == 0:
+			if not target.boss and int(ActorFields.read_field(target,"capturing",0)) == 0:
 				var half = g.FIELD.size/g.SCALE/2.0-Vector2.ONE*0.8
 				target.p = (Vector2(target.p)+direction*0.6).clamp(-half,half)
 				g._enemy_moved(target)
 
-func chain(g,h: Dictionary,target: Dictionary,spec: Dictionary,factor: float):
+func chain(g,h,target,spec: Dictionary,factor: float):
 	var current = target
 	var used: Array = []
 	for i in range(int(spec.chainJumpCount)):
@@ -322,12 +323,12 @@ func chain(g,h: Dictionary,target: Dictionary,spec: Dictionary,factor: float):
 				current = e
 				break
 
-func doom_mark(g,h: Dictionary,transferred: bool) -> Dictionary:
+func doom_mark(g,h,transferred: bool) -> Dictionary:
 	return {"owner":h.uid,"until":g.elapsed+5.0*(1.0+0.25*count(g,"warlock",[6,15])),"damage":float(h.base.damage)*0.6*(1.0+0.25*count(g,"warlock",[7,13,22])),"transferred":transferred}
 
-func special(g,h: Dictionary,target: Dictionary,spec: Dictionary) -> bool:
+func special(g,h,target,spec: Dictionary) -> bool:
 	var id = str(h.base.id)
-	var third = (int(h.get("casts",0))+1)%3 == 0
+	var third = (int(ActorFields.read_field(h,"casts",0))+1)%3 == 0
 	match id:
 		"knight":
 			if h.p.distance_to(target.p) > 2.3:
@@ -375,7 +376,7 @@ func special(g,h: Dictionary,target: Dictionary,spec: Dictionary) -> bool:
 			if has(g,id,16):
 				h.next_patch = true
 		"nun":
-			if h.get("enlightened_until",0.0)>g.elapsed:
+			if ActorFields.read_field(h,"enlightened_until",0.0)>g.elapsed:
 				return false
 			if not g._allies_near(h.p,float(spec.sanctuaryRadius)).any(func(a): return a.hp<float(a.base.hp)-0.001):
 				return false
@@ -409,8 +410,8 @@ func special(g,h: Dictionary,target: Dictionary,spec: Dictionary) -> bool:
 		"druid":
 			enter_bear(g,h,spec)
 		"warlock":
-			var own = target.get("doom_marks",[]).any(func(m): return m.owner==h.uid and m.until>g.elapsed)
-			var actual = g._damage(target,float(spec.siphonDamage)*(2.0 if own and has(g,id,16) else 1.0)*(1.5 if h.get("demon",false) else 1.0),id,h.uid,"siphon")
+			var own = ActorFields.read_field(target,"doom_marks",[]).any(func(m): return m.owner==h.uid and m.until>g.elapsed)
+			var actual = g._damage(target,float(spec.siphonDamage)*(2.0 if own and has(g,id,16) else 1.0)*(1.5 if ActorFields.read_field(h,"demon",false) else 1.0),id,h.uid,"siphon")
 			var healing = actual*0.5
 			var healed = g._heal(h,healing)
 			if has(g,id,11) and healing>healed:
@@ -418,7 +419,7 @@ func special(g,h: Dictionary,target: Dictionary,spec: Dictionary) -> bool:
 		"beastmaster":
 			for i in range(2 if has(g,id,23) else 1):
 				g._spawn_summon(h,"hound",Vector2(h.p)+Vector2(0.65,0.4+i*0.15),int(spec.maximumActiveHounds))
-			if has(g,id,24) and int(h.get("hounds_summoned",0))>=6:
+			if has(g,id,24) and int(ActorFields.read_field(h,"hounds_summoned",0))>=6:
 				h.werewolf = true
 				h.base.range = 1.3
 		"dragonkin":
@@ -506,7 +507,7 @@ func tick(g,delta: float):
 					e.weak_amount = 0.15+0.05*count(g,"shaman",[7,14])
 					g._damage(e,float(h.base.damage)*0.5,"shaman",h.uid,"derived")
 	for h in g.heroes:
-		if h.hp>0 and h.get("bear_active",false) and h.bear_until<=g.elapsed:
+		if h.hp>0 and ActorFields.read_field(h,"bear_active",false) and h.bear_until<=g.elapsed:
 			h.bear_active = false
 			if has(g,"druid",16):
 				g._heal(h,float(h.base.hp)*0.2)
@@ -530,7 +531,7 @@ func sanctuary(g,delta: float):
 		if has(g,"nun",23):
 			for e in g._nearby(h.p,float(spec.sanctuaryRadius)):
 				var amount = float(spec.sanctuaryHealPerSecond)*0.5*active
-				var key = e.get("uid",e.p)
+				var key = ActorFields.read_field(e,"uid",e.p)
 				if not damage.has(key) or amount>float(damage[key].amount):
 					damage[key] = {"target":e,"amount":amount,"owner":h.uid}
 	for a in g.heroes:
@@ -539,19 +540,19 @@ func sanctuary(g,delta: float):
 	for hit in damage.values():
 		g._damage(hit.target,float(hit.amount),"nun",int(hit.owner),"derived")
 
-func death(g,e: Dictionary):
+func death(g,e):
 	# A marked scheduled enemy pays once, even if another ally or the tower kills it.
-	if not e.boss and not e.get("generated",false) and e.get("last_kind","")!="spectral" and marked(g,e):
+	if not e.boss and not ActorFields.read_field(e,"generated",false) and ActorFields.read_field(e,"last_kind","")!="spectral" and marked(g,e):
 		if bounty_cap(g)>0:
 			g.bounty_earned = mini(bounty_cap(g),g.bounty_earned+1)
 		if has(g,"hunter",16):
-			for m in e.get("bounty_marks",[]):
+			for m in ActorFields.read_field(e,"bounty_marks",[]):
 				if m.until>g.elapsed:
 					var h = g.early_upgrades.actor(g,int(m.owner))
 					if not h.is_empty():
 						g.early_upgrades.charge(g,h,0.2)
-	if has(g,"mage",19) and not e.get("no_burn_burst",false):
-		for s in e.get("statuses",[]):
+	if has(g,"mage",19) and not ActorFields.read_field(e,"no_burn_burst",false):
+		for s in ActorFields.read_field(e,"statuses",[]):
 			if s.kind=="burn" and s.hero=="mage" and s.left>0:
 				var h = g.early_upgrades.actor(g,int(s.owner))
 				if not h.is_empty():
@@ -559,8 +560,8 @@ func death(g,e: Dictionary):
 						g._damage(a,float(h.base.damage)*0.5,"mage",h.uid,"derived")
 						if a.hp<=0:
 							a.no_burn_burst = true
-	if not e.get("no_doom_proc",false):
-		for mark in e.get("doom_marks",[]):
+	if not ActorFields.read_field(e,"no_doom_proc",false):
+		for mark in ActorFields.read_field(e,"doom_marks",[]):
 			if mark.until<=g.elapsed:
 				continue
 			var h = g.early_upgrades.actor(g,int(mark.owner))
@@ -577,32 +578,32 @@ func death(g,e: Dictionary):
 				for a in nearby:
 					if transferred>=2:
 						break
-					if a.hp>0 and not a.get("doom_marks",[]).any(func(m): return m.owner==h.uid and m.until>g.elapsed):
-						var marks: Array = a.get("doom_marks",[])
+					if a.hp>0 and not ActorFields.read_field(a,"doom_marks",[]).any(func(m): return m.owner==h.uid and m.until>g.elapsed):
+						var marks: Array = ActorFields.read_field(a,"doom_marks",[])
 						marks.append(doom_mark(g,h,true))
 						a.doom_marks = marks
 						transferred += 1
 			if h.summon=="" and has(g,"warlock",12):
-				h.doom_stacks = mini(20,int(h.get("doom_stacks",0))+1)
+				h.doom_stacks = mini(20,int(ActorFields.read_field(h,"doom_stacks",0))+1)
 				h.doom_bonus = float(h.doom_stacks)*0.05
 				if h.doom_stacks==20 and has(g,"warlock",24):
 					h.demon = true
 			if has(g,"warlock",20) and g.early_upgrades.cooldown(g,h,"last_doom_charge",1):
 				g.early_upgrades.charge(g,h,0.05)
-	if e.boss or e.get("generated",false):
+	if e.boss or ActorFields.read_field(e,"generated",false):
 		return
-	var h = g.early_upgrades.actor(g,int(e.get("last_owner",-1)))
+	var h = g.early_upgrades.actor(g,int(ActorFields.read_field(e,"last_owner",-1)))
 	if h.is_empty() or h.summon!="":
 		return
-	if h.base.id=="barbarian" and h.frenzy_until>g.elapsed and has(g,"barbarian",12) and float(h.get("frenzy_extra",0))<3:
+	if h.base.id=="barbarian" and h.frenzy_until>g.elapsed and has(g,"barbarian",12) and float(ActorFields.read_field(h,"frenzy_extra",0))<3:
 		h.frenzy_until += 0.5
-		h.frenzy_extra = float(h.get("frenzy_extra",0))+0.5
+		h.frenzy_extra = float(ActorFields.read_field(h,"frenzy_extra",0))+0.5
 	if h.base.id=="druid" and h.bear_until>g.elapsed:
-		h.bear_kills = int(h.get("bear_kills",0))+1
-		if has(g,"druid",23) and float(h.get("bear_extra",0))<5:
+		h.bear_kills = int(ActorFields.read_field(h,"bear_kills",0))+1
+		if has(g,"druid",23) and float(ActorFields.read_field(h,"bear_extra",0))<5:
 			h.bear_until += 0.5
-			h.bear_extra = float(h.get("bear_extra",0))+0.5
+			h.bear_extra = float(ActorFields.read_field(h,"bear_extra",0))+0.5
 	if h.blessing_until>g.elapsed and has(g,"priest",20):
-		h.blessed_kills = int(h.get("blessed_kills",0))+1
+		h.blessed_kills = int(ActorFields.read_field(h,"blessed_kills",0))+1
 		if h.blessed_kills%3==0:
 			g.early_upgrades.charge(g,h,0.1)
