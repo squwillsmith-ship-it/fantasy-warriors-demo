@@ -29,6 +29,9 @@ var traps: Array = []
 var hazards: Array = []
 var pending_hits: Array = []
 var elapsed = 0.0
+var totems: Array = []
+var next_uid = 1
+var necro_round_robin = 0
 var spawned = 0
 var kills = 0
 var boss_spawned = false
@@ -66,7 +69,7 @@ func _ready():
 
 func _build_ui():
 	var title = Label.new()
-	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.2"
+	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.3"
 	title.position = Vector2(24, 14)
 	title.add_theme_font_size_override("font_size", 25)
 	add_child(title)
@@ -107,7 +110,7 @@ func _build_ui():
 	panel.add_child(hero_picker)
 	add_test = _button(panel, "Queue selected test hero", _queue_test)
 	var note = Label.new()
-	note.text = "Aim with mouse or touch. Recruit, Outlaw and Devotion abilities ported; later packs pending."
+	note.text = "Aim with mouse or touch. All baseline hero abilities ported; upgrades and encounter parity pending."
 	note.custom_minimum_size = Vector2(300, 0)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(note)
@@ -156,6 +159,9 @@ func _prepare():
 	traps.clear()
 	hazards.clear()
 	pending_hits.clear()
+	totems.clear()
+	next_uid = 1
+	necro_round_robin = 0
 	elapsed = 0.0
 	spawned = 0
 	kills = 0
@@ -253,7 +259,7 @@ func _start_or_continue():
 		var id = _draw_pack() if queue[i] == "pack" else queue[i]
 		var base: Dictionary = heroes_by_id[id]
 		var angle = TAU * float(i) / float(queue.size())
-		heroes.append({"base":base, "p":Vector2.from_angle(angle)*2.0, "hp":float(base.hp), "cd":0.0,"charge":0.0,"uid":i+1,"combo":0,"shield":0.0,"shield_until":0.0,"frenzy_until":0.0,"invisible_until":0.0,"blessing_until":0.0,"sanctuary_until":0.0,"sanctuary_tick":0.0})
+		heroes.append(_new_actor(base,Vector2.from_angle(angle)*2.0))
 	mode = "battle"
 	spawn_clock = 0.0
 	shot_clock = 0.0
@@ -262,6 +268,37 @@ func _start_or_continue():
 		names.append(str(h.base.name))
 	last_message = "Deployed: " + ", ".join(names)
 	_refresh()
+
+func _new_actor(base: Dictionary, p: Vector2) -> Dictionary:
+	var actor = {"base":base,"p":p,"hp":float(base.hp),"cd":0.0,"charge":0.0,"uid":next_uid,"combo":0,"shield":0.0,"shield_until":0.0,"frenzy_until":0.0,"invisible_until":0.0,"blessing_until":0.0,"sanctuary_until":0.0,"sanctuary_tick":0.0,"bear_until":0.0,"beam_target":-1,"beam_time":0.0,"beam_clock":0.0,"summon":"","expires":INF}
+	next_uid += 1
+	return actor
+
+func _spawn_summon(owner: Dictionary, kind: String, p: Vector2, cap: int) -> Dictionary:
+	var active = heroes.filter(func(h): return h.hp > 0 and h.summon == kind and h.get("owner",-1) == owner.uid)
+	if active.size() >= cap:
+		active[0].hp = 0.0
+	var spec: Dictionary = balance.abilities[owner.base.id]
+	var base: Dictionary = balance.summons[kind].duplicate(true)
+	var lifetime = 0.0
+	if kind == "hound":
+		base.hp = spec.houndHealth
+		base.damage = spec.houndDamage
+		base.speed = spec.houndAttackSpeed
+		base.walk = spec.houndWalkSpeed
+		lifetime = float(spec.houndLifetimeSeconds)
+	else:
+		base.hp = spec.undeadHealth
+		base.damage = spec.undeadDamage
+		lifetime = float(spec.undeadLifetimeSeconds)
+	var summon = _new_actor(base,p)
+	summon.summon = kind
+	summon.owner = owner.uid
+	summon.owner_hero = owner.base.id
+	summon.expires = elapsed+lifetime
+	summon.cd = 0.2
+	heroes.append(summon)
+	return summon
 
 func _toggle_pause():
 	if mode == "battle":
@@ -283,7 +320,8 @@ func _spawn(boss: bool):
 		p = Vector2(half.x * (-1 if rng.randf() < 0.5 else 1), rng.randf_range(-half.y, half.y))
 	else:
 		p = Vector2(rng.randf_range(-half.x, half.x), half.y * (-1 if rng.randf() < 0.5 else 1))
-	enemies.append({"p":p,"hp":float(stats.hp),"max_hp":float(stats.hp),"damage":float(stats.damage),"speed":float(stats.speed),"period":float(stats.attackPeriod),"cd":float(stats.get("firstDelay",0.65)),"boss":boss})
+	enemies.append({"p":p,"hp":float(stats.hp),"max_hp":float(stats.hp),"damage":float(stats.damage),"speed":float(stats.speed),"period":float(stats.attackPeriod),"cd":float(stats.get("firstDelay",0.65)),"boss":boss,"uid":next_uid})
+	next_uid += 1
 
 func _interval() -> float:
 	var w: Dictionary = balance.spawn.wavePhases
@@ -321,7 +359,7 @@ func _nearby(origin: Vector2, radius: float) -> Array:
 
 func _hero_special(h: Dictionary, delta: float):
 	var id: String = h.base.id
-	if not id in ["knight","archer","mage","hunter","barbarian","rogue","paladin","nun","priest"]:
+	if not balance.abilities.has(id) or balance.abilities[id].trigger != "autoCharge":
 		return
 	var spec: Dictionary = balance.abilities[id]
 	var limit = float(spec.get("chargeSeconds",balance.combat.specialChargeSeconds))
@@ -385,11 +423,35 @@ func _hero_special(h: Dictionary, delta: float):
 				return
 			for ally in allies:
 				ally.blessing_until = elapsed+float(spec.blessingDurationSeconds)
+		"shaman":
+			totems = totems.filter(func(t): return t.owner != h.uid)
+			var p = Vector2(h.p)+Vector2(-0.3,0)
+			totems.append({"p":p,"hp":float(spec.totemHealth),"max_hp":float(spec.totemHealth),"owner":h.uid,"expires":elapsed+float(spec.totemLifetimeSeconds),"radius":float(spec.totemAggroRadius)})
+		"druid":
+			h.bear_until = elapsed+float(spec.bearFormDurationSeconds)
+		"warlock":
+			var dealt = minf(float(target.hp),float(spec.siphonDamage))
+			_damage(target,float(spec.siphonDamage),id)
+			_heal(h,dealt*0.5)
+		"beastmaster":
+			_spawn_summon(h,"hound",Vector2(h.p)+Vector2(0.65,0.4),int(spec.maximumActiveHounds))
+		"dragonkin":
+			var direction = (Vector2(target.p)-Vector2(h.p)).normalized()
+			var count = 0
+			for e in enemies:
+				if e.hp <= 0 or count >= 6:
+					continue
+				var offset = Vector2(e.p)-Vector2(h.p)
+				if offset.length() <= float(spec.breathRange) and direction.dot(offset.normalized()) >= cos(deg_to_rad(float(spec.breathConeDegrees)*0.5)):
+					_damage(e,float(spec.breathDamage),id)
+					count += 1
+			if count == 0:
+				return
 	h.charge = 0.0
 	last_message = str(h.base.name)+" cast "+str(spec.name)
 
 func _allies_near(origin: Vector2, radius: float) -> Array:
-	return heroes.filter(func(h): return h.hp > 0 and origin.distance_to(h.p) <= radius)
+	return heroes.filter(func(h): return h.hp > 0 and h.summon == "" and origin.distance_to(h.p) <= radius)
 
 func _heal(h: Dictionary, amount: float):
 	if h.hp > 0:
@@ -398,6 +460,8 @@ func _heal(h: Dictionary, amount: float):
 func _hit_hero(h: Dictionary, amount: float):
 	if h.hp <= 0 or amount <= 0:
 		return
+	if h.base.id == "druid" and float(h.bear_until) > elapsed:
+		amount *= 0.85
 	if float(h.shield_until) <= elapsed:
 		h.shield = 0.0
 	var absorbed = minf(float(h.shield),amount)
@@ -406,6 +470,72 @@ func _hit_hero(h: Dictionary, amount: float):
 
 func _enemy_target(origin: Vector2) -> Dictionary:
 	return _nearest(origin,heroes.filter(func(h): return float(h.invisible_until) <= elapsed),float(balance.combat.enemyHeroDetection))
+
+func _totem_target(origin: Vector2) -> Dictionary:
+	var best: Dictionary = {}
+	var distance = INF
+	for t in totems:
+		var d = origin.distance_to(t.p)
+		if t.hp > 0 and float(t.expires) > elapsed and d <= float(t.radius) and d < distance:
+			best = t
+			distance = d
+	return best
+
+func _summon_target(h: Dictionary) -> Dictionary:
+	var best: Dictionary = {}
+	var score = INF
+	var limit = FIELD.size.length()/SCALE/2.0
+	for e in enemies:
+		if e.hp <= 0:
+			continue
+		var distance = Vector2(h.p).distance_to(e.p)
+		var rank = distance
+		if h.summon == "hound" and float(e.get("beast_focus",0.0)) > elapsed:
+			rank *= 0.35
+		if distance <= limit and rank < score:
+			score = rank
+			best = e
+	return best
+
+func _beam(h: Dictionary, target: Dictionary, delta: float):
+	if target.is_empty() or target.hp <= 0 or Vector2(h.p).distance_to(target.p) > float(h.base.range):
+		h.beam_target = -1
+		h.beam_time = 0.0
+		h.beam_clock = 0.0
+		return
+	if h.beam_target != target.uid:
+		h.beam_target = target.uid
+		h.beam_time = 0.0
+		h.beam_clock = 0.0
+	var spec: Dictionary = balance.abilities.necromancer
+	h.beam_time += delta
+	h.beam_clock += delta
+	var interval = float(spec.beamTickSeconds)
+	var ticks = int(floor((float(h.beam_clock)+0.000001)/interval))
+	if ticks > 0:
+		h.beam_clock -= ticks*interval
+		var mult = 1.0+(float(spec.beamMaxRampMultiplier)-1.0)*minf(1.0,float(h.beam_time)/float(spec.beamRampSeconds))
+		_damage(target,float(h.base.damage)*float(h.base.speed)*interval*mini(ticks,8)*mult,"necromancer")
+
+func _on_enemy_death(e: Dictionary):
+	if not bool(e.get("no_doom_proc",false)):
+		for mark in e.get("doom_marks",[]):
+			if float(mark.until) <= elapsed or not heroes.any(func(h): return h.uid == mark.owner and h.hp > 0):
+				continue
+			var nearby = _nearby(e.p,1.25)
+			for i in range(mini(4,nearby.size())):
+				var other: Dictionary = nearby[i]
+				_damage(other,float(mark.damage),"warlock")
+				if other.hp <= 0:
+					other.no_doom_proc = true
+	if e.boss or bool(e.get("generated",false)):
+		return
+	var necros = heroes.filter(func(h): return h.hp > 0 and h.base.id == "necromancer")
+	if necros.is_empty():
+		return
+	var owner: Dictionary = necros[necro_round_robin%necros.size()]
+	necro_round_robin = (necro_round_robin+1)%necros.size()
+	_spawn_summon(owner,"undead",e.p,6)
 
 func _slow_at(p: Vector2) -> float:
 	var mult = 1.0
@@ -427,6 +557,10 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 	var damage = float(h.base.damage)
 	if float(h.blessing_until) > elapsed:
 		damage *= 1.0+float(balance.abilities.priest.blessingDamageBonus)
+	if h.summon != "":
+		_damage(target,damage,h.owner_hero)
+		h.cd = 1.0/maxf(0.01,float(h.base.speed))
+		return
 	match id:
 		"mage":
 			_damage(target,damage,id)
@@ -462,9 +596,48 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 		"priest":
 			for k in range(1,4):
 				pending_hits.append({"at":elapsed+k*0.3,"target":target,"damage":damage/3.0,"hero":id})
+		"shaman":
+			target.weak_until = elapsed+3.0
+			_damage(target,damage,id)
+			var nearby = _nearby(target.p,1.15).filter(func(e): return e != target)
+			for i in range(mini(4,nearby.size())):
+				nearby[i].weak_until = elapsed+3.0
+				_damage(nearby[i],damage*0.6,id)
+		"druid":
+			if float(h.bear_until) > elapsed:
+				_damage(target,damage,id)
+			else:
+				var end = Vector2(h.p)+(Vector2(target.p)-Vector2(h.p)).normalized()*float(h.base.range)
+				_damage(target,damage,id)
+				var nearby = enemies.filter(func(e): return e != target and e.hp > 0 and Geometry2D.get_closest_point_to_segment(e.p,h.p,end).distance_to(e.p) < 0.45)
+				nearby.sort_custom(func(a,b): return Vector2(h.p).distance_squared_to(a.p) < Vector2(h.p).distance_squared_to(b.p))
+				for i in range(mini(3,nearby.size())):
+					_damage(nearby[i],damage*0.7,id)
+		"warlock":
+			var marks: Array = target.get("doom_marks",[])
+			marks = marks.filter(func(m): return m.owner != h.uid and float(m.until) > elapsed)
+			marks.append({"owner":h.uid,"until":elapsed+5.0,"damage":float(h.base.damage)*0.6})
+			target.doom_marks = marks
+			_damage(target,damage,id)
+		"beastmaster":
+			_damage(target,damage,id)
+			target.beast_focus = elapsed+3.0
+		"necromancer":
+			pass
+		"dragonkin":
+			_damage(target,damage,id)
+			var direction = (Vector2(target.p)-Vector2(h.p)).normalized()
+			var destination = Vector2(h.p)+direction*0.32
+			if destination.length() > 1.2:
+				h.p = destination
+			if not target.boss:
+				var half = FIELD.size/SCALE/2.0-Vector2.ONE*0.8
+				target.p = (Vector2(target.p)+(Vector2(target.p)-Vector2(h.p)).normalized()*0.6).clamp(-half,half)
 		_:
 			_damage(target,damage,id)
 	var rate = float(h.base.speed)
+	if id == "druid" and float(h.bear_until) > elapsed:
+		rate *= 0.8/0.65
 	if id == "barbarian" and float(h.frenzy_until) > elapsed:
 		rate *= float(balance.abilities.barbarian.frenzyAttackSpeedMultiplier)
 	h.cd = 1.0/maxf(0.01,rate)
@@ -519,6 +692,11 @@ func _physics_process(delta):
 	if mode != "battle" or paused:
 		return
 	elapsed += delta
+	totems = totems.filter(func(t): return t.hp > 0 and float(t.expires) > elapsed)
+	for h in heroes:
+		if h.summon != "" and float(h.expires) <= elapsed:
+			h.hp = 0.0
+	heroes = heroes.filter(func(h): return h.summon == "" or h.hp > 0)
 	_step_effects(delta)
 	var slots = int(_stage_data().slots)
 	if spawned < slots:
@@ -532,17 +710,24 @@ func _physics_process(delta):
 		if boss_wait >= float(balance.spawn.bossClearDelay):
 			_spawn(true)
 			boss_spawned = true
-	for h in heroes:
+	for h in heroes.duplicate():
 		if h.hp <= 0:
 			continue
 		_hero_special(h,delta)
 		h.cd = maxf(0.0,h.cd-delta)
-		var target = _nearest(h.p,enemies,FIELD.size.length()/SCALE/2.0)
+		var target = _summon_target(h) if h.summon != "" else _nearest(h.p,enemies,FIELD.size.length()/SCALE/2.0)
 		if target.is_empty():
+			if h.base.id == "necromancer":
+				_beam(h,{},delta)
 			continue
 		var distance = h.p.distance_to(target.p)
-		if distance > float(h.base.range):
+		var reach = 1.3 if h.base.id == "druid" and float(h.bear_until) > elapsed else float(h.base.range)
+		if distance > reach:
 			h.p = h.p.move_toward(target.p,float(h.base.walk)*delta)
+			if h.base.id == "necromancer":
+				_beam(h,{},delta)
+		elif h.base.id == "necromancer":
+			_beam(h,target,delta)
 		elif h.cd <= 0.0:
 			_basic_attack(h,target)
 	for e in enemies:
@@ -551,7 +736,8 @@ func _physics_process(delta):
 		if float(e.get("stun",0.0)) > 0:
 			e.stun = maxf(0.0,float(e.stun)-delta)
 			continue
-		var target = _enemy_target(e.p)
+		var totem = _totem_target(e.p)
+		var target = totem if not totem.is_empty() else _enemy_target(e.p)
 		var goal = Vector2.ZERO if target.is_empty() else Vector2(target.p)
 		var reach = 1.1 if target.is_empty() else 0.75
 		if e.p.distance_to(goal) > reach:
@@ -559,10 +745,13 @@ func _physics_process(delta):
 		else:
 			e.cd -= delta
 			if e.cd <= 0.0:
+				var amount = float(e.damage)*(0.85 if float(e.get("weak_until",0.0)) > elapsed else 1.0)
 				if target.is_empty():
-					tower_hp = maxf(0.0,tower_hp-float(e.damage))
+					tower_hp = maxf(0.0,tower_hp-amount)
+				elif not totem.is_empty():
+					totem.hp -= amount
 				else:
-					_hit_hero(target,float(e.damage))
+					_hit_hero(target,amount)
 				e.cd += float(e.period)
 	shot_clock -= delta
 	if shot_clock <= 0.0:
@@ -583,6 +772,7 @@ func _physics_process(delta):
 	for i in range(enemies.size()-1,-1,-1):
 		var e: Dictionary = enemies[i]
 		if e.hp <= 0.0:
+			_on_enemy_death(e)
 			kills += 1
 			if not sandbox and not e.boss and e.get("last_hero","") != "":
 				var id = e.last_hero
@@ -651,13 +841,21 @@ func _draw():
 		draw_circle(_screen(trap.p),float(trap.radius)*SCALE,Color("#cba95b"),false,2.0)
 	for zone in hazards:
 		draw_circle(_screen(zone.p),float(zone.radius)*SCALE,Color(0.85,0.7,0.2,0.20))
+	for t in totems:
+		if t.hp > 0:
+			draw_circle(_screen(t.p),9,Color("#51dcc0"))
+			_draw_health(_screen(t.p),float(t.hp)/float(t.max_hp),9)
 	for h in heroes:
 		if h.hp > 0:
+			if h.base.id == "necromancer" and h.beam_target != -1:
+				for e in enemies:
+					if e.uid == h.beam_target and e.hp > 0:
+						draw_line(_screen(h.p),_screen(e.p),Color("#83d6c3"),3)
 			if float(h.sanctuary_until) > elapsed:
 				draw_circle(_screen(h.p),float(balance.abilities.nun.sanctuaryRadius)*SCALE,Color(0.6,0.85,0.65,0.2))
 			if float(h.shield) > 0 and float(h.shield_until) > elapsed:
 				draw_circle(_screen(h.p),15,Color("#9ddaff"),false,2)
-			draw_circle(_screen(h.p),10,Color(h.base.color))
+			draw_circle(_screen(h.p),14 if float(h.bear_until) > elapsed else (7 if h.summon != "" else 10),Color(h.base.color))
 			_draw_health(_screen(h.p),float(h.hp)/float(h.base.hp),12)
 	for e in enemies:
 		draw_circle(_screen(e.p),18 if e.boss else 9,Color("#d56a68"))
