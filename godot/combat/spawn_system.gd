@@ -1,8 +1,11 @@
 extends RefCounted
+const HeroState = preload("res://core/entities/hero_state.gd")
+const EnemyState = preload("res://core/entities/enemy_state.gd")
+const ActorFields = preload("res://core/entities/actor_state.gd")
 # Scene-independent spawn system. The world owns authoritative state.
 
-static func _new_actor(g, base: Dictionary, p: Vector2) -> Dictionary:
-	var actor = {"base":base,"p":p,"hp":float(base.hp),"cd":0.0,"charge":0.0,"uid":g.next_uid,"combo":0,"shield":0.0,"shield_until":0.0,"frenzy_until":0.0,"invisible_until":0.0,"blessing_until":0.0,"sanctuary_until":0.0,"sanctuary_tick":0.0,"bear_until":0.0,"beam_target":-1,"beam_time":0.0,"beam_clock":0.0,"summon":"","expires":INF}
+static func _new_actor(g, base: Dictionary, p: Vector2) -> RefCounted:
+	var actor = HeroState.new(base,p,g.next_uid)
 	if g.balance.abilities.has(base.id):
 		var spec: Dictionary = g.progression.special(g,base.id)
 		if spec.trigger == "autoCharge":
@@ -12,8 +15,8 @@ static func _new_actor(g, base: Dictionary, p: Vector2) -> Dictionary:
 	g.next_uid += 1
 	return actor
 
-static func _spawn_summon(g, owner: Dictionary, kind: String, p: Vector2, cap: int, temporary: bool = false) -> Dictionary:
-	var active = g.heroes.filter(func(h): return h.hp > 0 and h.summon == kind and h.get("owner",-1) == owner.uid and not h.get("temporary_army",false))
+static func _spawn_summon(g, owner, kind: String, p: Vector2, cap: int, temporary: bool = false) -> RefCounted:
+	var active = g.heroes.filter(func(h): return h.hp > 0 and h.summon == kind and ActorFields.read_field(h,"owner",-1) == owner.uid and not ActorFields.read_field(h,"temporary_army",false))
 	if not temporary and active.size() >= cap:
 		active[0].hp = 0.0
 	var spec: Dictionary = g.progression.special(g,owner.base.id)
@@ -33,7 +36,7 @@ static func _spawn_summon(g, owner: Dictionary, kind: String, p: Vector2, cap: i
 	base.damage = float(base.damage)*(1.0+g._sum("summonAll")+g._sum("summonDamage",kind))
 	var counter = "hounds_summoned" if kind == "hound" else "undead_raised"
 	if not temporary:
-		owner[counter] = int(owner.get(counter,0))+1
+		owner[counter] = int(ActorFields.read_field(owner,counter,0))+1
 	if not temporary and ((kind == "hound" and g.design_rules.has(g,"beastmaster",16) and owner[counter]%(2 if g.design_rules.has(g,"beastmaster",22) else 3)==0) or (kind=="undead" and g.design_rules.has(g,"necromancer",16) and owner[counter]%5==0)):
 		base.hp += float(g.balance.summons[kind].hp)
 		base.damage += float(g.balance.summons[kind].damage)
@@ -102,7 +105,7 @@ static func _plan_wave(g, family: int,total: int,p: int,protected: bool) -> Arra
 		result[index] = "mutated"
 	return result
 
-static func _spawn(g, boss: bool, kind: String = "basic") -> Dictionary:
+static func _spawn(g, boss: bool, kind: String = "basic") -> RefCounted:
 	var raw: Dictionary = g._stage_data().boss if boss else (g._stage_data().elite if kind == "elite" else g._stage_data().basic)
 	var family = int(g.campaign.wave(g.endless_wave).boss) if boss and g._endless_active() else g.stage
 	if g._endless_active():
@@ -128,7 +131,7 @@ static func _spawn(g, boss: bool, kind: String = "basic") -> Dictionary:
 					g.early_upgrades.shield(g,h,float(h.base.hp)*0.15,5)
 	return e
 
-static func _spawn_faction(g, index: int) -> Dictionary:
+static func _spawn_faction(g, index: int) -> RefCounted:
 	var family = int(g.campaign.wave(g.endless_wave).boss) if g._endless_active() else g.stage
 	var stats = g._scaled(g.campaign.legion(g,family,index))
 	var e = g._make_enemy(stats,Vector2(g.FIELD.size.x/g.SCALE/2.0-1.0,0),true,"boss")
@@ -140,16 +143,16 @@ static func _spawn_faction(g, index: int) -> Dictionary:
 	e.next_ability = g.elapsed+10.0
 	return e
 
-static func _make_enemy(g, stats: Dictionary,p: Vector2,boss: bool,kind: String) -> Dictionary:
+static func _make_enemy(g, stats: Dictionary,p: Vector2,boss: bool,kind: String) -> RefCounted:
 	var elite = kind == "elite"
 	var generated = not kind in ["basic","elite","mutated","boss"]
 	var delay = [10.0,6.0,INF,12.0,9.0,11.0,INF,INF,9.0,10.0][g.stage-1] if elite else (10.0 if g.stage == 9 else INF)
-	var e = {"p":p,"hp":float(stats.hp),"max_hp":float(stats.hp),"damage":float(stats.damage),"speed":float(stats.speed),"period":float(stats.attackPeriod),"cd":float(stats.get("firstDelay",0.65)),"boss":boss,"uid":g.next_uid,"stage":g.stage,"kind":"boss" if boss else kind,"elite":elite,"mutated":kind == "mutated","generated":generated,"phase":1,"next_ability":g.elapsed+delay,"first_shield":g.stage == 5 and not boss and not elite and not generated,"ethereal":g.stage == 8 and not boss and not elite and not generated}
+	var e = EnemyState.new(stats,p,boss,kind,g.next_uid,g.stage,g.elapsed,delay,elite,generated)
 	g.next_uid += 1
 	g.enemies.append(e)
 	return e
 
-static func _spawn_generated(g, owner: Dictionary,raw: Dictionary,kind: String,offset: Vector2) -> Dictionary:
+static func _spawn_generated(g, owner,raw: Dictionary,kind: String,offset: Vector2) -> RefCounted:
 	var half = g.FIELD.size/g.SCALE/2.0-Vector2.ONE
 	var e = g._make_enemy(g._scaled(raw),(Vector2(owner.p)+offset).clamp(-half,half),false,kind)
 	e.owner = owner.uid
@@ -159,7 +162,7 @@ static func _spawn_generated(g, owner: Dictionary,raw: Dictionary,kind: String,o
 static func _scheduled_kind(g, index: int) -> String:
 	var kind: String = g.wave_plan[index] if index < g.wave_plan.size() else "basic"
 	var cap = 2 if g.stage <= 4 else (3 if g.stage <= 8 else 4)
-	if kind == "elite" and g.enemies.filter(func(e): return e.hp > 0 and e.get("elite",false)).size() >= cap:
+	if kind == "elite" and g.enemies.filter(func(e): return e.hp > 0 and ActorFields.read_field(e,"elite",false)).size() >= cap:
 		return "basic"
 	return kind
 
