@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p visual-review
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 180s xvfb-run -a -s '-screen 0 1280x900x24' godot --path godot --rendering-method gl_compatibility --script res://tests/rendered_visual_review.gd 2>&1 | tee /tmp/fw-rendered.log
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 180s xvfb-run -a -s '-screen 0 1280x900x24' godot --path godot --audio-driver Dummy --rendering-method gl_compatibility --script res://tests/rendered_visual_review.gd 2>&1 | tee /tmp/fw-rendered.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/fw-rendered.log; then exit 1; fi
           grep -F 'Rendered visual review passed' /tmp/fw-rendered.log
           test -f visual-review/battle-10.png
