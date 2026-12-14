@@ -35,6 +35,13 @@ var necro_round_robin = 0
 var boss_rules = preload("res://scripts/boss_rules.gd").new()
 var boss_reward_pending = false
 var prestige = 0
+var attempted_stages: Array = []
+var test_prestige = 0
+var test_protected = false
+var campaign_stage_before_test = 1
+var test_stage_picker: OptionButton
+var test_prestige_picker: SpinBox
+var test_protected_toggle: CheckButton
 var wave_plan: Array = []
 var enemy_zones: Array = []
 var spawned = 0
@@ -87,11 +94,15 @@ func _build_ui():
 	message.size = Vector2(780, 90)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(message)
+	var scroll = ScrollContainer.new()
+	scroll.position = Vector2(828,108)
+	scroll.size = Vector2(306,630)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
 	var panel = VBoxContainer.new()
-	panel.position = Vector2(828, 108)
-	panel.custom_minimum_size = Vector2(300, 0)
+	panel.custom_minimum_size = Vector2(286,0)
 	panel.add_theme_constant_override("separation", 6)
-	add_child(panel)
+	scroll.add_child(panel)
 	var merchant_title = Label.new()
 	merchant_title.text = "MERCHANT / PREPARATION"
 	panel.add_child(merchant_title)
@@ -114,9 +125,24 @@ func _build_ui():
 		hero_picker.add_item(h.name)
 	panel.add_child(hero_picker)
 	add_test = _button(panel, "Queue selected test hero", _queue_test)
+	test_stage_picker = OptionButton.new()
+	for i in range(10):
+		test_stage_picker.add_item("Test stage "+str(i+1))
+	test_stage_picker.item_selected.connect(_test_stage_changed)
+	panel.add_child(test_stage_picker)
+	test_prestige_picker = SpinBox.new()
+	test_prestige_picker.max_value = 10
+	test_prestige_picker.step = 1
+	test_prestige_picker.prefix = "Test prestige: "
+	test_prestige_picker.value_changed.connect(func(value): test_prestige = int(value))
+	panel.add_child(test_prestige_picker)
+	test_protected_toggle = CheckButton.new()
+	test_protected_toggle.text = "Protected first attempt"
+	test_protected_toggle.toggled.connect(func(value): test_protected = value)
+	panel.add_child(test_protected_toggle)
 	var note = Label.new()
-	note.text = "Aim with mouse or touch. All baseline hero abilities ported; upgrades and encounter parity pending."
-	note.custom_minimum_size = Vector2(300, 0)
+	note.text = "Aim with mouse or touch. Developer mode supports all encounters."
+	note.custom_minimum_size = Vector2(286, 0)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(note)
 
@@ -143,13 +169,17 @@ func _load_progress():
 			for id in heroes_by_id:
 				class_kills[id] = maxi(0,int(counts.get(id,0)))
 		campaign_complete = bool(saved.get("campaign_complete",false))
+		for value in saved.get("attempted_stages",[]):
+			var family = int(value)
+			if family >= 1 and family <= 10 and not family in attempted_stages:
+				attempted_stages.append(family)
 
 func _save_progress():
 	if sandbox or verification_mode:
 		return
 	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({"schema": 1, "stage": stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete}))
+		file.store_string(JSON.stringify({"schema": 1, "stage": stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete,"attempted_stages":attempted_stages}))
 
 func _prepare():
 	mode = "prep"
@@ -237,8 +267,18 @@ func _purchase(id: String):
 func _toggle_test(on: bool):
 	if mode != "prep":
 		return
+	if on and not sandbox:
+		campaign_stage_before_test = stage
+		test_stage_picker.select(stage-1)
+	elif not on and sandbox:
+		stage = campaign_stage_before_test
 	sandbox = on
 	_prepare()
+
+func _test_stage_changed(index: int):
+	if sandbox and mode == "prep":
+		stage = index+1
+		_prepare()
 
 func _queue_test():
 	if sandbox and mode == "prep":
@@ -269,7 +309,11 @@ func _start_or_continue():
 		var base: Dictionary = heroes_by_id[id]
 		var angle = TAU * float(i) / float(queue.size())
 		heroes.append(_new_actor(base,Vector2.from_angle(angle)*2.0))
-	wave_plan = _plan_wave(stage,int(_stage_data().slots),prestige,false)
+	var protected = test_protected if sandbox else not stage in attempted_stages
+	wave_plan = _plan_wave(stage,int(_stage_data().slots),_effective_prestige(),protected)
+	if not sandbox and not stage in attempted_stages:
+		attempted_stages.append(stage)
+		_save_progress()
 	mode = "battle"
 	spawn_clock = 0.0
 	shot_clock = 0.0
@@ -322,13 +366,16 @@ func _abandon():
 func _stage_data() -> Dictionary:
 	return balance.stages[stage-1]
 
+func _effective_prestige() -> int:
+	return test_prestige if sandbox else prestige
+
 func _signature_scale() -> float:
-	return pow(1.08,prestige)
+	return pow(1.08,_effective_prestige())
 
 func _scaled(stats: Dictionary, mutated: bool = false) -> Dictionary:
 	var out = stats.duplicate(true)
 	var mult = _signature_scale()*(2.0 if mutated else 1.0)
-	var rate = pow(1.02,prestige)
+	var rate = pow(1.02,_effective_prestige())
 	out.hp = float(stats.hp)*mult
 	out.damage = float(stats.damage)*mult
 	out.speed = float(stats.speed)*rate
@@ -524,9 +571,9 @@ func _hero_special(h: Dictionary, delta: float):
 		"druid":
 			h.bear_until = elapsed+float(spec.bearFormDurationSeconds)
 		"warlock":
-			var dealt = minf(float(target.hp),float(spec.siphonDamage))
+			var before = float(target.hp)
 			_damage(target,float(spec.siphonDamage),id)
-			_heal(h,dealt*0.5)
+			_heal(h,maxf(0.0,before-maxf(0.0,float(target.hp)))*0.5)
 		"beastmaster":
 			_spawn_summon(h,"hound",Vector2(h.p)+Vector2(0.65,0.4),int(spec.maximumActiveHounds))
 		"dragonkin":
@@ -576,6 +623,24 @@ func _totem_target(origin: Vector2) -> Dictionary:
 		if t.hp > 0 and float(t.expires) > elapsed and d <= float(t.radius) and d < distance:
 			best = t
 			distance = d
+	return best
+
+func _hero_target(h: Dictionary) -> Dictionary:
+	# A living target stays committed until death; do not abandon it just because another is nearer.
+	var committed = int(h.get("target_uid",-1))
+	for e in enemies:
+		if int(e.get("uid",-2)) == committed and e.hp > 0:
+			return e
+	var best: Dictionary = {}
+	var distance = FIELD.size.length()/SCALE/2.0
+	for e in enemies:
+		if e.hp <= 0 or (e.get("ethereal",false) and float(e.get("vulnerable_until",0.0)) <= elapsed):
+			continue
+		var d = Vector2(h.p).distance_to(e.p)
+		if d < distance:
+			best = e
+			distance = d
+	h.target_uid = int(best.get("uid",-1))
 	return best
 
 func _summon_target(h: Dictionary) -> Dictionary:
@@ -955,13 +1020,16 @@ func _physics_process(delta):
 			continue
 		_hero_special(h,delta)
 		h.cd = maxf(0.0,h.cd-delta)
-		var target = _summon_target(h) if h.summon != "" else _nearest(h.p,enemies,FIELD.size.length()/SCALE/2.0)
+		var target = _summon_target(h) if h.summon != "" else _hero_target(h)
 		if target.is_empty():
 			if h.base.id == "necromancer":
 				_beam(h,{},delta)
 			continue
 		var distance = h.p.distance_to(target.p)
-		var reach = 1.3 if h.base.id == "druid" and float(h.bear_until) > elapsed else float(h.base.range)
+		var bear = h.base.id == "druid" and float(h.bear_until) > elapsed
+		var reach = 1.3 if bear else float(h.base.range)
+		if target.boss and (bear or float(h.base.range) <= 2.15):
+			reach += 0.4
 		if distance > reach:
 			h.p = h.p.move_toward(target.p,float(h.base.walk)*delta)
 			if h.base.id == "necromancer":
@@ -1084,6 +1152,9 @@ func _refresh():
 	pause_button.text = "Resume" if paused else "Pause"
 	test_toggle.disabled = mode != "prep"
 	add_test.disabled = mode != "prep" or not sandbox
+	test_stage_picker.disabled = mode != "prep" or not sandbox
+	test_prestige_picker.editable = mode == "prep" and sandbox
+	test_protected_toggle.disabled = mode != "prep" or not sandbox
 	queue_redraw()
 
 func _draw():
