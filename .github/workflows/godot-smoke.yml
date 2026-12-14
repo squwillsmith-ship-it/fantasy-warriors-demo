@@ -1,7 +1,7 @@
 name: Godot native smoke
 on:
   push:
-    branches: [godot-architecture-v1.21]
+    branches: [godot-clean-v1.21]
     paths:
       - 'godot/**'
       - '.github/workflows/godot-smoke.yml'
@@ -75,7 +75,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git worktree add --detach /tmp/fw-before 4b8ec50dffa7df55680e9d613f6f8492d63b0c9b
+          git worktree add --detach /tmp/fw-before b5f146cb8c3dd7b9abbe20015c01b101a5968a65
           cp godot/tests/architecture_replay.gd /tmp/fw-before/godot/tests/architecture_replay.gd
           godot --headless --path /tmp/fw-before/godot --editor --import 2>&1 | tee /tmp/fw-before-import.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/fw-before-import.log; then exit 1; fi
