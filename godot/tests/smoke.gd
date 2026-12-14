@@ -526,6 +526,52 @@ func _run():
 	game._start_or_continue()
 	game._toggle_test(false)
 	check(not game.test_merchant and game.merchant_rules.stock.tiers == [0],"Developer stock never leaks to campaign")
+	# Campaign progression and effect purchase fixtures.
+	game.renown = 10000
+	var prior_owned = game.owned.duplicate()
+	check(game.progression.check(game,"O-1-K-A1").begins_with("Requires"),"Class gate blocks early hero node")
+	game.class_kills["knight"] = 5
+	check(game.progression.has(game,"T1-K-GATE") and game._coin_cap() == 4,"Quest completion adds two coins")
+	var old_renown = game.renown
+	game._purchase("O-1-K-A1")
+	check(game.renown == old_renown-10 and "O-1-K-A1" in game.owned,"Hero node spends exact Renown")
+	var upgraded = game.progression.base(game,game.heroes_by_id.knight)
+	check(is_equal_approx(float(upgraded.hp),float(game.heroes_by_id.knight.hp)*1.5),"Hero health applied additively")
+	game._purchase("O-1-K-A1")
+	check(game.renown == old_renown-10,"Duplicate node purchase rejected")
+	check(game.progression.check(game,"O-1-K-A2") == "Effect pending","Unported combat effect cannot charge Renown")
+	check(not game.progression.can_gateway(game,1),"Stage clear required for next pack")
+	game.run_highest = 1
+	game._open_gateway(1)
+	check(game.gateways == [2] and game.merchant_rules.stock.tiers == [0,1],"Outlaw pack unlocks in campaign")
+	check(game.renown == old_renown-50,"Gateway spends forty Renown")
+	game._purchase("O-2-G1")
+	check(is_equal_approx(float(game.progression.base(game,game.heroes_by_id.knight).speed),float(game.heroes_by_id.knight.speed)*1.25),"General attack rate upgrade")
+	game.run_highest = 3
+	game._open_gateway(2)
+	check(game.progression.check(game,"O-SP01").begins_with("Requires"),"Spell locked by prestige")
+	game.prestige = 2
+	game._purchase("O-SP01")
+	check(game.actions.known(game,"lightning"),"Campaign spell purchase grants entitlement")
+	game._purchase("O-SP05")
+	check(is_equal_approx(float(game.actions.values(game,"lightning").amount),18.0),"Spell upgrade increases damage")
+	game.shards = 10
+	game._purchase("R-M01")
+	game._purchase("R-M10")
+	check(game.shards == 7 and game.merchant_rules.allowed("individual"),"Legacy merchant entitlement and shard debit")
+	game._purchase("R-G01")
+	upgraded = game.progression.base(game,game.heroes_by_id.knight)
+	check(is_equal_approx(float(upgraded.hp),float(game.heroes_by_id.knight.hp)*1.75),"Ordinary and Legacy health stack additively")
+	game._show_tree()
+	check(is_instance_valid(game.tree_list) and game.tree_list.get_child_count() > 300,"Interactive tree includes catalogue")
+	game.tree_search.text = "Knight"
+	game._refresh_tree()
+	check(game.tree_list.get_child_count() < 100,"Skill tree filter")
+	game.tree_panel.hide()
+	game._buy_offer(0)
+	old_renown = game.renown
+	game._purchase("O-1-G2")
+	check(game.renown == old_renown and not "O-1-G2" in game.owned,"Progression edits blocked after shop purchase")
 	game.enemies.clear()
 	game.queue_free()
 	if failures.is_empty():
