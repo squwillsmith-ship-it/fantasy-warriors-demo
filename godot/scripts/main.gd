@@ -914,7 +914,7 @@ func _hero_special(h: Dictionary, delta: float):
 				var damage = _timed_damage(h,float(spec.volleyDamage))*(2.0 if _owns("O-1-A-B5") and early_upgrades.crit(self) else 1.0)*(1.5 if crossfire else 1.0)
 				_damage(e,damage,id,h.uid)
 				if _owns("O-1-A-B4"):
-					early_upgrades.status(e,h,"volley_bleed",damage*0.5,3)
+					early_upgrades.status(self,e,h,"volley_bleed",damage*0.5,3)
 		"mage":
 			var current = target
 			var used: Array = []
@@ -993,7 +993,7 @@ func _hero_special(h: Dictionary, delta: float):
 					var damage = _timed_damage(h,float(spec.breathDamage))*(3.0 if _owns("V2-DRA-02") and (int(h.get("casts",0))+1)%3 == 0 else 1.0)*(1.5 if _owns("O-5-DR-B4") and early_upgrades.burning(e) else 1.0)
 					_damage(e,damage,id,h.uid)
 					if _owns("O-5-DR-B2"):
-						early_upgrades.status(e,h,"burn",damage*0.5,4)
+						early_upgrades.status(self,e,h,"burn",damage*0.5,4)
 					count += 1
 			if count == 0:
 				return
@@ -1038,7 +1038,7 @@ func _hit_hero(h: Dictionary, amount: float, linked: bool = false, source: Dicti
 	h.hp = maxf(0.0,before-amount+absorbed)
 	if h.hp < before and h.base.id == "dragonkin":
 		if _owns("O-5-DR-A3") and not source.is_empty() and source.hp > 0 and source in enemies:
-			early_upgrades.status(source,h,"burn",float(h.base.damage)*0.2,3)
+			early_upgrades.status(self,source,h,"burn",float(h.base.damage)*0.2,3)
 		if _owns("O-5-DR-A5") and h.hp > 0 and h.hp < float(h.base.hp)*0.25 and not h.get("dragonheart",false):
 			h.dragonheart = true
 			_heal(h,float(h.base.hp)*0.2)
@@ -1276,7 +1276,7 @@ func _basic_attack(h: Dictionary, target: Dictionary):
 			if int(h.get("breath_lunges",0)) > 0:
 				h.breath_lunges -= 1
 				damage *= 1.5
-				early_upgrades.status(target,h,"burn",float(h.base.damage)*0.25,4)
+				early_upgrades.status(self,target,h,"burn",float(h.base.damage)*0.25,4)
 			_damage(target,damage,id,h.uid)
 			if _owns("R-DRA-D") and (target.boss or target.get("elite",false)) and early_upgrades.cooldown(self,h,"last_lunge_shield",5):
 				early_upgrades.shield(self,h,float(h.base.hp)*0.1,3)
