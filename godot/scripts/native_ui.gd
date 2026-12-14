@@ -91,20 +91,14 @@ func clear(parent: Node):
 func build(game):
 	g = game
 	theme = make_theme()
-	root = Control.new()
-	root.name = "NativePresentation"
-	root.size = Vector2(1152,768)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root = preload("res://presentation/native_shell.tscn").instantiate()
 	root.theme = theme
 	g.add_child(root)
 	var old_panel = g.merchant_list.get_parent()
 	var old_scroll = old_panel.get_parent()
 	old_scroll.hide()
 	# Retain controller-owned controls and signals; only move presentation.
-	var header = HBoxContainer.new()
-	header.position = Vector2(24,12)
-	header.size = Vector2(1104,42)
-	root.add_child(header)
+	var header = root.get_node("Header")
 	title_label = label(header,"FANTASY WARRIORS",23,GOLD)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for name in ["Home","Campaign","Merchant","Skill tree","Collection","Developer"]:
@@ -121,21 +115,8 @@ func build(game):
 	for child in g.get_children():
 		if child is Label and child != g.status and child != g.message:
 			child.hide()
-	var frame = Panel.new()
-	frame.position = Vector2(818,108)
-	frame.size = Vector2(316,640)
-	root.add_child(frame)
-	var scroll = ScrollContainer.new()
-	scroll.position = Vector2(10,10)
-	scroll.size = Vector2(296,620)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	frame.add_child(scroll)
-	var rail = VBoxContainer.new()
-	rail.custom_minimum_size.x = 276
-	rail.add_theme_constant_override("separation",8)
-	scroll.add_child(rail)
-	right_common = VBoxContainer.new()
-	rail.add_child(right_common)
+	var rail = root.get_node("SidePanel/Scroll/Rail")
+	right_common = rail.get_node("Common")
 	wave_label = label(right_common,"Preparation",19,GOLD)
 	wave_bar = ProgressBar.new()
 	wave_bar.custom_minimum_size.y = 14
@@ -145,27 +126,23 @@ func build(game):
 	g.start.add_theme_stylebox_override("normal",style(Color("#655033"),GOLD))
 	g.pause_button.reparent(right_common,false)
 	button(right_common,"Abandon attempt",g._abandon)
-	right_shop = VBoxContainer.new()
-	rail.add_child(right_shop)
+	right_shop = rail.get_node("Shop")
 	label(right_shop,"MERCHANT",18,GOLD)
 	for c in [g.merchant_list,g.reroll_button,g.commission_picker,g.black_preview_button,g.black_preview_label,g.black_pack_picker]:
 		c.reparent(right_shop,false)
 	for c in g.black_product_buttons:
 		c.reparent(right_shop,false)
-	right_meta = VBoxContainer.new()
-	rail.add_child(right_meta)
+	right_meta = rail.get_node("Progression")
 	label(right_meta,"PROGRESSION",16,GOLD)
 	g.prestige_button.reparent(right_meta,false)
 	g.endless_button.reparent(right_meta,false)
 	g.skin_button.reparent(right_meta,false)
-	right_battle = VBoxContainer.new()
-	rail.add_child(right_battle)
+	right_battle = rail.get_node("Battle")
 	label(right_battle,"SPELLS",17,GOLD)
 	for c in g.spell_buttons.values():
 		c.reparent(right_battle,false)
 	hero_status = label(right_battle,"",14)
-	right_lab = VBoxContainer.new()
-	rail.add_child(right_lab)
+	right_lab = rail.get_node("Developer")
 	label(right_lab,"ISOLATED DEVELOPER LAB",16,GOLD)
 	for c in [g.test_toggle,g.test_merchant_toggle,g.hero_picker,g.add_test,g.test_stage_picker,g.test_prestige_picker,g.test_protected_toggle]:
 		c.reparent(right_lab,false)
@@ -174,13 +151,8 @@ func build(game):
 			c.reparent(right_lab,false)
 	button(right_lab,"Enable all registered upgrades",enable_test)
 	button(right_lab,"Clear test upgrades",clear_test)
-	overlay = Panel.new()
-	overlay.position = g.FIELD.position
-	overlay.size = g.FIELD.size
-	root.add_child(overlay)
-	body = Control.new()
-	body.size = g.FIELD.size
-	overlay.add_child(body)
+	overlay = root.get_node("PageOverlay")
+	body = overlay.get_node("Body")
 	show_page("Home")
 func enable_test():
 	if g.sandbox and g.mode=="prep":
@@ -331,8 +303,13 @@ func build_tree():
 	for i in range(nodes.size()):
 		positions[nodes[i].id] = Vector2(8+(i%4)*181,8+floori(i/4.0)*82)
 	for n in nodes:
-		for id in positions:
-			if id!=n.id and str(n.prerequisites).contains(id):
+		var edges: Array = []
+		for group in g.progression.compile_requirements(str(n.prerequisites)):
+			for id in group:
+				if id!=n.id and positions.has(id) and not id in edges:
+					edges.append(id)
+		for id in edges:
+			if positions.has(id):
 				var line = Line2D.new()
 				line.width = 2
 				line.default_color = GOLD if g._owns(id) else Color("#4c5361")
