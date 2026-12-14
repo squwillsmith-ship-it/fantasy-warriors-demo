@@ -1,10 +1,11 @@
 extends RefCounted
+const ActorFields = preload("res://core/entities/actor_state.gd")
 # Scene-independent status system. The world owns authoritative state.
 
-static func _bleed(g, target: Dictionary, h: Dictionary):
+static func _bleed(g, target, h):
 	if target.hp <= 0:
 		return
-	var effects: Array = target.get("bleeds",[])
+	var effects: Array = ActorFields.read_field(target,"bleeds",[])
 	var matches = effects.filter(func(b): return b.owner == h.uid)
 	if matches.size() >= (3 if g._owns("O-2-H-A3") else 1):
 		matches.sort_custom(func(a,b): return a.left < b.left)
@@ -20,7 +21,7 @@ static func _step_effects(g, delta: float):
 		var hit: Dictionary = g.pending_hits[i]
 		if float(hit.at) <= g.elapsed:
 			var caster = g.early_upgrades.actor(g,int(hit.get("owner",-1)))
-			if hit.hero != "priest" or (not caster.is_empty() and float(caster.get("root_until",0)) <= g.elapsed and float(caster.get("control_until",0)) <= g.elapsed):
+			if hit.hero != "priest" or (not caster.is_empty() and float(ActorFields.read_field(caster,"root_until",0)) <= g.elapsed and float(ActorFields.read_field(caster,"control_until",0)) <= g.elapsed):
 				if hit.hero == "priest" and g.design_rules.has(g,"priest",11):
 					hit.target.priest_brand_until = g.elapsed+3.0
 				var mult = 1.0
@@ -28,9 +29,9 @@ static func _step_effects(g, delta: float):
 			g.pending_hits.remove_at(i)
 	for e in g.enemies:
 		var bleed_counts: Dictionary = {}
-		for stack in e.get("bleeds",[]):
+		for stack in ActorFields.read_field(e,"bleeds",[]):
 			bleed_counts[stack.owner] = int(bleed_counts.get(stack.owner,0))+1
-		for b in e.get("bleeds",[]):
+		for b in ActorFields.read_field(e,"bleeds",[]):
 			var active = minf(delta,float(b.left))
 			b.left -= active
 			b.clock += active
@@ -40,13 +41,13 @@ static func _step_effects(g, delta: float):
 				if g._owns("O-2-H-B5") and g.traps.any(func(t): return t.get("owner",-1) == b.owner and Vector2(t.p).distance_to(e.p) <= t.radius):
 					mult *= 1.5
 				g._damage(e,float(b.damage)*mult,"hunter",b.owner,"hunterBleed")
-		e.bleeds = e.get("bleeds",[]).filter(func(b): return float(b.left) > 0.000001)
+		e.bleeds = ActorFields.read_field(e,"bleeds",[]).filter(func(b): return float(b.left) > 0.000001)
 	var patches: Dictionary = {}
 	for zone in g.hazards:
 		var active = minf(delta,float(zone.left))
 		zone.left -= active
 		for e in g._nearby(zone.p,float(zone.radius)):
-			var key = str(e.get("uid",e.p))+":"+str(zone.get("owner",zone.hero))
+			var key = str(ActorFields.read_field(e,"uid",e.p))+":"+str(zone.get("owner",zone.hero))
 			var amount = float(zone.dps)*active
 			if not patches.has(key) or amount > float(patches[key].amount):
 				patches[key] = {"target":e,"zone":zone,"amount":amount}
@@ -62,7 +63,7 @@ static func _step_effects(g, delta: float):
 			if owner.is_empty():
 				continue
 			for e in g._nearby(t.p,float(t.radius)):
-				var key = e.get("uid",e.p)
+				var key = ActorFields.read_field(e,"uid",e.p)
 				if not key in t.seen:
 					t.seen.append(key)
 					g._bleed(e,owner)
