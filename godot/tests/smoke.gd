@@ -73,7 +73,7 @@ func _run():
 	var paladin: Dictionary = game.heroes[3]
 	var nun: Dictionary = game.heroes[4]
 	var priest: Dictionary = game.heroes[5]
-	game.enemies = [{"p":Vector2(1,0),"hp":1000.0,"boss":false},{"p":Vector2(1,0.2),"hp":1000.0,"boss":false}]
+	game.enemies = [{"p":Vector2(1,0),"hp":1000.0,"max_hp":1000.0,"boss":false},{"p":Vector2(1,0.2),"hp":1000.0,"max_hp":1000.0,"boss":false}]
 	var enemy: Dictionary = game.enemies[0]
 	var second: Dictionary = game.enemies[1]
 	game._basic_attack(hunter,enemy)
@@ -119,6 +119,7 @@ func _run():
 	game.elapsed += 1.0
 	game._step_effects(1.0)
 	check(game.pending_hits.is_empty() and float(enemy.hp) < before_ray,"Delayed hits resolve after caster death")
+	game.enemies.clear()
 	game.queue_free()
 	if failures.is_empty():
 		print("Native migration smoke checks passed")
