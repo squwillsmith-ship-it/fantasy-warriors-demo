@@ -403,7 +403,14 @@ func _preparation_snapshot() -> Dictionary:
 func _restore_preparation(snapshot: Dictionary) -> bool:
 	if snapshot.is_empty() or int(snapshot.get("stage",0)) != stage or int(snapshot.get("prestige",-1)) != prestige or int(snapshot.get("endless",-1)) != endless_wave:
 		return false
+	if not snapshot.get("stock",{}) is Dictionary or not snapshot.get("black",{}) is Dictionary or not snapshot.get("spell_loadout",[]) is Array:
+		return false
 	var stock: Dictionary = snapshot.get("stock",{})
+	if not stock.get("offers",[]) is Array:
+		return false
+	for key in ["tiers","flags","capacity","first_discount","first_used","bulk_used","rerolls","free","paid","serial"]:
+		if not stock.has(key):
+			return false
 	var offers: Array = stock.get("offers",[])
 	if offers.size() != _slot_cap() or stock.get("tiers",[]) != merchant_rules.stock.tiers or stock.get("flags",[]) != merchant_rules.stock.flags:
 		return false
@@ -411,9 +418,16 @@ func _restore_preparation(snapshot: Dictionary) -> bool:
 	if saved_coins < 0 or saved_coins > _coin_cap()+4:
 		return false
 	for o in offers:
-		if not o is Dictionary or not str(o.get("type","")) in ["standard","individual","double","triple","box","golden","mixed"] or not int(o.get("pack",-1)) in stock.tiers or int(o.get("list_price",0)) < int(o.get("qty",1)):
+		if not o is Dictionary:
+			return false
+		for key in ["type","pack","other","hero","qty","list_price","discount","sold","anchor","reserved","order"]:
+			if not o.has(key):
+				return false
+		if not str(o.get("type","")) in ["standard","individual","double","triple","box","mixed"] or not int(o.get("pack",-1)) in stock.tiers or int(o.get("list_price",0)) < int(o.get("qty",1)):
 			return false
 		if o.get("sold",false) and int(o.get("order",0)) <= 0:
+			return false
+		if o.type=="mixed" and (not int(o.other) in stock.tiers or int(o.other)==int(o.pack)):
 			return false
 		if str(o.type) in ["individual","double","triple"] and not heroes_by_id.has(o.get("hero","")):
 			return false
@@ -427,7 +441,7 @@ func _restore_preparation(snapshot: Dictionary) -> bool:
 			queue.append("offer")
 	if not black_market.units.is_empty():
 		queue.append("black")
-	spell_loadout = snapshot.get("spell_loadout",[]).duplicate()
+	spell_loadout = snapshot.get("spell_loadout",[]).filter(func(key): return actions.SPELLS.has(key))
 	_rebuild_shop()
 	_refresh()
 	return true
