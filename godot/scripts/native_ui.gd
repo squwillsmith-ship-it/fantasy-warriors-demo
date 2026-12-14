@@ -347,7 +347,9 @@ func build_tree():
 			tile.size = Vector2(166,65)
 			tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			tile.add_theme_font_size_override("font_size",13)
-			set_icon(tile,"tower" if str(node.id).begins_with("O-TW") else ("lightning" if str(node.id).begins_with("O-SP") else ("prestige" if str(node.id).begins_with("R-") else ("hero" if node.has("hero") else "upgrade"))))
+			tile.icon = g.native_art.upgrade_art(str(node.id))
+			tile.expand_icon = true
+			tile.add_theme_constant_override("icon_max_width",28)
 			graph_buttons[node.id] = tile
 		scroll.scroll_vertical = 0
 	for edge in graph_edges:
