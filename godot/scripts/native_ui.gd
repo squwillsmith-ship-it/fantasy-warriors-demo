@@ -42,6 +42,10 @@ var map_selected = 1
 var reveal: Panel
 var reveal_active = false
 var theme: Theme
+var reduced_motion: bool = false
+var settings_dialog: AcceptDialog
+var page_fade: Tween
+var ritual_panel: PanelContainer
 const GOLD = Color("#d7b977")
 const INK = Color("#141821")
 const MUTED = Color("#aeb6bf")
@@ -111,10 +115,12 @@ func clear(parent: Node):
 		child.queue_free()
 func build(game):
 	g = game
+	load_visual_settings()
 	theme = make_theme()
 	root = preload("res://presentation/native_shell.tscn").instantiate()
 	root.theme = theme
 	g.add_child(root)
+	g.world.visual_event.connect(_menu_visual_event)
 	g._build_ui(root)
 	set_icon(g.start,"hero")
 	set_icon(g.pause_button,"settings")
@@ -173,11 +179,20 @@ func clear_test():
 func show_page(name: String):
 	if g.world.mode=="battle" and name!="Battle":
 		return
+	var previous = page
 	page = name
 	last_key = ""
 	if is_instance_valid(overlay):
 		overlay.visible = name!="Battle"
 		refresh()
+		if previous!=name and overlay.visible and not reduced_motion and not g.world.verification_mode:
+			if page_fade != null and page_fade.is_valid():
+				page_fade.kill()
+			page_host.modulate.a = 0.0
+			page_fade = page_host.create_tween()
+			page_fade.tween_property(page_host,"modulate:a",1.0,0.15)
+		else:
+			page_host.modulate.a = 1.0
 func stage_name(i: int) -> String:
 	var s: Dictionary = g.world.balance.stages[i-1]
 	return str(s.get("name",s.get("title","Stage "+str(i))))
@@ -202,6 +217,7 @@ func build_home():
 	label(menu,"Native design v1.21 · visual candidate",14)
 	button(menu,"Continue campaign",show_page.bind("Campaign"))
 	button(menu,"Hero collection",show_page.bind("Collection"))
+	button(menu,"Settings",show_settings)
 	button(menu,"Developer lab",show_page.bind("Developer"))
 	label(menu,"Prestige %d · Stage %d · %d Renown"%[g.world.prestige,g.world.stage,g.world.renown],15)
 func build_map():
@@ -500,16 +516,16 @@ func open_reveal():
 		card.add_theme_stylebox_override("panel",style(Color("#202530"),RARITY_COLORS.get(str(h.base.get("rarity","Common")),GOLD)))
 		card.modulate.a = 0.0
 		var card_tween = card.create_tween()
-		card_tween.tween_interval(minf(0.35,float(grid.get_child_count()-1)*0.035))
-		card_tween.tween_property(card,"modulate:a",1.0,0.2)
+		card_tween.tween_interval(0.0 if reduced_motion else minf(0.35,float(grid.get_child_count()-1)*0.035))
+		card_tween.tween_property(card,"modulate:a",1.0,0.01 if reduced_motion else 0.2)
 		v.add_child(pic)
 		label(v,str(h.base.name),15,GOLD)
 		label(v,str(h.base.get("skin","default")).get_slice(":",1).capitalize(),12,MUTED)
 	button(col,"Begin battle",close_reveal)
 	reveal.modulate.a = 0
 	var tween = reveal.create_tween()
-	tween.tween_property(reveal,"modulate:a",1.0,0.15)
-	for i in range(10):
+	tween.tween_property(reveal,"modulate:a",1.0,0.01 if reduced_motion else 0.15)
+	for i in range(0 if reduced_motion else 10):
 		var spark = TextureRect.new()
 		spark.texture = g.native_art.icon("renown")
 		spark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -551,9 +567,9 @@ func show_outcome(won: bool):
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.modulate.a = 0.0
 	var tween = panel.create_tween()
-	tween.tween_property(panel,"modulate:a",1.0,0.15)
+	tween.tween_property(panel,"modulate:a",1.0,0.01 if reduced_motion else 0.15)
 	tween.tween_interval(0.4)
-	tween.tween_property(panel,"modulate:a",0.0,0.2)
+	tween.tween_property(panel,"modulate:a",0.0,0.01 if reduced_motion else 0.2)
 	tween.tween_callback(panel.queue_free)
 
 func refresh():
@@ -673,3 +689,107 @@ func refresh_portraits():
 		if not alive.has(uid):
 			portrait_rows[uid].panel.queue_free()
 			portrait_rows.erase(uid)
+
+func load_visual_settings():
+	var cfg = ConfigFile.new()
+	if cfg.load("user://visual_settings.cfg")==OK:
+		reduced_motion = bool(cfg.get_value("visual","reduced_motion",false))
+		g.get_node("Battlefield").effects_enabled = bool(cfg.get_value("visual","extra_effects",true))
+		g.get_node("Battlefield").floating_damage = bool(cfg.get_value("visual","damage_numbers",false))
+
+func store_visual_settings():
+	var cfg = ConfigFile.new()
+	cfg.set_value("visual","reduced_motion",reduced_motion)
+	cfg.set_value("visual","extra_effects",g.get_node("Battlefield").effects_enabled)
+	cfg.set_value("visual","damage_numbers",g.get_node("Battlefield").floating_damage)
+	cfg.save("user://visual_settings.cfg")
+
+func _setting_toggle(on: bool,key: String):
+	match key:
+		"motion": reduced_motion = on
+		"effects": g.get_node("Battlefield").effects_enabled = on
+		"numbers": g.get_node("Battlefield").floating_damage = on
+	store_visual_settings()
+
+func show_settings():
+	if not is_instance_valid(settings_dialog):
+		settings_dialog = AcceptDialog.new()
+		settings_dialog.title = "Visual settings"
+		settings_dialog.ok_button_text = "Done"
+		g.add_child(settings_dialog)
+		var col = VBoxContainer.new()
+		col.custom_minimum_size = Vector2(365,150)
+		settings_dialog.add_child(col)
+		label(col,"Presentation preferences",20,GOLD)
+		var options = [["Reduced interface motion","motion",reduced_motion],["Extra atmosphere and combat particles","effects",g.get_node("Battlefield").effects_enabled],["Floating damage and healing numbers","numbers",g.get_node("Battlefield").floating_damage]]
+		for option in options:
+			var cb = CheckButton.new()
+			cb.text = str(option[0])
+			cb.button_pressed = bool(option[2])
+			cb.toggled.connect(_setting_toggle.bind(str(option[1])))
+			col.add_child(cb)
+		label(col,"These preferences do not change gameplay.",13,MUTED)
+	settings_dialog.popup_centered(Vector2i(430,220))
+
+func _menu_visual_event(kind: String,_position: Vector2,data: Dictionary):
+	if g.world.verification_mode or kind not in ["prestige","skin_box"]:
+		return
+	if is_instance_valid(ritual_panel):
+		ritual_panel.queue_free()
+	var panel = PanelContainer.new()
+	ritual_panel = panel
+	panel.position = g.FIELD.get_center()-Vector2(200,140)
+	panel.size = Vector2(400,280)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel",style(Color("#202530"),GOLD))
+	root.add_child(panel)
+	var col = VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	panel.add_child(col)
+	var title = label(col,"PRESTIGE" if kind=="prestige" else "SKIN LOOT BOX",24,GOLD)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var picture = TextureRect.new()
+	picture.custom_minimum_size = Vector2(120,120)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.texture = g.native_art.icon("prestige" if kind=="prestige" else "box")
+	col.add_child(picture)
+	var sub = label(col,"New legacy begins" if kind=="prestige" else "Opening...",17,MUTED)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.modulate.a = 0.0
+	var tween = panel.create_tween()
+	tween.tween_property(panel,"modulate:a",1.0,0.01 if reduced_motion else 0.18)
+	if kind=="skin_box":
+		var skin_id = str(data.skin)
+		var hero_id = skin_id.get_slice(":",0)
+		var rank = g.native_art.skin_rank(skin_id)
+		var final_art: Texture2D = g.native_art.sprite(hero_id,0,rank)
+		tween.tween_interval(0.0 if reduced_motion else 0.45)
+		tween.tween_callback(func():
+			if is_instance_valid(picture):
+				picture.texture = final_art
+				sub.text = skin_id.replace(":"," · ").capitalize()+(" (duplicate)" if bool(data.duplicate) else " unlocked")
+		)
+	else:
+		sub.text = "Prestige %d · new legacy begins"%int(data.prestige)
+	tween.tween_interval(0.75 if reduced_motion else (1.35 if kind=="prestige" else 1.1))
+	tween.tween_property(panel,"modulate:a",0.0,0.01 if reduced_motion else 0.25)
+	tween.tween_callback(panel.queue_free)
+	if not reduced_motion:
+		for i in range(12):
+			var spark = TextureRect.new()
+			spark.texture = g.native_art.icon("shard" if kind=="prestige" else "renown")
+			spark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			spark.size = Vector2(18,18)
+			spark.position = Vector2(191,115)
+			spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			panel.add_child(spark)
+			var direction = Vector2.from_angle(float(i)*TAU/12.0)
+			var motion = spark.create_tween().set_parallel(true)
+			motion.tween_property(spark,"position",spark.position+direction*105.0,0.75)
+			motion.tween_property(spark,"modulate:a",0.0,0.75)
+			motion.chain().tween_callback(spark.queue_free)
