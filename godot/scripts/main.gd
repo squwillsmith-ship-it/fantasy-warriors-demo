@@ -27,6 +27,10 @@ var prestige_button: Button
 var endless_button: Button
 var skin_button: Button
 var prestige_confirm: ConfirmationDialog
+var saved_preparation: Dictionary = {}
+var sandbox_preparation: Dictionary = {}
+var commission = ""
+var commission_picker: OptionButton
 var gateways: Array = []
 var run_highest = 0
 var shards = 0.0
@@ -126,7 +130,9 @@ func _ready():
 		heroes_by_id[h.id] = h
 	_load_progress()
 	_build_ui()
-	_prepare()
+	_prepare(false)
+	_restore_preparation(saved_preparation)
+	_save_progress()
 
 func _build_ui():
 	var title = Label.new()
@@ -158,6 +164,9 @@ func _build_ui():
 	merchant_list = VBoxContainer.new()
 	panel.add_child(merchant_list)
 	reroll_button = _button(panel,"Reroll stock",_reroll_shop)
+	commission_picker = OptionButton.new()
+	commission_picker.item_selected.connect(_commission_changed)
+	panel.add_child(commission_picker)
 	test_merchant_toggle = CheckButton.new()
 	test_merchant_toggle.text = "Test all merchant products"
 	test_merchant_toggle.toggled.connect(_toggle_merchant_test)
@@ -256,6 +265,11 @@ func _load_progress():
 		endless_seconds = maxf(0,float(saved.get("endless_seconds",0)))
 		endless_last = saved.get("endless_last",{})
 		pending_theft = maxi(0,int(saved.get("pending_theft",0)))
+		commission = str(saved.get("commission",""))
+		saved_preparation = saved.get("preparation",{})
+		for key in saved.get("spell_loadout",[]):
+			if actions.SPELLS.has(key) and not key in spell_loadout:
+				spell_loadout.append(key)
 		if saved.get("endless_battle",false):
 			endless_last = {"wave":endless_wave,"seconds":endless_seconds,"reason":"Abandoned on reload"}
 			endless_wave = 0
@@ -279,7 +293,7 @@ func _save_progress():
 		return
 	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({"schema": 1, "stage": stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete,"attempted_stages":attempted_stages,"pity":pity_ledger,"pack_opens":pack_opens,"gateways":gateways,"run_highest":run_highest,"prestige":prestige,"shards":shards,"legacy_owned":legacy_owned,"knowledge_remainder":knowledge_remainder,"renown_carry":renown_carry,"run_clears":run_clears,"discovered_heroes":discovered_heroes,"owned_skins":owned_skins,"skin_streak":skin_streak,"endless_wave":endless_wave,"endless_best":endless_best,"endless_seconds":endless_seconds,"endless_last":endless_last,"endless_battle":_endless_active() and mode == "battle","pending_theft":pending_theft}))
+		file.store_string(JSON.stringify({"schema": 1, "stage": mini(10,stage+1) if mode == "won" and not campaign_complete and not _endless_active() else stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete,"attempted_stages":attempted_stages,"pity":pity_ledger,"pack_opens":pack_opens,"gateways":gateways,"run_highest":run_highest,"prestige":prestige,"shards":shards,"legacy_owned":legacy_owned,"knowledge_remainder":knowledge_remainder,"renown_carry":renown_carry,"run_clears":run_clears,"discovered_heroes":discovered_heroes,"owned_skins":owned_skins,"skin_streak":skin_streak,"endless_wave":endless_wave,"endless_best":endless_best,"endless_seconds":endless_seconds,"endless_last":endless_last,"endless_battle":_endless_active() and mode == "battle","pending_theft":pending_theft,"preparation":_preparation_snapshot(),"commission":commission,"spell_loadout":spell_loadout}))
 
 func _endless_active() -> bool:
 	return endless_wave > 0 and not sandbox
@@ -345,7 +359,40 @@ func _open_skin_box():
 	_save_progress()
 	_refresh()
 
-func _prepare():
+func _preparation_snapshot() -> Dictionary:
+	if mode != "prep" or sandbox or merchant_rules.stock.is_empty():
+		return {}
+	return {"stage":stage,"prestige":prestige,"endless":endless_wave,"coins":coins,"stock":merchant_rules.stock.duplicate(true),"spell_loadout":spell_loadout.duplicate()}
+
+func _restore_preparation(snapshot: Dictionary) -> bool:
+	if snapshot.is_empty() or int(snapshot.get("stage",0)) != stage or int(snapshot.get("prestige",-1)) != prestige or int(snapshot.get("endless",-1)) != endless_wave:
+		return false
+	var stock: Dictionary = snapshot.get("stock",{})
+	var offers: Array = stock.get("offers",[])
+	if offers.size() != _slot_cap() or stock.get("tiers",[]) != merchant_rules.stock.tiers or stock.get("flags",[]) != merchant_rules.stock.flags:
+		return false
+	var saved_coins = int(snapshot.get("coins",-1))
+	if saved_coins < 0 or saved_coins > _coin_cap():
+		return false
+	for o in offers:
+		if not o is Dictionary or not str(o.get("type","")) in ["standard","individual","double","triple","box","golden","mixed"] or not int(o.get("pack",-1)) in stock.tiers or int(o.get("list_price",0)) < int(o.get("qty",1)):
+			return false
+		if o.get("sold",false) and int(o.get("order",0)) <= 0:
+			return false
+		if str(o.type) in ["individual","double","triple"] and not heroes_by_id.has(o.get("hero","")):
+			return false
+	merchant_rules.stock = stock.duplicate(true)
+	coins = saved_coins
+	queue.clear()
+	for o in offers:
+		if o.sold:
+			queue.append("offer")
+	spell_loadout = snapshot.get("spell_loadout",[]).duplicate()
+	_rebuild_shop()
+	_refresh()
+	return true
+
+func _prepare(persist: bool = true):
 	mode = "prep"
 	if _endless_active():
 		stage = int(campaign.wave(endless_wave).family)
@@ -384,8 +431,9 @@ func _prepare():
 		var floor_price = merchant_rules.price(merchant_rules.stock.offers[0])
 		coins -= mini(pending_theft,maxi(0,coins-floor_price))
 		pending_theft = 0
-		_save_progress()
 	last_message = "Purchase offers or queue test heroes."
+	if persist:
+		_save_progress()
 	_refresh()
 
 func _merchant_enabled() -> bool:
@@ -410,7 +458,7 @@ func _roll_shop():
 		for i in range(1,21):
 			flags.append("R-M%02d"%i)
 		coins = 30
-	merchant_rules.roll(tiers,6 if sandbox and test_merchant else _slot_cap(),flags,coins)
+	merchant_rules.roll(tiers,6 if sandbox and test_merchant else _slot_cap(),flags,coins,commission)
 	_rebuild_shop()
 
 func _rebuild_shop():
@@ -450,11 +498,13 @@ func _buy_offer(i: int):
 	slots_left = merchant_rules.stock.offers.filter(func(o): return not o.sold).size()
 	queue.append("offer")
 	last_message = merchant_rules.label(merchant_rules.stock.offers[i])+" purchased."
+	_save_progress()
 	_refresh()
 
 func _reserve_offer(i: int):
 	if mode == "prep" and _merchant_enabled():
 		merchant_rules.reserve(i)
+		_save_progress()
 		_refresh()
 
 func _reroll_shop():
@@ -464,6 +514,7 @@ func _reroll_shop():
 	if remaining >= 0:
 		coins = remaining
 		last_message = "Unsold, unreserved stock rerolled."
+		_save_progress()
 		_refresh()
 
 func _skill_node(id: String) -> Dictionary:
@@ -498,6 +549,14 @@ func _coin_cap() -> int:
 
 func _slot_cap() -> int:
 	return int(balance.economy.startingShopSlots)+int(_sum("slots"))+int(_owns("R-M01"))+int(_owns("R-M18"))
+
+func _commission_changed(index: int):
+	if not _can_edit_progress() or not _owns("R-M20"):
+		return
+	commission = str(commission_picker.get_item_metadata(index))
+	_roll_shop()
+	_save_progress()
+	_refresh()
 
 func _purchase(id: String):
 	var reason = progression.check(self,id)
@@ -537,6 +596,7 @@ func _toggle_test(on: bool):
 		return
 	if on and not sandbox:
 		campaign_stage_before_test = stage
+		sandbox_preparation = _preparation_snapshot()
 		test_stage_picker.select(stage-1)
 	elif not on and sandbox:
 		stage = campaign_stage_before_test
@@ -545,7 +605,10 @@ func _toggle_test(on: bool):
 		test_merchant = false
 		test_merchant_toggle.set_pressed_no_signal(false)
 	spell_loadout.clear()
-	_prepare()
+	_prepare(false)
+	if not on:
+		_restore_preparation(sandbox_preparation)
+		_save_progress()
 
 func _owns(id: String) -> bool:
 	return id in owned or id in legacy_owned or (sandbox and id in test_spell_nodes)
@@ -619,7 +682,6 @@ func _start_or_continue():
 		pity_ledger = result.pity
 		for i in range(5):
 			pack_opens[i] += result.opens[i]
-		_save_progress()
 	for i in range(deployed.size()):
 		var id = _draw_pack() if deployed[i] == "pack" else deployed[i]
 		if not sandbox and not id in discovered_heroes:
@@ -637,7 +699,6 @@ func _start_or_continue():
 	scheduled_kills = 0
 	if not sandbox and not stage in attempted_stages:
 		attempted_stages.append(stage)
-		_save_progress()
 	mode = "battle"
 	_save_progress()
 	spawn_clock = 0.0
@@ -1766,6 +1827,18 @@ func _refresh():
 		reserve_buttons[i].disabled = mode != "prep" or not _merchant_enabled() or o.sold or o.anchor != ""
 	reroll_button.disabled = mode != "prep" or not _merchant_enabled() or not merchant_rules.can_reroll(coins)
 	reroll_button.text = "Reroll (%d free / %d paid)"%[merchant_rules.stock.free,merchant_rules.stock.paid]
+	commission_picker.visible = _owns("R-M20") and not sandbox
+	commission_picker.disabled = not _can_edit_progress()
+	if commission_picker.visible:
+		commission_picker.clear()
+		commission_picker.add_item("No commission")
+		commission_picker.set_item_metadata(0,"")
+		for id in discovered_heroes:
+			commission_picker.add_item(str(heroes_by_id[id].name))
+			var i = commission_picker.item_count-1
+			commission_picker.set_item_metadata(i,id)
+			if commission == id:
+				commission_picker.select(i)
 	test_merchant_toggle.disabled = mode != "prep" or not sandbox
 	black_preview_button.visible = sandbox and test_merchant
 	black_preview_button.disabled = mode != "prep" or not queue.is_empty() or black_market.returned
