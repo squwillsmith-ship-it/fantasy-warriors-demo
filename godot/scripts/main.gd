@@ -39,12 +39,13 @@ func _ready():
 	if not world.initialize_catalogue():
 		return
 	native_art.load_art()
+	$Battlefield.configure(world,native_art)
 	_build_ui()
 	native_ui.build(self)
 	world.changed.connect(_refresh)
 	world.stock_changed.connect(_rebuild_shop)
 	world.tree_changed.connect(_refresh_tree)
-	world.frame_changed.connect(queue_redraw)
+	world.frame_changed.connect($Battlefield.queue_redraw)
 	world.hud_changed.connect(_refresh_combat_hud)
 	world.initialize_session()
 
@@ -276,80 +277,7 @@ func _refresh():
 	test_prestige_picker.editable = mode == "prep" and sandbox
 	test_protected_toggle.disabled = mode != "prep" or not sandbox
 	native_ui.refresh()
-	queue_redraw()
-
-func _draw():
-	draw_rect(Rect2(0,0,1152,768),Color("#10141c"))
-	if balance.is_empty():
-		return
-	native_art.draw_background(self)
-	draw_line(FIELD.get_center(),FIELD.get_center()+aim*35,Color.WHITE,2)
-	for trap in traps:
-		draw_circle(_screen(trap.p),float(trap.radius)*SCALE,Color("#cba95b"),false,2.0)
-	for zone in hazards:
-		draw_circle(_screen(zone.p),float(zone.radius)*SCALE,Color(0.85,0.7,0.2,0.20))
-	for zone in actions.zones:
-		var color = Color(actions.SPELLS[zone.key].color)
-		color.a = 0.25
-		draw_circle(_screen(zone.p),float(zone.radius)*SCALE,color)
-	for t in totems:
-		if t.hp > 0:
-			draw_circle(_screen(t.p),9,Color("#51dcc0"))
-			_draw_health(_screen(t.p),float(t.hp)/float(t.max_hp),9)
-	for egg in design_rules.eggs:
-		var p = _screen(egg.p)
-		draw_circle(p,10,Color("#dfad78"))
-		draw_circle(p,10,Color("#a45d42"),false,2)
-		_draw_health(p,1.0-clampf((float(egg.hatch)-elapsed)/30.0,0,1),10)
-	for cloud in design_rules.clouds:
-		draw_circle(_screen(cloud.p),1.5*SCALE,Color(.42,.55,.44,.25))
-	for h in heroes:
-		var c: Dictionary = ActorFields.read_field(h,"capture",{})
-		if not c.is_empty():
-			draw_circle(_screen(h.p),18,Color("#d49c62"),false,3)
-			draw_arc(_screen(h.p),22,-PI/2,-PI/2+TAU*clampf((float(c.expires)-elapsed)/5.0,0,1),24,Color("#f4e3b2"),2)
-			draw_string(ThemeDB.fallback_font,_screen(h.p)+Vector2(-20,-25),"%d/%d"%[int(c.progress),int(c.required)],HORIZONTAL_ALIGNMENT_LEFT,-1,12)
-		if h.hp > 0:
-			if h.base.id == "necromancer" and h.beam_target != -1:
-				for e in enemies:
-					if e.uid == h.beam_target and e.hp > 0:
-						draw_line(_screen(h.p),_screen(e.p),Color("#83d6c3"),3)
-			if float(h.sanctuary_until) > elapsed:
-				draw_circle(_screen(h.p),float(balance.abilities.nun.sanctuaryRadius)*SCALE,Color(0.6,0.85,0.65,0.2))
-			if float(h.shield) > 0 and float(h.shield_until) > elapsed:
-				draw_circle(_screen(h.p),15,Color("#9ddaff"),false,2)
-			var p = _screen(h.p)
-			var tint = Color.WHITE
-			if h.summon=="spectral":
-				tint = Color(0.65,0.9,1.0,0.5)
-			elif h.invisible_until>elapsed:
-				tint.a = 0.45
-			elif str(h.base.get("skin","")).contains(":epic"):
-				tint = Color("#d6b8ff")
-			elif str(h.base.get("skin","")).contains(":legendary"):
-				tint = Color("#ffe4a0")
-			var actor_scale = 1.35 if h.bear_until>elapsed or ActorFields.read_field(h,"werewolf",false) or ActorFields.read_field(h,"demon",false) else (0.7 if h.summon!="" else 1.0)
-			var sprite_id = str(h.summon) if h.summon in ["hound","undead","young_dragon"] else str(h.base.id)
-			var bob = sin(elapsed*8.0+float(h.uid))*1.0 if mode=="battle" else 0.0
-			native_art.draw_actor(self,sprite_id,p+Vector2(0,bob),actor_scale,tint)
-			_draw_health(p+Vector2(0,-12*actor_scale),float(h.hp)/float(h.base.hp),12)
-	for zone in enemy_zones:
-		draw_circle(_screen(zone.p),float(zone.radius)*SCALE,Color(0.85,0.3,0.15,0.25))
-	for pulse in boss_rules.pulses:
-		draw_circle(_screen(pulse.p),float(pulse.radius)*SCALE,Color("#e5a5d6"),false,2.0)
-	for e in enemies:
-		var sig: Dictionary = ActorFields.read_field(e,"signature",{})
-		if not sig.is_empty():
-			draw_circle(_screen(sig.p),float(sig.radius)*SCALE,Color("#e78b9c"),false,2.0)
-		native_art.draw_enemy(self,e,_screen(e.p))
-		_draw_health(_screen(e.p)+Vector2(0,-10 if e.boss else -3),float(e.hp)/float(e.max_hp),14)
-	for shot in shots:
-		draw_line(_screen(shot.p)-Vector2(shot.v).normalized()*12,_screen(shot.p),Color("#edc879"),3)
-		draw_circle(_screen(shot.p),3,Color("#fff0b5"))
-
-func _draw_health(p: Vector2, fraction: float, width: float):
-	draw_rect(Rect2(p+Vector2(-width,-19),Vector2(width*2,4)),Color("#111820"))
-	draw_rect(Rect2(p+Vector2(-width,-19),Vector2(width*2*clampf(fraction,0,1),4)),Color("#9be5a0"))
+	$Battlefield.queue_redraw()
 
 func _show_tree():
 	if not is_instance_valid(tree_panel):
