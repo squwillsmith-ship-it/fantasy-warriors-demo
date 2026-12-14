@@ -94,27 +94,12 @@ func build(game):
 	root = preload("res://presentation/native_shell.tscn").instantiate()
 	root.theme = theme
 	g.add_child(root)
-	var old_panel = g.merchant_list.get_parent()
-	var old_scroll = old_panel.get_parent()
-	old_scroll.hide()
-	# Retain controller-owned controls and signals; only move presentation.
+	g._build_ui(root)
 	var header = root.get_node("Header")
 	title_label = label(header,"FANTASY WARRIORS",23,GOLD)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for name in ["Home","Campaign","Merchant","Skill tree","Collection","Developer"]:
 		nav[name] = button(header,name,show_page.bind(name))
-	g.status.reparent(root,false)
-	g.status.position = Vector2(24,59)
-	g.status.size = Vector2(1104,36)
-	g.status.add_theme_font_size_override("font_size",18)
-	g.message.reparent(root,false)
-	g.message.position = Vector2(24,653)
-	g.message.size = Vector2(780,92)
-	g.message.add_theme_font_size_override("font_size",15)
-	# Hide the original unstyled title.
-	for child in g.get_children():
-		if child is Label and child != g.status and child != g.message:
-			child.hide()
 	var rail = root.get_node("SidePanel/Scroll/Rail")
 	right_common = rail.get_node("Common")
 	wave_label = label(right_common,"Preparation",19,GOLD)
@@ -122,33 +107,17 @@ func build(game):
 	wave_bar.custom_minimum_size.y = 14
 	wave_bar.show_percentage = false
 	right_common.add_child(wave_bar)
-	g.start.reparent(right_common,false)
 	g.start.add_theme_stylebox_override("normal",style(Color("#655033"),GOLD))
-	g.pause_button.reparent(right_common,false)
 	button(right_common,"Abandon attempt",g.world._abandon)
 	right_shop = rail.get_node("Shop")
 	label(right_shop,"MERCHANT",18,GOLD)
-	for c in [g.merchant_list,g.reroll_button,g.commission_picker,g.black_preview_button,g.black_preview_label,g.black_pack_picker]:
-		c.reparent(right_shop,false)
-	for c in g.black_product_buttons:
-		c.reparent(right_shop,false)
 	right_meta = rail.get_node("Progression")
 	label(right_meta,"PROGRESSION",16,GOLD)
-	g.prestige_button.reparent(right_meta,false)
-	g.endless_button.reparent(right_meta,false)
-	g.skin_button.reparent(right_meta,false)
 	right_battle = rail.get_node("Battle")
 	label(right_battle,"SPELLS",17,GOLD)
-	for c in g.spell_buttons.values():
-		c.reparent(right_battle,false)
 	hero_status = label(right_battle,"",14)
 	right_lab = rail.get_node("Developer")
 	label(right_lab,"ISOLATED DEVELOPER LAB",16,GOLD)
-	for c in [g.test_toggle,g.test_merchant_toggle,g.hero_picker,g.add_test,g.test_stage_picker,g.test_prestige_picker,g.test_protected_toggle]:
-		c.reparent(right_lab,false)
-	for c in old_panel.get_children():
-		if c is CheckButton and c.text.begins_with("Test all spell"):
-			c.reparent(right_lab,false)
 	button(right_lab,"Enable all registered upgrades",enable_test)
 	button(right_lab,"Clear test upgrades",clear_test)
 	overlay = root.get_node("PageOverlay")
