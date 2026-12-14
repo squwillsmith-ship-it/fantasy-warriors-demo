@@ -248,3 +248,52 @@ func resolve(ledger: Array) -> Dictionary:
 				for i in range(int(o.qty)):
 					units.append(o.hero)
 	return {"heroes":units,"pity":pity,"opens":opens}
+
+func free_limit(flags: Array) -> int:
+	return int("D-T1-4" in flags)+int("R-M02" in flags)+int("R-M05" in flags)
+
+func paid_limit(flags: Array) -> int:
+	return 2 if "R-M06" in flags else 0
+
+func retain_usage(previous: Dictionary):
+	if previous.is_empty():
+		return
+	var prev_flags: Array = previous.get("flags",[])
+	var used_free = maxi(0,free_limit(prev_flags)-int(previous.get("free",0)))
+	var used_paid = maxi(0,paid_limit(prev_flags)-int(previous.get("paid",0)))
+	stock.free = maxi(0,free_limit(stock.flags)-used_free)
+	stock.paid = maxi(0,paid_limit(stock.flags)-used_paid)
+	stock.rerolls = int(previous.get("rerolls",0))
+	stock.first_used = bool(previous.get("first_used",false))
+	stock.bulk_used = bool(previous.get("bulk_used",false)) or stock.bulk_used
+	# Preserve a held, still-eligible offer whenever a non-anchor slot exists.
+	for old in previous.get("offers",[]):
+		if not old.get("reserved",false) or old.get("sold",false) or not int(old.pack) in eligible_tiers(old.type):
+			continue
+		for i in range(stock.offers.size()):
+			if stock.offers[i].anchor=="":
+				stock.offers[i] = old.duplicate(true)
+				break
+		break
+
+func set_commission(id: String):
+	var index = -1
+	for i in range(stock.offers.size()):
+		if stock.offers[i].anchor=="commission":
+			index = i
+			break
+	if index<0:
+		for i in range(stock.offers.size()):
+			var o = stock.offers[i]
+			if o.anchor in ["","advanced","curated"] and not o.reserved and not o.sold:
+				index = i
+				break
+	if index<0:
+		return
+	if hero.has(id) and int(hero[id].pack) in eligible_tiers("individual"):
+		var o = offer("individual",int(hero[id].pack),id)
+		o.anchor = "commission"
+		stock.offers[index] = o
+	elif stock.offers[index].anchor=="commission":
+		# Removing a commission releases its anchor, without granting a free roll.
+		stock.offers[index].anchor = ""
