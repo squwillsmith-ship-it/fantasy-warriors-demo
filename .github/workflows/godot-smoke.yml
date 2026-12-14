@@ -1,7 +1,7 @@
 name: Godot native smoke
 on:
   push:
-    branches: [godot-performance-v1.21]
+    branches: [godot-architecture-v1.21]
     paths:
       - 'godot/**'
       - '.github/workflows/godot-smoke.yml'
@@ -88,3 +88,11 @@ jobs:
           print('PERFORMANCE_COMPARISON '+json.dumps(results))
           assert all(r['state_match'] for r in results),'Combat state mismatch'
           PY
+      - name: Standalone architecture verification
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[milestone]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 60s godot --headless --path godot --script res://tests/architecture_smoke.gd 2>&1 | tee /tmp/fw-architecture.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/fw-architecture.log; then exit 1; fi
+          grep -F 'Standalone architecture verification passed' /tmp/fw-architecture.log
