@@ -272,6 +272,110 @@ func _run():
 	game.elapsed += 1.2
 	game.boss_rules.step(game,orc)
 	check(is_equal_approx(float(game.heroes[0].hp),86.0),"Orc slam resolves after warning")
+	# Additional campaign signatures with isolated, fully initialized state.
+	game.enemies.clear()
+	game.boss_rules.reset()
+	var knight: Dictionary = game.heroes[0]
+	knight.hp = 100.0
+	knight.root_until = 0.0
+	game.stage = 4
+	var chief = game._spawn(true)
+	chief.p = Vector2.ZERO
+	knight.p = Vector2(1,0)
+	chief.next_signature = game.elapsed
+	game.boss_rules.step(game,chief)
+	check(is_equal_approx(float(knight.hp),88.0),"Bandit boss chain first hit")
+	game.enemies.clear()
+	game.stage = 5
+	var dragon_boss = game._spawn(true)
+	dragon_boss.p = Vector2.ZERO
+	knight.hp = 100.0
+	dragon_boss.next_signature = game.elapsed
+	game.boss_rules.step(game,dragon_boss)
+	game.elapsed += 1.0
+	game.boss_rules.step(game,dragon_boss)
+	check(is_equal_approx(float(knight.hp),87.0) and game.boss_rules.burns.size() == 1,"Boss cone and burn")
+	game.elapsed += 1.0
+	game.boss_rules.tick(game,1.0)
+	check(is_equal_approx(float(knight.hp),86.0),"Boss burn tick")
+	game.enemies.clear()
+	game.boss_rules.reset()
+	game.stage = 6
+	var pulse_boss = game._spawn(true)
+	pulse_boss.p = Vector2.ZERO
+	pulse_boss.next_signature = game.elapsed
+	game.tower_hp = 100.0
+	knight.hp = 100.0
+	game.boss_rules.step(game,pulse_boss)
+	game.elapsed += 1.0
+	game.boss_rules.tick(game,1.0)
+	game.elapsed += 1.0
+	game.boss_rules.tick(game,1.0)
+	check(is_equal_approx(float(knight.hp),97.0) and is_equal_approx(float(game.tower_hp),98.0),"Expanding pulse hits hero and tower once")
+	game.enemies.clear()
+	game.boss_rules.reset()
+	game.stage = 7
+	var drain_boss = game._spawn(true)
+	drain_boss.hp = float(drain_boss.max_hp)-10.0
+	var old_boss_hp = float(drain_boss.hp)
+	drain_boss.next_signature = game.elapsed
+	knight.hp = 100.0
+	game.boss_rules.step(game,drain_boss)
+	game.elapsed += 1.0
+	game.boss_rules.tick(game,1.0)
+	check(is_equal_approx(float(knight.hp),98.0) and is_equal_approx(float(drain_boss.hp),old_boss_hp+1.0),"Boss life drain")
+	game.enemies.clear()
+	game.boss_rules.reset()
+	game.stage = 8
+	var lich = game._spawn(true)
+	lich.next_signature = game.elapsed
+	game.boss_rules.step(game,lich)
+	check(game.enemies.filter(func(e): return e.kind == "lich-skeleton").size() == 4,"Lich summons four skeletons")
+	game.boss_rules.die(game,lich)
+	check(game.enemies.filter(func(e): return e.kind == "lich-skeleton" and e.hp <= 0).size() == 4,"Lich summons expire with owner")
+	game.enemies.clear()
+	game.boss_rules.reset()
+	game.stage = 9
+	var cult_boss = game._spawn(true)
+	var ally = game._new_actor(game.heroes_by_id.archer,knight.p+Vector2(1,0))
+	game.heroes.append(ally)
+	knight.hp = 100.0
+	ally.hp = 100.0
+	cult_boss.next_signature = game.elapsed
+	game.boss_rules.step(game,cult_boss)
+	game._hit_hero(knight,10.0)
+	check(is_equal_approx(float(ally.hp),97.0),"Covenant shares damage without recursion")
+	game.enemies.clear()
+	game.boss_rules.reset()
+	game.stage = 10
+	var final_boss = game._spawn(true)
+	final_boss.next_signature = game.elapsed
+	knight.hp = 100.0
+	knight.p = final_boss.p
+	ally.p = final_boss.p+Vector2(10,0)
+	game.boss_rules.step(game,final_boss)
+	game.elapsed += 1.0
+	game.boss_rules.step(game,final_boss)
+	check(is_equal_approx(float(knight.hp),92.0),"Final boss phase one area attack")
+	game.enemies.clear()
+	game.stage = 1
+	var far_enemy = game._spawn(false)
+	far_enemy.p = Vector2(3,0)
+	knight.p = Vector2.ZERO
+	knight.target_uid = -1
+	check(game._hero_target(knight).uid == far_enemy.uid,"Hero acquires target")
+	var near_enemy = game._spawn(false)
+	near_enemy.p = Vector2(1,0)
+	check(game._hero_target(knight).uid == far_enemy.uid,"Hero retains living target")
+	far_enemy.hp = 0.0
+	check(game._hero_target(knight).uid == near_enemy.uid,"Hero retargets on death")
+	game._abandon()
+	game._start_or_continue()
+	game._test_stage_changed(9)
+	game.test_prestige = 5
+	check(game.stage == 10 and is_equal_approx(game._signature_scale(),pow(1.08,5)),"Developer stage and prestige")
+	game._toggle_test(false)
+	check(game.stage == 1 and game.prestige == 0,"Test stage and prestige do not leak to campaign")
 	game.enemies.clear()
 	game.queue_free()
 	if failures.is_empty():
