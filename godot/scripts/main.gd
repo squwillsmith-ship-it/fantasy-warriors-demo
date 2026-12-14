@@ -7,6 +7,26 @@ var catalog: Dictionary
 var progression = preload("res://scripts/progression_rules.gd").new()
 var early_upgrades = preload("res://scripts/recruit_outlaw_upgrades.gd").new()
 var mid_upgrades = preload("res://scripts/devotion_occult_upgrades.gd").new()
+var campaign = preload("res://scripts/campaign_rules.gd").new()
+var discovered_heroes: Array = []
+var owned_skins: Array = []
+var skin_streak = 0
+var run_clears: Array = []
+var endless_wave = 0
+var endless_best = 0
+var endless_seconds = 0.0
+var endless_last: Dictionary = {}
+var faction_spawned = 0
+var faction_eligible = false
+var pending_theft = 0
+var attempt_start_renown = 0.0
+var attempt_start_coins = 0
+var scheduled_kills = 0
+var renown_carry = 0.0
+var prestige_button: Button
+var endless_button: Button
+var skin_button: Button
+var prestige_confirm: ConfirmationDialog
 var gateways: Array = []
 var run_highest = 0
 var shards = 0.0
@@ -110,7 +130,7 @@ func _ready():
 
 func _build_ui():
 	var title = Label.new()
-	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.9"
+	title.text = "FANTASY WARRIORS  /  NATIVE MIGRATION 0.10"
 	title.position = Vector2(24, 14)
 	title.add_theme_font_size_override("font_size", 25)
 	add_child(title)
@@ -151,6 +171,12 @@ func _build_ui():
 	pause_button = _button(panel, "Pause", _toggle_pause)
 	_button(panel, "Abandon attempt", _abandon)
 	_button(panel, "Skill tree / pack gates", _show_tree)
+	prestige_button = _button(panel,"Prestige",_ask_prestige)
+	endless_button = _button(panel,"Enter Endless",_toggle_endless)
+	skin_button = _button(panel,"Open skin box (1 Shard)",_open_skin_box)
+	prestige_confirm = ConfirmationDialog.new()
+	prestige_confirm.confirmed.connect(_prestige_now)
+	add_child(prestige_confirm)
 	for id in NATIVE_UPGRADES:
 		var node = _skill_node(id)
 		var btn = _button(panel, str(node.name)+" ("+str(_cost(node))+" Renown)", _purchase.bind(id))
@@ -220,6 +246,20 @@ func _load_progress():
 		prestige = maxi(0,int(saved.get("prestige",0)))
 		shards = maxf(0.0,float(saved.get("shards",0)))
 		knowledge_remainder = clampi(int(saved.get("knowledge_remainder",0)),0,14)
+		renown_carry = clampf(float(saved.get("renown_carry",0)),0,0.999999)
+		run_clears = saved.get("run_clears",[])
+		discovered_heroes = saved.get("discovered_heroes",[]).filter(func(id): return heroes_by_id.has(id))
+		owned_skins = saved.get("owned_skins",[])
+		skin_streak = clampi(int(saved.get("skin_streak",0)),0,3)
+		endless_wave = maxi(0,int(saved.get("endless_wave",0)))
+		endless_best = maxi(0,int(saved.get("endless_best",0)))
+		endless_seconds = maxf(0,float(saved.get("endless_seconds",0)))
+		endless_last = saved.get("endless_last",{})
+		pending_theft = maxi(0,int(saved.get("pending_theft",0)))
+		if saved.get("endless_battle",false):
+			endless_last = {"wave":endless_wave,"seconds":endless_seconds,"reason":"Abandoned on reload"}
+			endless_wave = 0
+			stage = 10
 		for tier in saved.get("gateways",[]):
 			if int(tier) >= 2 and int(tier) <= 5 and not int(tier) in gateways:
 				gateways.append(int(tier))
@@ -239,10 +279,76 @@ func _save_progress():
 		return
 	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({"schema": 1, "stage": stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete,"attempted_stages":attempted_stages,"pity":pity_ledger,"pack_opens":pack_opens,"gateways":gateways,"run_highest":run_highest,"prestige":prestige,"shards":shards,"legacy_owned":legacy_owned,"knowledge_remainder":knowledge_remainder}))
+		file.store_string(JSON.stringify({"schema": 1, "stage": stage, "renown": renown,"owned":owned,"class_kills":class_kills,"campaign_complete":campaign_complete,"attempted_stages":attempted_stages,"pity":pity_ledger,"pack_opens":pack_opens,"gateways":gateways,"run_highest":run_highest,"prestige":prestige,"shards":shards,"legacy_owned":legacy_owned,"knowledge_remainder":knowledge_remainder,"renown_carry":renown_carry,"run_clears":run_clears,"discovered_heroes":discovered_heroes,"owned_skins":owned_skins,"skin_streak":skin_streak,"endless_wave":endless_wave,"endless_best":endless_best,"endless_seconds":endless_seconds,"endless_last":endless_last,"endless_battle":_endless_active() and mode == "battle","pending_theft":pending_theft}))
+
+func _endless_active() -> bool:
+	return endless_wave > 0 and not sandbox
+
+func _wave_slots() -> int:
+	return int(campaign.wave(endless_wave).slots) if _endless_active() else int(_stage_data().slots)
+
+func _prestige_payout() -> int:
+	return [3,3,4,4,5,6,8,10,13,15][clampi(run_highest-1,0,9)]
+
+func _ask_prestige():
+	if _can_edit_progress() and run_highest > 0:
+		prestige_confirm.dialog_text = "Prestige for %d Shards? Ordinary upgrades, gates, Renown and class kills reset. Legacy and skins persist."%_prestige_payout()
+		prestige_confirm.popup_centered()
+
+func _prestige_now():
+	if not _can_edit_progress() or run_highest == 0:
+		return
+	shards = round((shards+_prestige_payout())*100.0)/100.0
+	prestige += 1
+	stage = 1
+	run_highest = 0
+	run_clears.clear()
+	campaign_complete = false
+	owned.clear()
+	gateways.clear()
+	for id in class_kills:
+		class_kills[id] = 0
+	renown = 10 if _owns("R-E03") else 0
+	renown_carry = 0.0
+	knowledge_remainder = 0
+	pending_theft = 0
+	pity_ledger = [0,0,0,0,0]
+	pack_opens = [0,0,0,0,0]
+	spell_loadout.clear()
+	endless_wave = 0
+	endless_seconds = 0.0
+	_prepare()
+	_save_progress()
+	last_message = "Prestige %d started."%prestige
+	_refresh()
+
+func _toggle_endless():
+	if not _can_edit_progress() or not campaign_complete:
+		return
+	if _endless_active():
+		endless_last = {"wave":endless_wave,"seconds":endless_seconds,"reason":"Exited"}
+		endless_wave = 0
+		stage = 10
+	else:
+		endless_wave = 1
+		endless_seconds = 0.0
+	_prepare()
+	_save_progress()
+
+func _open_skin_box():
+	if not _can_edit_progress() or _endless_active():
+		return
+	var result = campaign.box(self)
+	if result.is_empty():
+		return
+	last_message = "Skin box: "+str(result.skin.id)+(" (duplicate, 0.05 Shard refund)" if result.duplicate else " unlocked")
+	_save_progress()
+	_refresh()
 
 func _prepare():
 	mode = "prep"
+	if _endless_active():
+		stage = int(campaign.wave(endless_wave).family)
 	paused = false
 	coins = _coin_cap()
 	slots_left = _slot_cap()
@@ -269,8 +375,16 @@ func _prepare():
 	earned = 0
 	boss_spawned = false
 	boss_wait = 0.0
+	faction_spawned = 0
+	faction_eligible = false
+	scheduled_kills = 0
 	black_market.reset()
 	_roll_shop()
+	if not sandbox and pending_theft > 0:
+		var floor_price = merchant_rules.price(merchant_rules.stock.offers[0])
+		coins -= mini(pending_theft,maxi(0,coins-floor_price))
+		pending_theft = 0
+		_save_progress()
 	last_message = "Purchase offers or queue test heroes."
 	_refresh()
 
@@ -327,7 +441,7 @@ func _buy_pack():
 	_buy_offer(0)
 
 func _buy_offer(i: int):
-	if mode != "prep" or not _merchant_enabled() or (campaign_complete and not sandbox):
+	if mode != "prep" or not _merchant_enabled() or (campaign_complete and not sandbox and not _endless_active()):
 		return
 	var remaining = merchant_rules.buy(i,coins)
 	if remaining < 0:
@@ -491,12 +605,12 @@ func _draw_pack() -> String:
 
 func _start_or_continue():
 	if mode == "won" or mode == "lost":
-		if mode == "won" and not sandbox and stage < 10:
+		if mode == "won" and not sandbox and not _endless_active() and not campaign_complete and stage < 10:
 			stage += 1
 			_save_progress()
 		_prepare()
 		return
-	if mode != "prep" or queue.is_empty() or black_market.active or (campaign_complete and not sandbox):
+	if mode != "prep" or queue.is_empty() or black_market.active or (campaign_complete and not sandbox and not _endless_active()):
 		return
 	var deployed = queue.filter(func(id): return id != "offer")
 	var result = merchant_rules.resolve([0,0,0,0,0] if sandbox else pity_ledger)
@@ -508,15 +622,24 @@ func _start_or_continue():
 		_save_progress()
 	for i in range(deployed.size()):
 		var id = _draw_pack() if deployed[i] == "pack" else deployed[i]
+		if not sandbox and not id in discovered_heroes:
+			discovered_heroes.append(id)
 		var base: Dictionary = progression.base(self,heroes_by_id[id])
+		if not sandbox:
+			base = campaign.deploy_skin(self,base)
 		var angle = TAU * float(i) / float(deployed.size())
 		heroes.append(_new_actor(base,Vector2.from_angle(angle)*2.0))
-	var protected = test_protected if sandbox else not stage in attempted_stages
-	wave_plan = _plan_wave(stage,int(_stage_data().slots),_effective_prestige(),protected)
+	var protected = false if _endless_active() else (test_protected if sandbox else not stage in attempted_stages)
+	wave_plan = _plan_wave(stage,_wave_slots(),_effective_prestige(),protected)
+	faction_eligible = campaign.invasion(stage,_effective_prestige(),protected,endless_wave if _endless_active() else 0)
+	attempt_start_renown = renown
+	attempt_start_coins = coins
+	scheduled_kills = 0
 	if not sandbox and not stage in attempted_stages:
 		attempted_stages.append(stage)
 		_save_progress()
 	mode = "battle"
+	_save_progress()
 	spawn_clock = 0.0
 	shot_clock = _tower_tuning().cooldown
 	var names: PackedStringArray = []
@@ -580,14 +703,15 @@ func _effective_prestige() -> int:
 	return test_prestige if sandbox else prestige
 
 func _signature_scale() -> float:
-	return pow(1.08,_effective_prestige())
+	return pow(1.08,_effective_prestige())*(float(campaign.wave(endless_wave).damage) if _endless_active() else 1.0)
 
 func _scaled(stats: Dictionary, mutated: bool = false) -> Dictionary:
 	var out = stats.duplicate(true)
-	var mult = _signature_scale()*(2.0 if mutated else 1.0)
-	var rate = pow(1.02,_effective_prestige())
-	out.hp = float(stats.hp)*mult
-	out.damage = float(stats.damage)*mult
+	var mult = pow(1.08,_effective_prestige())*(2.0 if mutated else 1.0)
+	var w = campaign.wave(endless_wave) if _endless_active() else {"hp":1.0,"damage":1.0,"speed":1.0}
+	var rate = pow(1.02,_effective_prestige())*float(w.speed)
+	out.hp = float(stats.hp)*mult*float(w.hp)
+	out.damage = float(stats.damage)*mult*float(w.damage)
 	out.speed = float(stats.speed)*rate
 	out.attackPeriod = float(stats.get("attackPeriod",1.0))/rate
 	out.firstDelay = float(stats.get("firstDelay",0.65))/rate
@@ -626,7 +750,10 @@ func _plan_wave(family: int,total: int,p: int,protected: bool) -> Array:
 
 func _spawn(boss: bool, kind: String = "basic") -> Dictionary:
 	var raw: Dictionary = _stage_data().boss if boss else (_stage_data().elite if kind == "elite" else _stage_data().basic)
-	if boss and stage == 10:
+	var family = int(campaign.wave(endless_wave).boss) if boss and _endless_active() else stage
+	if _endless_active():
+		raw = campaign.boss_stats(self,family) if boss else campaign.normal_stats(self,stage,kind == "elite")
+	elif boss and stage == 10:
 		raw = raw.phases[0]
 	var stats = _scaled(raw,kind == "mutated")
 	var half = FIELD.size / SCALE / 2.0 - Vector2.ONE
@@ -639,7 +766,24 @@ func _spawn(boss: bool, kind: String = "basic") -> Dictionary:
 		p = Vector2.from_angle(rng.randf()*TAU)*rng.randf_range(2.6,4.2)
 	var e = _make_enemy(stats,p,boss,kind)
 	if boss:
+		e.stage = family
 		boss_rules.init(self,e)
+		if _owns("R-G08"):
+			for h in heroes:
+				if h.hp > 0 and h.summon == "":
+					early_upgrades.shield(self,h,float(h.base.hp)*0.15,5)
+	return e
+
+func _spawn_faction(index: int) -> Dictionary:
+	var family = int(campaign.wave(endless_wave).boss) if _endless_active() else stage
+	var stats = _scaled(campaign.legion(self,family,index))
+	var e = _make_enemy(stats,Vector2(FIELD.size.x/SCALE/2.0-1.0,0),true,"boss")
+	e.faction = true
+	e.faction_index = index
+	e.kind = "faction"
+	e.stage = family
+	e.first_shield = index == 0
+	e.next_ability = elapsed+10.0
 	return e
 
 func _make_enemy(stats: Dictionary,p: Vector2,boss: bool,kind: String) -> Dictionary:
@@ -667,12 +811,15 @@ func _scheduled_kind(index: int) -> String:
 
 func _interval() -> float:
 	var w: Dictionary = balance.spawn.wavePhases
-	var p = float(spawned) / maxf(1.0, float(_stage_data().slots)-1.0)
+	var p = float(spawned) / maxf(1.0, float(_wave_slots())-1.0)
 	if p < float(w.openingFraction):
-		return lerpf(float(w.openingStart),float(w.openingEnd),p/float(w.openingFraction))
+		return _endless_interval(lerpf(float(w.openingStart),float(w.openingEnd),p/float(w.openingFraction)))
 	if p < float(w.middleEndFraction):
-		return lerpf(float(w.openingEnd),float(w.middleEnd),(p-float(w.openingFraction))/(float(w.middleEndFraction)-float(w.openingFraction)))
-	return float(w.finalInterval)
+		return _endless_interval(lerpf(float(w.openingEnd),float(w.middleEnd),(p-float(w.openingFraction))/(float(w.middleEndFraction)-float(w.openingFraction))))
+	return _endless_interval(float(w.finalInterval))
+
+func _endless_interval(value: float) -> float:
+	return maxf(0.45,value*0.85) if _endless_active() else value
 
 func _nearest(origin: Vector2, group: Array, limit: float) -> Dictionary:
 	var best: Dictionary = {}
@@ -879,6 +1026,9 @@ func _hit_hero(h: Dictionary, amount: float, linked: bool = false, source: Dicti
 		h.resolve_used = true
 		h.resolve_until = elapsed+5.0
 	if h.hp <= 0:
+		if not sandbox and h.summon == "" and not source.is_empty() and source.get("elite",false) and int(source.get("stage",0)) == 3:
+			pending_theft += 1
+			_save_progress()
 		actions.down(self,h,source)
 	if not linked:
 		boss_rules.share(self,h,before-float(h.hp))
@@ -1125,6 +1275,8 @@ func _enemy_special(e: Dictionary,delta: float) -> bool:
 			e.hp = 0.0
 			return true
 		return e.kind == "decoy"
+	if e.get("faction",false):
+		return campaign.faction_step(self,e)
 	if e.boss:
 		return boss_rules.step(self,e)
 	var family = int(e.stage)
@@ -1203,7 +1355,7 @@ func _enemy_special(e: Dictionary,delta: float) -> bool:
 func _resolve_deaths():
 	# Transform before reward processing, even on a lethal hit.
 	for e in enemies.duplicate():
-		if e.boss and int(e.get("stage",stage)) == 1 and e.hp <= float(e.max_hp)*0.5 and not boss_reward_pending:
+		if e.boss and not e.get("faction",false) and int(e.get("stage",stage)) == 1 and e.hp <= float(e.max_hp)*0.5 and not boss_reward_pending:
 			boss_reward_pending = true
 			enemies.erase(e)
 			for i in range(4):
@@ -1212,9 +1364,9 @@ func _resolve_deaths():
 	for e in enemies.duplicate():
 		if e.hp > 0:
 			continue
-		if e.boss and int(e.get("stage",stage)) == 10 and int(e.get("phase",1)) < 3:
+		if e.boss and not e.get("faction",false) and int(e.get("stage",stage)) == 10 and int(e.get("phase",1)) < 3:
 			e.phase += 1
-			var stats = _scaled(balance.stages[9].boss.phases[int(e.phase)-1])
+			var stats = _scaled(campaign.boss_stats(self,10,int(e.phase)) if _endless_active() else balance.stages[9].boss.phases[int(e.phase)-1])
 			e.hp = stats.hp
 			e.max_hp = stats.hp
 			e.damage = stats.damage
@@ -1231,6 +1383,12 @@ func _resolve_deaths():
 			e.no_doom_proc = false
 			boss_rules.init(self,e)
 			continue
+		if e.get("faction",false):
+			if not sandbox:
+				shards += 1.0
+			_reward(2*int(balance.economy.renownByStage[stage-1])+(5 if _owns("R-E10") else 0))
+			enemies.erase(e)
+			continue
 		if e.boss:
 			boss_rules.die(self,e)
 		if e.get("kind","") == "decoy" and not e.get("expired",false):
@@ -1243,11 +1401,18 @@ func _resolve_deaths():
 			_on_enemy_death(e)
 		if not e.get("generated",false):
 			kills += 1
+			if not e.boss:
+				scheduled_kills += 1
+			if not sandbox and (e.get("mutated",false) or (e.boss and _endless_active())):
+				shards += 1.0
 			if not sandbox and not e.boss and e.get("last_hero","") != "" and heroes_by_id.has(e.last_hero):
 				var id = e.last_hero
+				var goal = int(catalog.skills.gateGoals.get(id,999999))
 				class_kills[id] = int(class_kills.get(id,0))+1
+				if int(class_kills[id]) == goal and _owns("R-E07"):
+					_reward(5)
 			var multiplier = int(balance.economy.renownBossMultiplier) if e.boss else (int(balance.economy.get("renownEliteMultiplier",2)) if e.get("elite",false) else 1)
-			_reward(int(balance.economy.renownByStage[stage-1])*multiplier)
+			_income_reward(int(balance.economy.renownByStage[stage-1])*multiplier)
 			if not sandbox and not e.boss and _owns("O-4-G4"):
 				knowledge_remainder += 1
 				if knowledge_remainder >= 15:
@@ -1275,7 +1440,7 @@ func _physics_process(delta):
 			h.hp = 0.0
 	heroes = heroes.filter(func(h): return h.summon == "" or h.hp > 0)
 	_step_effects(delta)
-	var slots = int(_stage_data().slots)
+	var slots = _wave_slots()
 	if spawned < slots:
 		spawn_clock -= delta
 		if spawn_clock <= 0.0:
@@ -1285,8 +1450,16 @@ func _physics_process(delta):
 	elif enemies.is_empty() and not boss_spawned:
 		boss_wait += delta
 		if boss_wait >= float(balance.spawn.bossClearDelay):
-			_spawn(true)
-			boss_spawned = true
+			boss_wait = 0.0
+			if faction_eligible and faction_spawned < 3:
+				_spawn_faction(faction_spawned)
+				faction_spawned += 1
+			elif _endless_active() and int(campaign.wave(endless_wave).boss) == 0:
+				_finish(true)
+				return
+			else:
+				_spawn(true)
+				boss_spawned = true
 	for h in heroes.duplicate():
 		if h.hp <= 0:
 			continue
@@ -1366,7 +1539,9 @@ func _physics_process(delta):
 		if boss_reward_pending:
 			boss_reward_pending = false
 			kills += 1
-			_reward(int(balance.economy.renownByStage[stage-1])*int(balance.economy.renownBossMultiplier))
+			_income_reward(int(balance.economy.renownByStage[stage-1])*int(balance.economy.renownBossMultiplier))
+			if not sandbox and _endless_active():
+				shards += 1.0
 		_finish(true)
 	_refresh()
 
@@ -1414,6 +1589,13 @@ func _step_tower(delta: float):
 		if int(shot.remaining) <= 0 or not FIELD.grow(SCALE).has_point(_screen(shot.p)):
 			shots.erase(shot)
 
+func _income_reward(amount: int):
+	var total = float(amount)*(1.0+_sum("income"))+renown_carry
+	var gain = int(floor(total+0.000001))
+	if not sandbox:
+		renown_carry = total-gain
+	_reward(gain)
+
 func _reward(amount: int):
 	earned += amount
 	if not sandbox:
@@ -1421,14 +1603,35 @@ func _reward(amount: int):
 		_save_progress()
 
 func _finish(won: bool):
+	if mode != "battle":
+		return
 	mode = "won" if won else "lost"
 	paused = false
+	var bonus = 0
+	if _owns("R-E08") and scheduled_kills >= 6:
+		bonus += mini(10,int(floor(attempt_start_renown*0.1)))
+	if won and not _endless_active() and _owns("R-E11"):
+		bonus += 5*mini(2,int(floor(attempt_start_coins/2.0)))
 	var minimum = int(balance.economy.renownByStage[stage-1])*int(balance.economy.renownMinimumMultiplier)
-	_reward(maxi(0,minimum-earned))
-	if won and not sandbox:
-		run_highest = maxi(run_highest,stage)
-		if stage == 10:
-			campaign_complete = true
+	_reward(bonus+maxi(0,minimum-earned-bonus))
+	if not sandbox:
+		if _endless_active():
+			endless_seconds += elapsed
+			if won:
+				endless_best = maxi(endless_best,endless_wave)
+				endless_wave += 1
+			else:
+				endless_last = {"wave":endless_wave,"seconds":endless_seconds,"reason":"Tower defeated"}
+				endless_wave = 0
+				stage = 10
+		elif won:
+			if not stage in run_clears:
+				run_clears.append(stage)
+				if _owns("R-E06"):
+					_reward(5)
+			run_highest = maxi(run_highest,stage)
+			if stage == 10:
+				campaign_complete = true
 		_save_progress()
 	last_message = ("Stage cleared." if won else "Attempt ended.")+"  Earned "+str(earned)+" Renown"+(" (test only)." if sandbox else ".")
 	_refresh()
@@ -1456,12 +1659,20 @@ func _unhandled_input(event):
 
 func _refresh():
 	status.text = "Stage %02d / 10   |   Coins %d   |   Renown %d   |   Tower %d HP   |   %d defeated" % [stage,coins,renown,ceil(tower_hp),kills]
-	message.text = ("Campaign cleared — prestige and Endless are not ported. " if campaign_complete and not sandbox else "")+last_message
+	message.text = ("Campaign cleared. " if campaign_complete and not sandbox else "")+last_message
+	prestige_button.text = "Prestige (+%d Shards)"%_prestige_payout()
+	prestige_button.disabled = not _can_edit_progress() or run_highest == 0
+	endless_button.text = "Exit Endless · wave %d"%endless_wave if _endless_active() else "Enter Endless · best %d"%endless_best
+	endless_button.disabled = not _can_edit_progress() or not campaign_complete
+	skin_button.text = "Skin box · %.2f Shards · %d owned"%[shards,owned_skins.size()]
+	skin_button.disabled = not _can_edit_progress() or prestige < 3 or shards < 1.0 or discovered_heroes.is_empty() or _endless_active()
+	if _endless_active():
+		status.text = "Endless wave %d · Coins %d · Renown %d · Tower %d HP"%[endless_wave,coins,renown,ceil(tower_hp)]
 	for i in range(offer_buttons.size()):
 		var o: Dictionary = merchant_rules.stock.offers[i]
 		var cost = merchant_rules.price(o)
 		offer_buttons[i].text = merchant_rules.label(o)+(" [Sold]" if o.sold else " · "+str(cost)+"c")
-		offer_buttons[i].disabled = mode != "prep" or not _merchant_enabled() or (campaign_complete and not sandbox) or o.sold or coins < cost
+		offer_buttons[i].disabled = mode != "prep" or not _merchant_enabled() or (campaign_complete and not sandbox and not _endless_active()) or o.sold or coins < cost
 		reserve_buttons[i].visible = "R-M03" in merchant_rules.stock.flags
 		reserve_buttons[i].text = "Held" if o.reserved else "Hold"
 		reserve_buttons[i].disabled = mode != "prep" or not _merchant_enabled() or o.sold or o.anchor != ""
@@ -1476,7 +1687,7 @@ func _refresh():
 	for id in upgrade_buttons:
 		var node = _skill_node(id)
 		upgrade_buttons[id].disabled = progression.check(self,id) != ""
-	start.disabled = mode == "battle" or (mode == "prep" and (queue.is_empty() or black_market.active or (campaign_complete and not sandbox)))
+	start.disabled = mode == "battle" or (mode == "prep" and (queue.is_empty() or black_market.active or (campaign_complete and not sandbox and not _endless_active())))
 	start.text = "Continue" if mode == "won" or mode == "lost" else "Start attempt"
 	pause_button.disabled = mode != "battle"
 	pause_button.text = "Resume" if paused else "Pause"
