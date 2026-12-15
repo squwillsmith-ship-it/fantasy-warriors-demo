@@ -4,7 +4,9 @@ const DT = 1.0/60.0
 const CASES = [
 	{"name":"early","stage":1,"heroes":3,"enemies":16,"steps":120,"upgraded":false},
 	{"name":"all_classes","stage":10,"heroes":15,"enemies":40,"steps":60,"upgraded":true},
-	{"name":"crowd","stage":10,"heroes":24,"enemies":96,"steps":30,"upgraded":true}
+	{"name":"crowd","stage":10,"heroes":24,"enemies":96,"steps":30,"upgraded":true},
+	{"name":"extended_effects","stage":5,"heroes":15,"enemies":32,"steps":360,"upgraded":true},
+	{"name":"extended_crowd","stage":10,"heroes":24,"enemies":96,"steps":180,"upgraded":true}
 ]
 func _initialize():
 	call_deferred("_run")
@@ -19,10 +21,19 @@ func signature(g) -> String:
 	var foes: Array = []
 	for e in g.enemies:
 		foes.append([e.uid,f(e.hp),f(e.p.x),f(e.p.y),f(e.cd),e.phase,read_field(e,"last_owner",-1),read_field(e,"last_kind",""),read_field(e,"statuses",[]).size(),read_field(e,"bounty_marks",[]).size()])
+	var hits: Array = []
+	for hit in g.pending_hits:
+		hits.append([f(hit.at),hit.target.uid,f(hit.damage),hit.hero,hit.owner])
+	var effects: Array = []
+	for e in g.enemies:
+		var state: Array = []
+		for status in read_field(e,"statuses",[]):
+			state.append([status.owner,status.hero,status.kind,f(status.left),f(status.dps)])
+		effects.append([e.uid,state,read_field(e,"bleeds",[]),read_field(e,"bounty_marks",[]),read_field(e,"doom_marks",[])])
 	var shots: Array = []
 	for shot in g.shots:
 		shots.append([f(shot.p.x),f(shot.p.y),shot.remaining,shot.hits])
-	return JSON.stringify([g.mode,g.rng.state,g.kills,g.earned,g.renown,g.scheduled_kills,g.bounty_earned,f(g.tower_hp),actors,foes,shots,g.totems.size()]).sha256_text()
+	return JSON.stringify([g.mode,g.rng.state,g.kills,g.earned,g.renown,g.scheduled_kills,g.bounty_earned,f(g.tower_hp),actors,foes,shots,g.totems.size(),hits,effects]).sha256_text()
 func fixture(c: Dictionary):
 	var g
 	if ResourceLoader.exists("res://core/battle_world.gd"):
@@ -64,6 +75,7 @@ func _run():
 		print("REPLAY_BEGIN ",c.name)
 		var timings: Array = []
 		var hashes: Array = []
+		var samples: Array = []
 		for repetition in range(2):
 			var g = fixture(c)
 			if g==null or g.mode!="battle":
@@ -75,7 +87,9 @@ func _run():
 			for i in range(c.steps):
 				var start = Time.get_ticks_usec()
 				g._physics_process(DT)
-				total_us += Time.get_ticks_usec()-start
+				var duration_us = Time.get_ticks_usec()-start
+				total_us += duration_us
+				samples.append(duration_us)
 				if (i+1)%15==0 or i+1==c.steps:
 					trace.append(signature(g))
 			timings.append(float(total_us)/1000.0)
@@ -87,7 +101,11 @@ func _run():
 			push_error("Replay not deterministic: "+c.name)
 			quit(1)
 			return
-		var record = {"name":c.name,"steps":c.steps,"heroes":c.heroes,"enemies":c.enemies,"mean_ms":(timings[0]+timings[1])*0.5,"samples_ms":timings,"trace":hashes[0]}
+		samples.sort()
+		var p50 = float(samples[mini(samples.size()-1,ceili(samples.size()*0.5)-1)])/1000.0
+		var p95 = float(samples[mini(samples.size()-1,ceili(samples.size()*0.95)-1)])/1000.0
+		var p99 = float(samples[mini(samples.size()-1,ceili(samples.size()*0.99)-1)])/1000.0
+		var record = {"p50_ms":p50,"p95_ms":p95,"p99_ms":p99,"name":c.name,"steps":c.steps,"heroes":c.heroes,"enemies":c.enemies,"mean_ms":(timings[0]+timings[1])*0.5,"samples_ms":timings,"trace":hashes[0]}
 		report.append(record)
 		print("REPLAY_CASE "+JSON.stringify(record))
 	print("ARCHITECTURE_REPLAY "+JSON.stringify(report))

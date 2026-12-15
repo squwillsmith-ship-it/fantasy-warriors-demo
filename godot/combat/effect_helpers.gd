@@ -46,7 +46,7 @@ func shield(g,h,amount: float,duration: float):
 
 func tick(g,delta: float):
 	for e in g.enemies:
-		var statuses: Array = ActorFields.read_field(e,"statuses",[])
+		var statuses: Array = e.statuses
 		if statuses.is_empty():
 			continue
 		for s in statuses:

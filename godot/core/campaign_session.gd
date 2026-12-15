@@ -25,6 +25,7 @@ static func _prepare(g, persist: bool = true):
 	g.traps.clear()
 	g.hazards.clear()
 	g.pending_hits.clear()
+	g.hit_scheduler.invalidate()
 	g.totems.clear()
 	g.boss_rules.reset()
 	g.actions.reset()
