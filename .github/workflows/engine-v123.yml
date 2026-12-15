@@ -1,0 +1,90 @@
+name: Godot engine v1.23
+on:
+  push:
+    branches: [godot-engine-v1.23]
+    paths: ['godot/**', '.github/workflows/engine-v123.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install Godot 4.3
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot-bin
+          sudo install /tmp/godot-bin/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
+      - name: Import and focused regressions
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/engine-report
+          godot --headless --path godot --editor --import 2>&1 | tee /tmp/engine-report/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/engine-report/import.log; then exit 1; fi
+          for test in engine_modernisation engine_v123 design_smoke bugfix_verification architecture_smoke ordered_save_verification visual_asset_smoke; do
+            timeout 120s godot --headless --path godot --script res://tests/$test.gd 2>&1 | tee /tmp/engine-report/$test.log
+            if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/engine-report/$test.log; then exit 1; fi
+          done
+          timeout 60s godot --headless --path godot --quit-after 120 2>&1 | tee /tmp/engine-report/launch.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/engine-report/launch.log; then exit 1; fi
+      - name: Replay and benchmark exact v1.22 checkpoint
+        run: |
+          set -euo pipefail
+          git worktree add --detach /tmp/fw-before 06b4f1aa61779f8fbbef80134aeadd207beff279
+          cp godot/tests/architecture_replay.gd /tmp/fw-before/godot/tests/architecture_replay.gd
+          godot --headless --path /tmp/fw-before/godot --editor --import 2>&1 | tee /tmp/engine-report/baseline-import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/engine-report/baseline-import.log; then exit 1; fi
+          timeout 180s godot --headless --path /tmp/fw-before/godot --script res://tests/architecture_replay.gd 2>&1 | tee /tmp/engine-report/before.log
+          timeout 180s godot --headless --path godot --script res://tests/architecture_replay.gd 2>&1 | tee /tmp/engine-report/after.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/engine-report/{before,after}.log; then exit 1; fi
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          def read(name):
+              return {v['name']:v for v in json.loads(next(l.split('ARCHITECTURE_REPLAY ',1)[1] for l in Path('/tmp/engine-report/'+name+'.log').read_text().splitlines() if l.startswith('ARCHITECTURE_REPLAY ')))}
+          before,after=read('before'),read('after')
+          assert before.keys()==after.keys()
+          results=[]
+          for name,b in before.items():
+              a=after[name]
+              results.append(dict(name=name,steps=b['steps'],before_ms=b['mean_ms']/b['steps'],after_ms=a['mean_ms']/a['steps'],speedup=b['mean_ms']/max(a['mean_ms'],.001),before_p95=b['p95_ms'],after_p95=a['p95_ms'],before_p99=b['p99_ms'],after_p99=a['p99_ms'],state_match=b['trace']==a['trace']))
+          print('ENGINE_COMPARISON '+json.dumps(results))
+          Path('/tmp/engine-report/comparison.json').write_text(json.dumps(results,indent=2))
+          assert all(r['state_match'] for r in results),'Combat replay mismatch'
+          PY
+      - name: Campaign equivalence
+        run: |
+          set -euo pipefail
+          timeout 120s godot --headless --path /tmp/fw-before/godot --script res://tests/campaign_equivalence.gd 2>&1 | tee /tmp/engine-report/before-campaign.log
+          timeout 120s godot --headless --path godot --script res://tests/campaign_equivalence.gd 2>&1 | tee /tmp/engine-report/after-campaign.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/engine-report/{before,after}-campaign.log; then exit 1; fi
+          python3 - <<'PY'
+          import json
+          def read(name):
+              return json.loads(next(l.split('CAMPAIGN_EQUIVALENCE ',1)[1] for l in open('/tmp/engine-report/'+name+'-campaign.log') if l.startswith('CAMPAIGN_EQUIVALENCE ')))
+          assert read('before')==read('after'),'Campaign replay mismatch'
+          print('CAMPAIGN_EQUIVALENCE_MATCH')
+          PY
+      - name: Rendered visual review
+        run: |
+          set -euo pipefail
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 180s xvfb-run -a -s '-screen 0 1280x900x24' godot --path godot --audio-driver Dummy --rendering-method gl_compatibility --script res://tests/rendered_visual_review.gd 2>&1 | tee /tmp/engine-report/render.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/engine-report/render.log; then exit 1; fi
+          grep -F 'Rendered visual review passed' /tmp/engine-report/render.log
+      - name: Sustained crowd stress
+        run: |
+          set -euo pipefail
+          timeout 600s godot --headless --path godot --script res://tests/crowd_stress.gd 2>&1 | tee /tmp/engine-report/crowd.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/engine-report/crowd.log; then exit 1; fi
+          grep -F 'CROWD_STRESS ' /tmp/engine-report/crowd.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: engine-verification-report
+          path: /tmp/engine-report/

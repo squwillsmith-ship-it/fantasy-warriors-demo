@@ -18,3 +18,20 @@ func should_process(events: Array, now: float) -> bool:
 		return false
 	invalidate()
 	return not events.is_empty()
+
+# Drain due events in reverse insertion order, exactly as the original loop.
+# Compact the remaining queue in place instead of repeatedly shifting it.
+func take_due(events: Array, now: float) -> Array:
+	var due: Array = []
+	if not should_process(events,now):
+		return due
+	var write: int = 0
+	for event in events:
+		if float(event.at) <= now:
+			due.append(event)
+		else:
+			events[write] = event
+			write += 1
+	events.resize(write)
+	due.reverse()
+	return due

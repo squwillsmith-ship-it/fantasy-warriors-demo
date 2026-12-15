@@ -18,18 +18,13 @@ static func _bleed(g, target, h):
 static func _step_effects(g, delta: float):
 	g.early_upgrades.tick(g,delta)
 	# Delayed hits retain source credit even if their caster has died.
-	if g.hit_scheduler.should_process(g.pending_hits,g.elapsed):
-		for i in range(g.pending_hits.size()-1,-1,-1):
-			var hit = g.pending_hits[i]
-			var owner: int = int(hit.get("owner",-1)) if hit is Dictionary else hit.owner
-			if float(hit.at) <= g.elapsed:
-				var caster = g.early_upgrades.actor(g,owner)
-				if hit.hero != "priest" or (not caster.is_empty() and float(ActorFields.read_field(caster,"root_until",0)) <= g.elapsed and float(ActorFields.read_field(caster,"control_until",0)) <= g.elapsed):
-					if hit.hero == "priest" and g.design_rules.has(g,"priest",11):
-						hit.target.priest_brand_until = g.elapsed+3.0
-					var mult = 1.0
-					g._damage(hit.target,float(hit.damage)*mult,hit.hero,owner)
-				g.pending_hits.remove_at(i)
+	for hit in g.hit_scheduler.take_due(g.pending_hits,g.elapsed):
+		var owner: int = int(hit.get("owner",-1)) if hit is Dictionary else hit.owner
+		var caster = g.early_upgrades.actor(g,owner)
+		if hit.hero != "priest" or (not caster.is_empty() and float(ActorFields.read_field(caster,"root_until",0)) <= g.elapsed and float(ActorFields.read_field(caster,"control_until",0)) <= g.elapsed):
+			if hit.hero == "priest" and g.design_rules.has(g,"priest",11):
+				hit.target.priest_brand_until = g.elapsed+3.0
+			g._damage(hit.target,float(hit.damage),hit.hero,owner)
 	for e in g._bleed_targets():
 		if e.bleeds.is_empty():
 			g.effect_registry.refresh(e)

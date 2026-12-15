@@ -236,6 +236,8 @@ var campaign_complete:
 	set(value):
 		campaign_state.campaign_complete = value
 var verification_mode = false
+# External test fixtures can intentionally mutate the ordered arrays directly.
+var reconcile_test_arrays: bool = true
 var simulation_mode = false
 var in_combat_tick = false
 var save_dirty:
@@ -764,7 +766,7 @@ func _physics_process(delta: float):
 		return
 	progression.begin_tick(self)
 	# Reconcile developer/verification fixtures that intentionally edit arrays.
-	if verification_mode or sandbox:
+	if verification_mode and reconcile_test_arrays:
 		entity_registry.reconcile(heroes,enemies)
 		effect_registry.reconcile(enemies)
 	in_combat_tick = true
