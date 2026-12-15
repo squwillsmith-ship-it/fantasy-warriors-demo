@@ -1,5 +1,7 @@
 extends RefCounted
-# Broad phase only. Results retain original array order; narrow-phase checks remain authoritative.
+# Broad phase only. Keep persistent buckets; synchronize at existing phase
+# boundaries and preserve original array order for every candidate query.
+const ActorState = preload("res://core/entities/actor_state.gd")
 const CELL = 4.0
 const MIN_GRID = 20
 var cells: Dictionary = {}
@@ -7,53 +9,73 @@ var entries: Dictionary = {}
 var locations: Dictionary = {}
 var order: Dictionary = {}
 var source: Array = []
-var enabled = false
+var enabled: bool = false
+
 func cell(p: Vector2) -> Vector2i:
 	return Vector2i(floori(p.x/CELL),floori(p.y/CELL))
-func rebuild(items: Array):
-	source = items
-	cells.clear()
-	entries.clear()
-	locations.clear()
-	order.clear()
-	enabled = items.size()>=MIN_GRID
-	for i in range(items.size()):
-		var actor = items[i]
-		var uid = int(actor.uid)
-		entries[uid] = actor
-		order[uid] = i
-		if enabled:
-			var key = cell(actor.p)
-			locations[uid] = key
-			if not cells.has(key):
-				cells[key] = []
-			cells[key].append(actor)
-func moved(actor):
-	if not enabled:
-		return
-	var uid = int(actor.uid)
+
+func _detach(uid: int) -> void:
 	if not locations.has(uid):
 		return
-	var old = locations[uid]
-	var key = cell(actor.p)
-	if old==key:
-		return
-	cells[old].erase(actor)
-	if cells[old].is_empty():
-		cells.erase(old)
+	var key: Vector2i = locations[uid]
+	var bucket: Array = cells[key]
+	bucket.erase(entries[uid])
+	if bucket.is_empty():
+		cells.erase(key)
+	locations.erase(uid)
+
+func _attach(actor: ActorState, key: Vector2i) -> void:
 	if not cells.has(key):
 		cells[key] = []
 	cells[key].append(actor)
-	locations[uid] = key
+	locations[actor.uid] = key
+
+func rebuild(items: Array) -> void:
+	source = items
+	var next_enabled = items.size() >= MIN_GRID
+	if enabled != next_enabled:
+		cells.clear()
+		locations.clear()
+	enabled = next_enabled
+	order.clear()
+	for i in range(items.size()):
+		var actor: ActorState = items[i]
+		var uid: int = actor.uid
+		order[uid] = i
+		if entries.has(uid) and entries[uid] != actor:
+			_detach(uid)
+		entries[uid] = actor
+		if enabled:
+			var key = cell(actor.p)
+			if not locations.has(uid):
+				_attach(actor,key)
+			elif locations[uid] != key:
+				_detach(uid)
+				_attach(actor,key)
+	for uid in entries.keys():
+		if not order.has(uid):
+			_detach(uid)
+			entries.erase(uid)
+
+func moved(actor: ActorState) -> void:
+	if not enabled or not locations.has(actor.uid):
+		return
+	var uid: int = actor.uid
+	var key = cell(actor.p)
+	if locations[uid] == key:
+		return
+	_detach(uid)
+	_attach(actor,key)
+
 func lookup(uid: int):
 	return entries.get(uid,{})
+
 func query(bounds: Rect2) -> Array:
 	if not enabled:
 		return source
 	var first = cell(bounds.position)
 	var last = cell(bounds.end)
 	var result: Array = []
-	# Large queries often cost more to enumerate than simply scanning the array.
 	if (last.x-first.x+1)*(last.y-first.y+1)>=cells.size()*3:
 		return source
 	for y in range(first.y,last.y+1):
@@ -63,6 +85,7 @@ func query(bounds: Rect2) -> Array:
 				result.append_array(cells[key])
 	result.sort_custom(func(a,b): return order[int(a.uid)]<order[int(b.uid)])
 	return result
+
 func radius(p: Vector2,r: float) -> Array:
 	var extent = Vector2(r,r)
 	return query(Rect2(p-extent,extent*2.0))

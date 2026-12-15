@@ -1,0 +1,20 @@
+extends RefCounted
+# Deadline gate for discrete delayed damage. When due, the caller processes
+# events in the original reverse insertion order, not deadline order.
+# Continuous damage and existing combat phase ordering are unchanged.
+var next_at: float = INF
+var known_size: int = -1
+
+func invalidate() -> void:
+	known_size = -1
+
+func should_process(events: Array, now: float) -> bool:
+	if events.size() != known_size:
+		known_size = events.size()
+		next_at = INF
+		for event in events:
+			next_at = minf(next_at,float(event.at))
+	if now < next_at:
+		return false
+	invalidate()
+	return not events.is_empty()

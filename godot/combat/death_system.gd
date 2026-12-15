@@ -48,6 +48,7 @@ static func _resolve_deaths(g):
 			e.phase += 1
 			# No queued direct hits or target-specific control survive rebirth.
 			g.pending_hits = g.pending_hits.filter(func(hit): return hit.target.uid != e.uid)
+			g.hit_scheduler.invalidate()
 			for key in ["stun","bash_until","weak_until","weak_amount","priest_brand_until","beast_focus","ritual_until","ritual_at","vulnerable_until"]:
 				e.erase(key)
 			for h in g.heroes:

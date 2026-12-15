@@ -1,8 +1,9 @@
 extends RefCounted
-const ActorFields = preload("res://core/entities/actor_state.gd")
+const HeroState = preload("res://core/entities/hero_state.gd")
+const EnemyState = preload("res://core/entities/enemy_state.gd")
 # Scene-independent battle system. The world owns authoritative state.
 
-static func _simulate_tick(g, delta):
+static func _simulate_tick(g, delta: float):
 	g.elapsed += delta
 	g.actions.tick(g,delta)
 	g.boss_rules.tick(g,delta)
@@ -46,12 +47,12 @@ static func _simulate_tick(g, delta):
 	# Snapshot only the count: newly summoned actors begin acting next tick, as before.
 	var hero_count = g.heroes.size()
 	for i in range(hero_count):
-		var h = g.heroes[i]
+		var h: HeroState = g.heroes[i]
 		if h.hp <= 0:
 			continue
-		if float(ActorFields.read_field(h,"root_until",0.0)) > g.elapsed:
+		if h.root_until > g.elapsed:
 			continue
-		if float(ActorFields.read_field(h,"control_until",0.0)) > g.elapsed:
+		if h.control_until > g.elapsed:
 			var half = g.FIELD.size/g.SCALE/2.0-Vector2.ONE
 			h.p = (Vector2(h.p)+Vector2.from_angle(float(h.control_angle))*float(h.base.walk)*delta).clamp(-half,half)
 			continue
@@ -80,10 +81,10 @@ static func _simulate_tick(g, delta):
 	g.hero_index_active = true
 	var enemy_count = g.enemies.size()
 	for i in range(enemy_count):
-		var e = g.enemies[i]
-		if e.hp <= 0 or int(ActorFields.read_field(e,"capturing",0)) > 0:
+		var e: EnemyState = g.enemies[i]
+		if e.hp <= 0 or e.capturing > 0:
 			continue
-		if float(ActorFields.read_field(e,"stun",0.0)) > 0:
+		if e.stun > 0:
 			e.stun = maxf(0.0,float(e.stun)-delta)
 			continue
 		if g._enemy_special(e,delta):
@@ -97,7 +98,7 @@ static func _simulate_tick(g, delta):
 				reach = 3.0
 			elif e.stage == 7:
 				reach = 3.5
-			elif e.stage == 6 and float(ActorFields.read_field(e,"dash_ready",0.0)) <= g.elapsed and e.p.distance_to(goal) > reach and e.p.distance_to(goal) <= 2.5:
+			elif e.stage == 6 and e.dash_ready <= g.elapsed and e.p.distance_to(goal) > reach and e.p.distance_to(goal) <= 2.5:
 				e.p = e.p.move_toward(goal,minf(2.0,e.p.distance_to(goal)-reach+0.02))
 				e.dash_ready = g.elapsed+5.0
 				g._hit_hero(target,float(e.damage),false,e)
@@ -109,12 +110,12 @@ static func _simulate_tick(g, delta):
 				e.p = e.p.move_toward(goal,float(e.speed)*delta*minf(g._slow_at(e.p),1.0-g.design_rules.mark_value(g,e,"slow"))*hop)
 		else:
 			e.cd -= delta
-			if ActorFields.read_field(e,"ethereal",false) and e.cd <= 0.25:
+			if e.ethereal and e.cd <= 0.25:
 				e.vulnerable_until = g.elapsed+0.25
 			if e.cd <= 0.0:
-				if ActorFields.read_field(e,"ethereal",false):
+				if e.ethereal:
 					e.vulnerable_until = g.elapsed+1.05
-				var amount = float(e.damage)*(1.0-float(ActorFields.read_field(e,"weak_amount",0.15)) if float(ActorFields.read_field(e,"weak_until",0.0))>g.elapsed else 1.0)*(1.5 if float(ActorFields.read_field(e,"ritual_until",0.0)) > g.elapsed else 1.0)
+				var amount = float(e.damage)*(1.0-e.weak_amount if e.weak_until>g.elapsed else 1.0)*(1.5 if e.ritual_until > g.elapsed else 1.0)
 				if target.is_empty():
 					g._tower_hit(amount)
 				elif not totem.is_empty():

@@ -17,25 +17,29 @@ static func _bleed(g, target, h):
 static func _step_effects(g, delta: float):
 	g.early_upgrades.tick(g,delta)
 	# Delayed hits retain source credit even if their caster has died.
-	for i in range(g.pending_hits.size()-1,-1,-1):
-		var hit: Dictionary = g.pending_hits[i]
-		if float(hit.at) <= g.elapsed:
-			var caster = g.early_upgrades.actor(g,int(hit.get("owner",-1)))
-			if hit.hero != "priest" or (not caster.is_empty() and float(ActorFields.read_field(caster,"root_until",0)) <= g.elapsed and float(ActorFields.read_field(caster,"control_until",0)) <= g.elapsed):
-				if hit.hero == "priest" and g.design_rules.has(g,"priest",11):
-					hit.target.priest_brand_until = g.elapsed+3.0
-				var mult = 1.0
-				g._damage(hit.target,float(hit.damage)*mult,hit.hero,int(hit.get("owner",-1)))
-			g.pending_hits.remove_at(i)
+	if g.hit_scheduler.should_process(g.pending_hits,g.elapsed):
+		for i in range(g.pending_hits.size()-1,-1,-1):
+			var hit = g.pending_hits[i]
+			var owner: int = int(hit.get("owner",-1)) if hit is Dictionary else hit.owner
+			if float(hit.at) <= g.elapsed:
+				var caster = g.early_upgrades.actor(g,owner)
+				if hit.hero != "priest" or (not caster.is_empty() and float(ActorFields.read_field(caster,"root_until",0)) <= g.elapsed and float(ActorFields.read_field(caster,"control_until",0)) <= g.elapsed):
+					if hit.hero == "priest" and g.design_rules.has(g,"priest",11):
+						hit.target.priest_brand_until = g.elapsed+3.0
+					var mult = 1.0
+					g._damage(hit.target,float(hit.damage)*mult,hit.hero,owner)
+				g.pending_hits.remove_at(i)
 	for e in g.enemies:
-		for b in ActorFields.read_field(e,"bleeds",[]):
+		if e.bleeds.is_empty():
+			continue
+		for b in e.bleeds:
 			var active = minf(delta,float(b.left))
 			b.left -= active
 			b.clock += active
 			while float(b.clock)+0.000001 >= 0.5:
 				b.clock -= 0.5
 				g._damage(e,float(b.damage),"hunter",b.owner,"hunterBleed")
-		e.bleeds = ActorFields.read_field(e,"bleeds",[]).filter(func(b): return float(b.left) > 0.000001)
+		e.bleeds = e.bleeds.filter(func(b): return float(b.left) > 0.000001)
 	var patches: Dictionary = {}
 	for zone in g.hazards:
 		var active = minf(delta,float(zone.left))

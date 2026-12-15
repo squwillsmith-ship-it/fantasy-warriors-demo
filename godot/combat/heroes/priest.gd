@@ -7,7 +7,7 @@ static func basic(rules,g,h,target,damage: float):
 	if rules.has(g,id,23):
 		damage *= 1.0+minf(1.0,0.1*g.heroes.filter(func(a): return a.hp > 0 and a.summon == "" and a.uid != h.uid and a.blessing_until > g.elapsed).size())
 	for k in range(1,4):
-		g.pending_hits.append({"at":g.elapsed+k*0.3,"target":target,"damage":damage/3.0,"hero":id,"owner":h.uid})
+		g._schedule_hit(g.elapsed+k*0.3,target,damage/3.0,id,h.uid)
 
 static func special(rules,g,h,target,spec: Dictionary,third: bool) -> bool:
 	var id = str(h.base.id)

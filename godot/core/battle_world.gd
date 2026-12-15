@@ -84,6 +84,7 @@ var enemies: Array = []
 var shots: Array = []
 var traps: Array = []
 var hazards: Array = []
+var hit_scheduler = preload("res://combat/hit_scheduler.gd").new()
 var pending_hits: Array = []
 var elapsed = 0.0
 var totems: Array = []
@@ -356,6 +357,10 @@ func _bleed(target, h):
 
 func _basic_attack(h,target):
 	HeroSystem._basic_attack(self,h,target)
+
+func _schedule_hit(at: float,target,damage: float,hero_id: String,owner: int) -> void:
+	pending_hits.append(preload("res://core/entities/delayed_hit.gd").new(at,target,damage,hero_id,owner))
+	hit_scheduler.invalidate()
 
 func _step_effects(delta: float):
 	StatusSystem._step_effects(self,delta)
