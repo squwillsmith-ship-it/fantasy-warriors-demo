@@ -5,15 +5,13 @@ const ActorFields = preload("res://core/entities/actor_state.gd")
 # Scene-independent spawn system. The world owns authoritative state.
 
 static func _new_actor(g, base: Dictionary, p: Vector2) -> RefCounted:
-	var actor = HeroState.new(base,p,g.next_uid)
+	var actor = HeroState.new(base,p,g._allocate_uid())
 	if g.balance.abilities.has(base.id):
 		var spec: Dictionary = g.progression.special(g,base.id)
 		if spec.trigger == "autoCharge":
 			actor.charge = float(spec.get("chargeSeconds",g.balance.combat.specialChargeSeconds))*minf(1.0,1.0 if g._owns("D-T5-4") else g._sum("chargeStart"))
 		actor.shield = float(base.hp)*g._sum("startShield")
 		actor.shield_until = INF if actor.shield > 0 else 0.0
-	g.next_uid += 1
-	g.entity_registry.add_hero(actor)
 	return actor
 
 static func _spawn_summon(g, owner, kind: String, p: Vector2, cap: int, temporary: bool = false) -> RefCounted:
@@ -51,7 +49,7 @@ static func _spawn_summon(g, owner, kind: String, p: Vector2, cap: int, temporar
 	summon.expires = g.elapsed+(15.0 if temporary else lifetime)
 	summon.temporary_army = temporary
 	summon.cd = 0.2
-	g.heroes.append(summon)
+	g._add_hero(summon)
 	return summon
 
 static func _stage_data(g) -> Dictionary:
@@ -148,10 +146,8 @@ static func _make_enemy(g, stats: Dictionary,p: Vector2,boss: bool,kind: String)
 	var elite = kind == "elite"
 	var generated = not kind in ["basic","elite","mutated","boss"]
 	var delay = [10.0,6.0,INF,12.0,9.0,11.0,INF,INF,9.0,10.0][g.stage-1] if elite else (10.0 if g.stage == 9 else INF)
-	var e = EnemyState.new(stats,p,boss,kind,g.next_uid,g.stage,g.elapsed,delay,elite,generated)
-	g.next_uid += 1
-	g.enemies.append(e)
-	g.entity_registry.add_enemy(e)
+	var e = EnemyState.new(stats,p,boss,kind,g._allocate_uid(),g.stage,g.elapsed,delay,elite,generated)
+	g._add_enemy(e)
 	return e
 
 static func _spawn_generated(g, owner,raw: Dictionary,kind: String,offset: Vector2) -> RefCounted:

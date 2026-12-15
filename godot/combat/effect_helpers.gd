@@ -29,6 +29,7 @@ func status(g,e,h,kind: String,total: float,duration: float,cap: int = 1):
 		list.erase(matches[0])
 	list.append(TimedStatus.new(h.uid,h.base.id,kind,duration,total/duration))
 	e.statuses = list
+	g.effect_registry.refresh(e)
 
 func burning(e) -> bool:
 	return ActorFields.read_field(e,"statuses",[]).any(func(s): return s.kind == "burn" and s.left > 0)
@@ -45,9 +46,10 @@ func shield(g,h,amount: float,duration: float):
 		h.bash_shield = false
 
 func tick(g,delta: float):
-	for e in g.enemies:
+	for e in g._status_targets():
 		var statuses: Array = e.statuses
 		if statuses.is_empty():
+			g.effect_registry.refresh(e)
 			continue
 		for s in statuses:
 			if e.hp <= 0:
@@ -64,3 +66,4 @@ func tick(g,delta: float):
 				if not owner.is_empty():
 					g._heal(owner,actual*0.1)
 		e.statuses = statuses.filter(func(s): return s.left > 0.000001)
+		g.effect_registry.refresh(e)

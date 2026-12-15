@@ -26,5 +26,5 @@ static func special(rules,g,h,target,spec: Dictionary,third: bool) -> bool:
 			copy.owner = h.uid
 			copy.owner_hero = ""
 			copy.expires = g.elapsed+5.0
-			g.heroes.append(copy)
+			g._add_hero(copy)
 	return true

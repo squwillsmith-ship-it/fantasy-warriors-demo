@@ -17,10 +17,7 @@ static func _simulate_tick(g, delta: float):
 	for h in g.heroes:
 		if h.summon != "" and float(h.expires) <= g.elapsed:
 			h.hp = 0.0
-	for h in g.heroes:
-		if h.summon != "" and h.hp <= 0:
-			g.entity_registry.remove_hero(h.uid)
-	g.heroes = g.heroes.filter(func(h): return h.summon == "" or h.hp > 0)
+	g._prune_summons()
 	g._step_effects(delta)
 	var slots = g._wave_slots()
 	if g.spawned < slots:
@@ -54,7 +51,7 @@ static func _simulate_tick(g, delta: float):
 			continue
 		if h.control_until > g.elapsed:
 			var half = g.FIELD.size/g.SCALE/2.0-Vector2.ONE
-			h.p = (Vector2(h.p)+Vector2.from_angle(float(h.control_angle))*float(h.base.walk)*delta).clamp(-half,half)
+			g._move_hero(h,(Vector2(h.p)+Vector2.from_angle(float(h.control_angle))*float(h.base.walk)*delta).clamp(-half,half))
 			continue
 		g._hero_special(h,delta)
 		h.cd = maxf(0.0,h.cd-delta)
@@ -69,7 +66,7 @@ static func _simulate_tick(g, delta: float):
 		if target.boss and (bear or float(h.base.range) <= 2.15):
 			reach += 0.4
 		if distance > reach:
-			h.p = h.p.move_toward(target.p,float(h.base.walk)*delta)
+			g._move_hero(h,h.p.move_toward(target.p,float(h.base.walk)*delta))
 			if h.base.id == "necromancer" and h.summon=="":
 				g._beam(h,{},delta)
 		elif h.base.id == "necromancer" and h.summon=="":
@@ -99,7 +96,7 @@ static func _simulate_tick(g, delta: float):
 			elif e.stage == 7:
 				reach = 3.5
 			elif e.stage == 6 and e.dash_ready <= g.elapsed and e.p.distance_to(goal) > reach and e.p.distance_to(goal) <= 2.5:
-				e.p = e.p.move_toward(goal,minf(2.0,e.p.distance_to(goal)-reach+0.02))
+				g._move_enemy(e,e.p.move_toward(goal,minf(2.0,e.p.distance_to(goal)-reach+0.02)))
 				e.dash_ready = g.elapsed+5.0
 				g._hit_hero(target,float(e.damage),false,e)
 				e.cd = e.period
@@ -107,7 +104,7 @@ static func _simulate_tick(g, delta: float):
 		if e.p.distance_to(goal) > reach:
 			if e.stage != 1 or e.boss or e.elite or fmod(g.elapsed+int(e.uid)*0.17,0.8) < 0.36:
 				var hop = 0.8/0.36 if e.stage == 1 and not e.boss and not e.elite else 1.0
-				e.p = e.p.move_toward(goal,float(e.speed)*delta*minf(g._slow_at(e.p),1.0-g.design_rules.mark_value(g,e,"slow"))*hop)
+				g._move_enemy(e,e.p.move_toward(goal,float(e.speed)*delta*minf(g._slow_at(e.p),1.0-g.design_rules.mark_value(g,e,"slow"))*hop))
 		else:
 			e.cd -= delta
 			if e.ethereal and e.cd <= 0.25:

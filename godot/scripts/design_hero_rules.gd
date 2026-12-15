@@ -236,7 +236,7 @@ func tick(g,delta: float):
 			young.owner_hero = "dragonkin"
 			young.expires = INF
 			young.next_breath = g.elapsed+10.0
-			g.heroes.append(young)
+			g._add_hero(young)
 	eggs = eggs.filter(func(e): return e.hatch>g.elapsed)
 	for h in g.heroes:
 		if h.hp>0 and h.summon=="young_dragon" and h.next_breath<=g.elapsed:

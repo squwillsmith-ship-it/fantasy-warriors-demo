@@ -18,9 +18,7 @@ static func _prepare(g, persist: bool = true):
 	g.slots_left = g._slot_cap()
 	g.tower_hp = g._tower_max()
 	g.queue.clear()
-	g.heroes.clear()
-	g.enemies.clear()
-	g.entity_registry.clear()
+	g._reset_entities()
 	g.shots.clear()
 	g.traps.clear()
 	g.hazards.clear()
@@ -33,7 +31,6 @@ static func _prepare(g, persist: bool = true):
 	g.boss_reward_pending = false
 	g.enemy_zones.clear()
 	g.wave_plan.clear()
-	g.next_uid = 1
 	g.necro_round_robin = 0
 	g.elapsed = 0.0
 	g.spawned = 0
@@ -88,7 +85,7 @@ static func _start_or_continue(g):
 		var base: Dictionary = g.progression.base(g,g.heroes_by_id[id])
 		base = g.black_market.apply_hero(g,base)
 		var angle = TAU * float(i) / float(deployed.size())
-		g.heroes.append(g._new_actor(base,Vector2.from_angle(angle)*g.rng.randf_range(1.8,7.2)))
+		g._add_hero(g._new_actor(base,Vector2.from_angle(angle)*g.rng.randf_range(1.8,7.2)))
 	g.design_rules.start_eggs(g)
 	var protected = false if g._endless_active() else (g.test_protected if g.sandbox else not g.stage in g.attempted_stages)
 	g.wave_plan = g._plan_wave(g.stage,g._wave_slots(),g._effective_prestige(),protected)

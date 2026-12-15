@@ -13,6 +13,7 @@ static func _bleed(g, target, h):
 	var duration = 3.0
 	effects.append({"owner":h.uid,"left":duration,"clock":0.0,"damage":float(h.base.damage)*0.25*0.5/duration})
 	target.bleeds = effects
+	g.effect_registry.refresh(target)
 
 static func _step_effects(g, delta: float):
 	g.early_upgrades.tick(g,delta)
@@ -29,8 +30,9 @@ static func _step_effects(g, delta: float):
 					var mult = 1.0
 					g._damage(hit.target,float(hit.damage)*mult,hit.hero,owner)
 				g.pending_hits.remove_at(i)
-	for e in g.enemies:
+	for e in g._bleed_targets():
 		if e.bleeds.is_empty():
+			g.effect_registry.refresh(e)
 			continue
 		for b in e.bleeds:
 			var active = minf(delta,float(b.left))
@@ -40,6 +42,7 @@ static func _step_effects(g, delta: float):
 				b.clock -= 0.5
 				g._damage(e,float(b.damage),"hunter",b.owner,"hunterBleed")
 		e.bleeds = e.bleeds.filter(func(b): return float(b.left) > 0.000001)
+		g.effect_registry.refresh(e)
 	var patches: Dictionary = {}
 	for zone in g.hazards:
 		var active = minf(delta,float(zone.left))

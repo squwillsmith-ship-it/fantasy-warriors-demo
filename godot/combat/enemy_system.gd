@@ -35,7 +35,7 @@ static func _enemy_special(g, e,delta: float) -> bool:
 				e.next_ability = g.elapsed+12.0
 				g._tower_hit(12.0*g._signature_scale())
 		else:
-			e.p = Vector2(e.p).move_toward(Vector2.ZERO,float(e.speed)*delta)
+			g._move_enemy(e,Vector2(e.p).move_toward(Vector2.ZERO,float(e.speed)*delta))
 		return true
 	if family == 8:
 		return true
@@ -66,7 +66,7 @@ static func _enemy_special(g, e,delta: float) -> bool:
 			e.next_ability = g.elapsed+11.0
 		9:
 			if not target.is_empty():
-				e.p = Vector2(target.p)+Vector2(0.8,0.5)
+				g._move_enemy(e,Vector2(target.p)+Vector2(0.8,0.5))
 				g._hit_hero(target,float(e.damage)+7.0*g._signature_scale())
 			e.next_ability = g.elapsed+9.0
 		10:
@@ -77,11 +77,9 @@ static func _enemy_special(g, e,delta: float) -> bool:
 				for h in living:
 					if h.uid == e.teleport_hero:
 						var half = g.FIELD.size/g.SCALE/2.0-Vector2.ONE
-						h.p = Vector2(g.rng.randf_range(-half.x,half.x),g.rng.randf_range(-half.y,half.y))
+						g._move_hero(h,Vector2(g.rng.randf_range(-half.x,half.x),g.rng.randf_range(-half.y,half.y)))
 						if Vector2(h.p).length() < 2.0:
-							h.p = Vector2(2.0,0.0)
-						if g.hero_index_active:
-							g.hero_index.moved(h)
+							g._move_hero(h,Vector2(2.0,0.0))
 				e.teleport_at = 0.0
 				e.next_ability = g.elapsed+10.0
 		_:

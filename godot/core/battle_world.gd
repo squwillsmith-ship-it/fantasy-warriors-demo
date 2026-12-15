@@ -69,6 +69,7 @@ var in_combat_tick = false
 var save_dirty = false
 var hud_clock = 0.0
 var entity_registry = preload("res://core/entity_registry.gd").new()
+var effect_registry = preload("res://core/effect_registry.gd").new()
 var enemy_index = preload("res://scripts/combat_index.gd").new()
 var hero_index = preload("res://scripts/combat_index.gd").new()
 var enemy_index_active = false
@@ -387,9 +388,58 @@ func _enemy_by_uid(uid: int):
 			return e
 	return {}
 
+func _allocate_uid() -> int:
+	var uid: int = next_uid
+	next_uid += 1
+	return uid
+
+func _add_hero(actor) -> void:
+	heroes.append(actor)
+	entity_registry.add_hero(actor)
+
+func _add_enemy(actor) -> void:
+	enemies.append(actor)
+	entity_registry.add_enemy(actor)
+	effect_registry.refresh(actor)
+
 func _remove_enemy(e):
 	entity_registry.remove_enemy(e.uid)
+	effect_registry.remove(e.uid)
 	enemies.erase(e)
+
+func _prune_summons() -> void:
+	# Stable compaction: retain array identity and original update order.
+	var write: int = 0
+	for h in heroes:
+		if h.summon != "" and h.hp <= 0:
+			entity_registry.remove_hero(h.uid)
+		else:
+			heroes[write] = h
+			write += 1
+	heroes.resize(write)
+
+func _reset_entities() -> void:
+	heroes.clear()
+	enemies.clear()
+	entity_registry.clear()
+	effect_registry.clear()
+	next_uid = 1
+
+func _move_hero(actor,position: Vector2) -> void:
+	actor.p = position
+	if hero_index_active:
+		hero_index.moved(actor)
+
+func _move_enemy(actor,position: Vector2) -> void:
+	actor.p = position
+	if enemy_index_active:
+		enemy_index.moved(actor)
+
+func _status_targets() -> Array:
+	return effect_registry.ordered(effect_registry.status_targets) if in_combat_tick else enemies
+
+func _bleed_targets() -> Array:
+	return effect_registry.ordered(effect_registry.bleed_targets) if in_combat_tick else enemies
 
 func _physics_process(delta: float):
 	if not verification_mode:
@@ -400,6 +450,7 @@ func _physics_process(delta: float):
 	# Reconcile developer/verification fixtures that intentionally edit arrays.
 	if verification_mode or sandbox:
 		entity_registry.reconcile(heroes,enemies)
+		effect_registry.reconcile(enemies)
 	in_combat_tick = true
 	_simulate_tick(delta)
 	in_combat_tick = false
