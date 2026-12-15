@@ -41,7 +41,7 @@ func _ready():
 	native_ui.build(self)
 	world.changed.connect(_refresh)
 	world.stock_changed.connect(_rebuild_shop)
-	world.frame_changed.connect($Battlefield.queue_redraw)
+	world.frame_changed.connect($Battlefield.refresh_frame)
 	world.hud_changed.connect(_refresh_combat_hud)
 	world.initialize_session()
 
@@ -240,7 +240,7 @@ func _refresh():
 	test_prestige_picker.editable = world.mode == "prep" and world.sandbox
 	test_protected_toggle.disabled = world.mode != "prep" or not world.sandbox
 	native_ui.refresh()
-	$Battlefield.queue_redraw()
+	$Battlefield.refresh_frame()
 
 func _black_buy(index: int):
 	world._black_buy(index,black_pack_picker.selected)

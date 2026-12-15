@@ -154,19 +154,27 @@ func draw_actor(g,id: String,p: Vector2,scale: float=1.0,tint: Color=Color.WHITE
 		rect.size.x = -size.x
 	g.draw_texture_rect(texture,rect,false,tint)
 
-func draw_background(g):
+func draw_terrain(g):
 	var field = g.FIELD
 	if not terrain_frames.is_empty():
 		g.draw_texture_rect(terrain_frames[clampi(g.stage-1,0,9)],field,false)
 	else:
 		g.draw_rect(field,Color("#263b34"))
 	g.draw_rect(field,Color("#a89973"),false,2)
+
+func draw_tower(g):
+	var field = g.FIELD
 	if not tower_frames.is_empty():
 		var ratio: float = clampf(float(g.world.tower_hp)/maxf(1.0,float(g.world._tower_max())),0.0,1.0)
 		var damage_row: int = mini(3,int((1.0-ratio)*4.0))
 		g.draw_texture_rect(tower_frames[damage_row][int(g.elapsed*4.0)%3],Rect2(field.get_center()-Vector2(36,65),Vector2(72,96)),false)
 	else:
 		g.draw_circle(field.get_center(),24,Color("#cab480"))
+
+func draw_background(g):
+	# Compatibility helper for isolated render tools.
+	draw_terrain(g)
+	draw_tower(g)
 
 func enemy_row(e) -> int:
 	if e.faction:

@@ -4,8 +4,10 @@ const FX = preload("res://presentation/pixel_fx.gd")
 const ActorFields = preload("res://core/entities/actor_state.gd")
 const FIELD = Rect2(24,108,780,520)
 const SCALE = 26.0
-var world
-var native_art
+const BattleWorld = preload("res://core/battle_world.gd")
+const NativeArt = preload("res://scripts/native_art.gd")
+var world: BattleWorld
+var native_art: NativeArt
 # Visual state is deliberately outside the deterministic simulation.
 var poses: Dictionary = {}
 var visual_serial: int = 0
@@ -24,12 +26,18 @@ var design_rules:
 	get:
 		return world.design_rules
 
-func configure(source,art):
+func configure(source: BattleWorld,art: NativeArt) -> void:
 	world = source
 	native_art = art
+	$Terrain.configure(art)
 	world.visual_events_enabled = true
 	if not world.visual_event.is_connected(_visual_event):
 		world.visual_event.connect(_visual_event)
+	refresh_frame()
+
+func refresh_frame() -> void:
+	if world != null:
+		$Terrain.sync(int(world.stage),not world.balance.is_empty())
 	queue_redraw()
 
 func _screen(position_in_world: Vector2) -> Vector2:
@@ -46,7 +54,7 @@ func _visual_event(kind: String,p: Vector2,data: Dictionary):
 
 func _pose(actor, hero: bool) -> Dictionary:
 	var now: float = world.elapsed
-	var key = ("h:" if hero else "e:")+str(actor.uid)
+	var key: int = actor.uid
 	var prev: Dictionary = poses.get(key,{})
 	var moved = not prev.is_empty() and actor.p.distance_squared_to(prev.get("p",actor.p))>0.00001
 	var facing: int = int(prev.get("facing",1))
@@ -105,8 +113,6 @@ func _draw_retired():
 			native_art.draw_creature(self,int(rec.sprite),p,float(rec.scale),5 if age<0.16 else 6,int(rec.facing),tint)
 
 func _draw():
-
-	draw_rect(Rect2(0,0,1152,768),Color("#10141c"))
 	if world==null or world.balance.is_empty():
 		return
 	if world.elapsed<last_visual_time or (world.mode=="battle" and last_visual_mode!="battle"):
@@ -115,7 +121,8 @@ func _draw():
 	visual_serial += 1
 	last_visual_time = world.elapsed
 	last_visual_mode = world.mode
-	native_art.draw_background(self)
+	$Terrain.sync(int(world.stage),true)
+	native_art.draw_tower(self)
 	if effects_enabled:
 		FX.atmosphere(self,FIELD,world.stage,world.elapsed)
 	draw_line(FIELD.get_center(),FIELD.get_center()+world.aim*35,Color.WHITE,2)
