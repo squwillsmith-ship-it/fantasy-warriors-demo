@@ -16,6 +16,9 @@ static func _simulate_tick(g, delta):
 	for h in g.heroes:
 		if h.summon != "" and float(h.expires) <= g.elapsed:
 			h.hp = 0.0
+	for h in g.heroes:
+		if h.summon != "" and h.hp <= 0:
+			g.entity_registry.remove_hero(h.uid)
 	g.heroes = g.heroes.filter(func(h): return h.summon == "" or h.hp > 0)
 	g._step_effects(delta)
 	var slots = g._wave_slots()

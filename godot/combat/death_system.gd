@@ -37,7 +37,7 @@ static func _resolve_deaths(g):
 	for e in g.enemies.duplicate():
 		if e.boss and not ActorFields.read_field(e,"faction",false) and int(ActorFields.read_field(e,"stage",g.stage)) == 1 and e.hp <= float(e.max_hp)*0.5 and not g.boss_reward_pending:
 			g.boss_reward_pending = true
-			g.enemies.erase(e)
+			g._remove_enemy(e)
 			for i in range(4):
 				g._spawn_generated(e,g.balance.stages[0].basic,"king-split",Vector2.from_angle(TAU*i/4.0+0.4)*1.25)
 			break
@@ -77,7 +77,7 @@ static func _resolve_deaths(g):
 			if not g.sandbox:
 				g.shards += 1.0
 			g._reward(2+(1 if g._owns("R-E10") else 0))
-			g.enemies.erase(e)
+			g._remove_enemy(e)
 			continue
 		if e.boss:
 			g.boss_rules.die(g,e)
@@ -103,5 +103,5 @@ static func _resolve_deaths(g):
 					g._reward(1)
 			var multiplier = int(g.balance.economy.renownBossMultiplier) if e.boss else (int(g.balance.economy.get("renownEliteMultiplier",2)) if ActorFields.read_field(e,"elite",false) else 1)
 			g._income_reward(int(g.balance.economy.renownByStage[g.stage-1])*multiplier)
-		g.enemies.erase(e)
+		g._remove_enemy(e)
 

@@ -13,8 +13,13 @@ static func _damage(g, e, amount: float, hero_id: String, owner: int = -1, kind:
 			g.visual_event.emit("block",e.p,{})
 		return 0.0
 	if int(ActorFields.read_field(e,"stage",0)) == 10 and not e.boss and not ActorFields.read_field(e,"elite",false) and not ActorFields.read_field(e,"generated",false):
-		var nearby = g.enemies.filter(func(a): return a != e and a.hp > 0 and int(ActorFields.read_field(a,"stage",0)) == 10 and not a.boss and not ActorFields.read_field(a,"elite",false) and not ActorFields.read_field(a,"generated",false) and Vector2(a.p).distance_to(e.p) <= 1.7)
-		amount *= 1.0-minf(0.4,0.1*nearby.size())
+		var count: int = 0
+		for a in (g.enemy_index.radius(e.p,1.7) if g.enemy_index_active else g.enemies):
+			if a != e and a.hp > 0 and a.stage == 10 and not a.boss and not a.elite and not a.generated and Vector2(a.p).distance_to(e.p) <= 1.7:
+				count += 1
+				if count >= 4:
+					break
+		amount *= 1.0-minf(0.4,0.1*count)
 	amount *= 1.0+g.design_rules.mark_value(g,e,"amp")
 	if float(ActorFields.read_field(e,"bash_until",0))>g.elapsed:
 		amount *= 1.25
@@ -22,7 +27,8 @@ static func _damage(g, e, amount: float, hero_id: String, owner: int = -1, kind:
 		amount *= 1.25 if g.design_rules.has(g,"priest",19) else 1.15
 	var actual = minf(float(e.hp),amount)
 	e.hp -= amount
-	var spectral = owner>=0 and g.heroes.any(func(h): return h.uid==owner and h.summon=="spectral")
+	var source_actor = g._hero_by_uid(owner) if owner>=0 else {}
+	var spectral = not source_actor.is_empty() and source_actor.summon=="spectral"
 	e.last_hero = "" if spectral else hero_id
 	e.last_owner = owner
 	e.last_kind = "spectral" if spectral else kind

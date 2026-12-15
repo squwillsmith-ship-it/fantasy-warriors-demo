@@ -20,6 +20,7 @@ static func _prepare(g, persist: bool = true):
 	g.queue.clear()
 	g.heroes.clear()
 	g.enemies.clear()
+	g.entity_registry.clear()
 	g.shots.clear()
 	g.traps.clear()
 	g.hazards.clear()

@@ -65,8 +65,8 @@ static func _hero_target(g, h):
 				return e
 	var best = {}
 	var distance = float(g.balance.combat.acquisitionRange)
-	for e in g.enemies:
-		if e.hp <= 0 or (ActorFields.read_field(e,"ethereal",false) and float(ActorFields.read_field(e,"vulnerable_until",0.0)) <= g.elapsed):
+	for e in (g.enemy_index.radius(h.p,distance) if g.enemy_index_active else g.enemies):
+		if e.hp <= 0 or (e.ethereal and e.vulnerable_until <= g.elapsed):
 			continue
 		var d = Vector2(h.p).distance_to(e.p)
 		if d < distance:
@@ -79,7 +79,7 @@ static func _summon_target(g, h):
 	var best = {}
 	var score = INF
 	var limit = g.FIELD.size.length()/g.SCALE/2.0
-	for e in g.enemies:
+	for e in (g.enemy_index.radius(h.p,limit) if g.enemy_index_active else g.enemies):
 		if e.hp <= 0:
 			continue
 		var distance = Vector2(h.p).distance_to(e.p)

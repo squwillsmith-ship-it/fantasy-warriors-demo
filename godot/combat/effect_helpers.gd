@@ -34,10 +34,8 @@ func burning(e) -> bool:
 	return ActorFields.read_field(e,"statuses",[]).any(func(s): return s.kind == "burn" and s.left > 0)
 
 func actor(g,uid: int):
-	for h in g.heroes:
-		if h.uid == uid and h.hp > 0:
-			return h
-	return {}
+	var h = g._hero_by_uid(uid)
+	return h if not h.is_empty() and h.hp > 0 else {}
 
 func shield(g,h,amount: float,duration: float):
 	if h.hp > 0 and (float(h.shield_until) <= g.elapsed or amount >= float(h.shield)):

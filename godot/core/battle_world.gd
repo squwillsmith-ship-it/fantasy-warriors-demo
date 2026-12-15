@@ -68,6 +68,7 @@ var simulation_mode = false
 var in_combat_tick = false
 var save_dirty = false
 var hud_clock = 0.0
+var entity_registry = preload("res://core/entity_registry.gd").new()
 var enemy_index = preload("res://scripts/combat_index.gd").new()
 var hero_index = preload("res://scripts/combat_index.gd").new()
 var enemy_index_active = false
@@ -365,12 +366,35 @@ func _enemy_special(e,delta: float) -> bool:
 func _resolve_deaths():
 	DeathSystem._resolve_deaths(self)
 
-func _physics_process(delta):
+func _hero_by_uid(uid: int):
+	if in_combat_tick:
+		return entity_registry.hero(uid)
+	for h in heroes:
+		if h.uid == uid:
+			return h
+	return {}
+
+func _enemy_by_uid(uid: int):
+	if in_combat_tick:
+		return entity_registry.enemy(uid)
+	for e in enemies:
+		if e.uid == uid:
+			return e
+	return {}
+
+func _remove_enemy(e):
+	entity_registry.remove_enemy(e.uid)
+	enemies.erase(e)
+
+func _physics_process(delta: float):
 	if not verification_mode:
 		save_failed = not save_io.poll()
 	if mode != "battle" or paused:
 		return
 	progression.begin_tick(self)
+	# Reconcile developer/verification fixtures that intentionally edit arrays.
+	if verification_mode or sandbox:
+		entity_registry.reconcile(heroes,enemies)
 	in_combat_tick = true
 	_simulate_tick(delta)
 	in_combat_tick = false

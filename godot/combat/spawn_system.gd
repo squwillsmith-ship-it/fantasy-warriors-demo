@@ -13,6 +13,7 @@ static func _new_actor(g, base: Dictionary, p: Vector2) -> RefCounted:
 		actor.shield = float(base.hp)*g._sum("startShield")
 		actor.shield_until = INF if actor.shield > 0 else 0.0
 	g.next_uid += 1
+	g.entity_registry.add_hero(actor)
 	return actor
 
 static func _spawn_summon(g, owner, kind: String, p: Vector2, cap: int, temporary: bool = false) -> RefCounted:
@@ -150,6 +151,7 @@ static func _make_enemy(g, stats: Dictionary,p: Vector2,boss: bool,kind: String)
 	var e = EnemyState.new(stats,p,boss,kind,g.next_uid,g.stage,g.elapsed,delay,elite,generated)
 	g.next_uid += 1
 	g.enemies.append(e)
+	g.entity_registry.add_enemy(e)
 	return e
 
 static func _spawn_generated(g, owner,raw: Dictionary,kind: String,offset: Vector2) -> RefCounted:
