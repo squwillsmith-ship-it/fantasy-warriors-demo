@@ -754,10 +754,10 @@ func _move_enemy(actor,position: Vector2) -> void:
 		enemy_index.moved(actor)
 
 func _status_targets() -> Array:
-	return effect_registry.ordered(effect_registry.status_targets) if in_combat_tick else enemies
+	return effect_registry.active_statuses() if in_combat_tick else enemies
 
 func _bleed_targets() -> Array:
-	return effect_registry.ordered(effect_registry.bleed_targets) if in_combat_tick else enemies
+	return effect_registry.active_bleeds() if in_combat_tick else enemies
 
 func _physics_process(delta: float):
 	if not verification_mode:

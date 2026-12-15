@@ -25,7 +25,7 @@ static func _step_tower(g, delta: float):
 		var nearest = INF
 		var margin = float(g.balance.towerFire.projectileRadius)+0.75
 		var bounds = Rect2(origin,Vector2.ZERO).expand(next).grow(margin)
-		var candidates = g.enemy_index.query(bounds) if g.enemy_index_active else g.enemies
+		var candidates = g.enemy_index.query_reuse(bounds) if g.enemy_index_active else g.enemies
 		var segment_sq = maxf(0.000001,segment.length_squared())
 		for e in candidates:
 			if e.hp <= 0 or int(ActorFields.read_field(e,"uid",-1)) in shot.hits:

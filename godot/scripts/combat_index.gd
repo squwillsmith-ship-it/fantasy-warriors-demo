@@ -9,6 +9,7 @@ var entries: Dictionary = {}
 var locations: Dictionary = {}
 var order: Dictionary = {}
 var source: Array = []
+var query_buffer: Array = []
 var enabled: bool = false
 
 func cell(p: Vector2) -> Vector2i:
@@ -32,6 +33,7 @@ func _attach(actor: ActorState, key: Vector2i) -> void:
 
 func rebuild(items: Array) -> void:
 	source = items
+	query_buffer.clear()
 	var next_enabled = items.size() >= MIN_GRID
 	if enabled != next_enabled:
 		cells.clear()
@@ -71,11 +73,18 @@ func lookup(uid: int):
 	return entries.get(uid,{})
 
 func query(bounds: Rect2) -> Array:
+	return query_into(bounds,[])
+
+# Ephemeral candidates: consume before the next query on this index.
+func query_reuse(bounds: Rect2) -> Array:
+	query_buffer.clear()
+	return query_into(bounds,query_buffer)
+
+func query_into(bounds: Rect2,result: Array) -> Array:
 	if not enabled:
 		return source
 	var first = cell(bounds.position)
 	var last = cell(bounds.end)
-	var result: Array = []
 	if (last.x-first.x+1)*(last.y-first.y+1)>=cells.size()*3:
 		return source
 	for y in range(first.y,last.y+1):
@@ -115,3 +124,7 @@ func count_radius(p: Vector2,r: float,predicate: Callable,cap: int) -> int:
 func radius(p: Vector2,r: float) -> Array:
 	var extent = Vector2(r,r)
 	return query(Rect2(p-extent,extent*2.0))
+
+func radius_reuse(p: Vector2,r: float) -> Array:
+	var extent = Vector2(r,r)
+	return query_reuse(Rect2(p-extent,extent*2.0))

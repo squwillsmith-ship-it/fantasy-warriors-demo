@@ -5,25 +5,39 @@ extends RefCounted
 var status_targets: Dictionary = {}
 var bleed_targets: Dictionary = {}
 var fixture_order: Dictionary = {}
+var status_dirty: bool = true
+var bleed_dirty: bool = true
+var cached_status: Array = []
+var cached_bleed: Array = []
 
 func clear() -> void:
 	status_targets.clear()
 	bleed_targets.clear()
 	fixture_order.clear()
+	status_dirty = true
+	bleed_dirty = true
+	cached_status = []
+	cached_bleed = []
 
 func refresh(actor) -> void:
 	if actor.statuses.is_empty():
-		status_targets.erase(actor.uid)
-	else:
+		if status_targets.erase(actor.uid):
+			status_dirty = true
+	elif not status_targets.has(actor.uid) or status_targets[actor.uid] != actor:
 		status_targets[actor.uid] = actor
+		status_dirty = true
 	if actor.bleeds.is_empty():
-		bleed_targets.erase(actor.uid)
-	else:
+		if bleed_targets.erase(actor.uid):
+			bleed_dirty = true
+	elif not bleed_targets.has(actor.uid) or bleed_targets[actor.uid] != actor:
 		bleed_targets[actor.uid] = actor
+		bleed_dirty = true
 
 func remove(uid: int) -> void:
-	status_targets.erase(uid)
-	bleed_targets.erase(uid)
+	if status_targets.erase(uid):
+		status_dirty = true
+	if bleed_targets.erase(uid):
+		bleed_dirty = true
 	fixture_order.erase(uid)
 
 func reconcile(enemies: Array) -> void:
@@ -38,3 +52,15 @@ func ordered(targets: Dictionary) -> Array:
 	result.sort_custom(func(a,b):
 		return fixture_order.get(a.uid,a.uid) < fixture_order.get(b.uid,b.uid))
 	return result
+
+func active_statuses() -> Array:
+	if status_dirty:
+		cached_status = ordered(status_targets)
+		status_dirty = false
+	return cached_status
+
+func active_bleeds() -> Array:
+	if bleed_dirty:
+		cached_bleed = ordered(bleed_targets)
+		bleed_dirty = false
+	return cached_bleed

@@ -16,7 +16,7 @@ static func _nearest(g, origin: Vector2, group: Array, limit: float):
 
 static func _nearby(g, origin: Vector2, radius: float) -> Array:
 	var result: Array = []
-	for e in (g.enemy_index.radius(origin,radius) if g.enemy_index_active else g.enemies):
+	for e in (g.enemy_index.radius_reuse(origin,radius) if g.enemy_index_active else g.enemies):
 		if e.hp > 0 and origin.distance_to(e.p) <= radius:
 			result.append(e)
 	result.sort_custom(func(a,b): return origin.distance_squared_to(a.p) < origin.distance_squared_to(b.p))
@@ -28,7 +28,7 @@ static func _allies_near(g, origin: Vector2, radius: float) -> Array:
 static func _enemy_target(g, origin: Vector2):
 	var best = {}
 	var distance = float(g.balance.combat.enemyHeroDetection)
-	var candidates = g.hero_index.radius(origin,distance) if g.hero_index_active else g.heroes
+	var candidates = g.hero_index.radius_reuse(origin,distance) if g.hero_index_active else g.heroes
 	for h in candidates:
 		if h.hp<=0 or float(h.invisible_until)>g.elapsed:
 			continue
@@ -65,7 +65,7 @@ static func _hero_target(g, h):
 			return target
 	var best = {}
 	var distance = float(g.balance.combat.acquisitionRange)
-	for e in (g.enemy_index.radius(h.p,distance) if g.enemy_index_active else g.enemies):
+	for e in (g.enemy_index.radius_reuse(h.p,distance) if g.enemy_index_active else g.enemies):
 		if e.hp <= 0 or (e.ethereal and e.vulnerable_until <= g.elapsed):
 			continue
 		var d = Vector2(h.p).distance_to(e.p)
@@ -79,7 +79,7 @@ static func _summon_target(g, h):
 	var best = {}
 	var score = INF
 	var limit = g.FIELD.size.length()/g.SCALE/2.0
-	for e in (g.enemy_index.radius(h.p,limit) if g.enemy_index_active else g.enemies):
+	for e in (g.enemy_index.radius_reuse(h.p,limit) if g.enemy_index_active else g.enemies):
 		if e.hp <= 0:
 			continue
 		var distance = Vector2(h.p).distance_to(e.p)
