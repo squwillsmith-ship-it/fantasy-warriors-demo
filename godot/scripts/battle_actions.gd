@@ -26,10 +26,10 @@ func reset():
 
 func release(g,h):
 	var c: Dictionary = ActorFields.read_field(h,"capture",{})
-	for e in g.enemies:
-		if ActorFields.read_field(e,"uid",-1) == c.get("captor",-2) and ActorFields.read_field(e,"capturing",-1) == c.get("id",-2):
-			e.capturing = 0
-			e.cd = maxf(float(e.cd),0.65)
+	var e = g._enemy_by_uid(int(c.get("captor",-2)))
+	if not e.is_empty() and e.capturing == c.get("id",-2):
+		e.capturing = 0
+		e.cd = maxf(float(e.cd),0.65)
 
 func down(g,h,source = {}) -> bool:
 	if h.hp > 0 or h.summon != "" or not ActorFields.read_field(h,"capture",{}).is_empty() or g.mode != "battle":

@@ -149,7 +149,8 @@ func share(g,h,actual: float):
 	var owner = int(ActorFields.read_field(h,"covenant_owner",-1))
 	if actual <= 0 or float(ActorFields.read_field(h,"covenant_until",0.0)) <= g.elapsed:
 		return
-	if not g.enemies.any(func(e): return e.uid == owner and e.hp > 0):
+	var boss = g._enemy_by_uid(owner)
+	if boss.is_empty() or boss.hp <= 0:
 		return
 	for a in active(g):
 		if a.uid != h.uid and int(ActorFields.read_field(a,"covenant_owner",-1)) == owner and float(ActorFields.read_field(a,"covenant_until",0.0)) > g.elapsed:

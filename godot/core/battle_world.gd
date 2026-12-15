@@ -8,110 +8,426 @@ signal hud_changed
 signal frame_changed
 signal visual_event(kind: String,p: Vector2,data: Dictionary)
 var visual_events_enabled: bool = false
+var profile_state = preload("res://core/state/profile_state.gd").new()
+var campaign_state = preload("res://core/state/campaign_state.gd").new()
+var merchant_state = preload("res://core/state/merchant_state.gd").new()
+var combat_state = preload("res://core/state/combat_state.gd").new()
 
 const FIELD = Rect2(24, 108, 780, 520)
 const SCALE = 26.0
 const SAVE_PATH = "user://native_design_v121.json"
-var save_path = SAVE_PATH
+var save_path:
+	get:
+		return profile_state.save_path
+	set(value):
+		profile_state.save_path = value
 var save_io = preload("res://scripts/save_io.gd").new()
-var save_failed = false
+var save_failed:
+	get:
+		return profile_state.save_failed
+	set(value):
+		profile_state.save_failed = value
 var catalog: Dictionary
 var progression = preload("res://scripts/progression_rules.gd").new()
 var early_upgrades = preload("res://combat/effect_helpers.gd").new()
 var campaign = preload("res://scripts/campaign_rules.gd").new()
 var design_rules = preload("res://scripts/design_hero_rules.gd").new()
-var run_kills = 0
-var bounty_earned = 0
-var pending_bounty = 0
-var prep_bonus = 0
-var black_pending = false
-var discovered_heroes: Array = []
-var owned_skins: Array = []
-var skin_streak = 0
-var run_clears: Array = []
-var endless_wave = 0
-var endless_best = 0
-var endless_seconds = 0.0
-var endless_last: Dictionary = {}
-var faction_spawned = 0
-var faction_eligible = false
-var pending_theft = 0
-var attempt_start_renown = 0.0
-var attempt_start_coins = 0
-var scheduled_kills = 0
-var renown_carry = 0.0
-var saved_preparation: Dictionary = {}
-var sandbox_preparation: Dictionary = {}
-var commission = ""
-var gateways: Array = []
-var run_highest = 0
-var shards = 0.0
-var legacy_owned: Array = []
-var knowledge_remainder = 0
+var run_kills:
+	get:
+		return campaign_state.run_kills
+	set(value):
+		campaign_state.run_kills = value
+var bounty_earned:
+	get:
+		return campaign_state.bounty_earned
+	set(value):
+		campaign_state.bounty_earned = value
+var pending_bounty:
+	get:
+		return campaign_state.pending_bounty
+	set(value):
+		campaign_state.pending_bounty = value
+var prep_bonus:
+	get:
+		return merchant_state.prep_bonus
+	set(value):
+		merchant_state.prep_bonus = value
+var black_pending:
+	get:
+		return campaign_state.black_pending
+	set(value):
+		campaign_state.black_pending = value
+var discovered_heroes: Array:
+	get:
+		return profile_state.discovered_heroes
+	set(value):
+		profile_state.discovered_heroes = value
+var owned_skins: Array:
+	get:
+		return profile_state.owned_skins
+	set(value):
+		profile_state.owned_skins = value
+var skin_streak:
+	get:
+		return profile_state.skin_streak
+	set(value):
+		profile_state.skin_streak = value
+var run_clears: Array:
+	get:
+		return campaign_state.run_clears
+	set(value):
+		campaign_state.run_clears = value
+var endless_wave:
+	get:
+		return campaign_state.endless_wave
+	set(value):
+		campaign_state.endless_wave = value
+var endless_best:
+	get:
+		return campaign_state.endless_best
+	set(value):
+		campaign_state.endless_best = value
+var endless_seconds:
+	get:
+		return campaign_state.endless_seconds
+	set(value):
+		campaign_state.endless_seconds = value
+var endless_last: Dictionary:
+	get:
+		return campaign_state.endless_last
+	set(value):
+		campaign_state.endless_last = value
+var faction_spawned:
+	get:
+		return combat_state.faction_spawned
+	set(value):
+		combat_state.faction_spawned = value
+var faction_eligible:
+	get:
+		return combat_state.faction_eligible
+	set(value):
+		combat_state.faction_eligible = value
+var pending_theft:
+	get:
+		return campaign_state.pending_theft
+	set(value):
+		campaign_state.pending_theft = value
+var attempt_start_renown:
+	get:
+		return campaign_state.attempt_start_renown
+	set(value):
+		campaign_state.attempt_start_renown = value
+var attempt_start_coins:
+	get:
+		return campaign_state.attempt_start_coins
+	set(value):
+		campaign_state.attempt_start_coins = value
+var scheduled_kills:
+	get:
+		return campaign_state.scheduled_kills
+	set(value):
+		campaign_state.scheduled_kills = value
+var renown_carry:
+	get:
+		return campaign_state.renown_carry
+	set(value):
+		campaign_state.renown_carry = value
+var saved_preparation: Dictionary:
+	get:
+		return profile_state.saved_preparation
+	set(value):
+		profile_state.saved_preparation = value
+var sandbox_preparation: Dictionary:
+	get:
+		return merchant_state.sandbox_preparation
+	set(value):
+		merchant_state.sandbox_preparation = value
+var commission:
+	get:
+		return merchant_state.commission
+	set(value):
+		merchant_state.commission = value
+var gateways: Array:
+	get:
+		return profile_state.gateways
+	set(value):
+		profile_state.gateways = value
+var run_highest:
+	get:
+		return campaign_state.run_highest
+	set(value):
+		campaign_state.run_highest = value
+var shards:
+	get:
+		return profile_state.shards
+	set(value):
+		profile_state.shards = value
+var legacy_owned: Array:
+	get:
+		return profile_state.legacy_owned
+	set(value):
+		profile_state.legacy_owned = value
+var knowledge_remainder:
+	get:
+		return profile_state.knowledge_remainder
+	set(value):
+		profile_state.knowledge_remainder = value
 var balance: Dictionary
-var merchant: Dictionary
-var merchant_rules = preload("res://scripts/merchant_rules.gd").new()
-var pity_ledger: Array = [0,0,0,0,0]
-var pack_opens: Array = [0,0,0,0,0]
-var test_merchant = false
-var black_market = preload("res://scripts/black_market_preview.gd").new()
+var merchant: Dictionary:
+	get:
+		return merchant_state.merchant
+	set(value):
+		merchant_state.merchant = value
+var merchant_rules:
+	get:
+		return merchant_state.merchant_rules
+	set(value):
+		merchant_state.merchant_rules = value
+var pity_ledger: Array:
+	get:
+		return profile_state.pity_ledger
+	set(value):
+		profile_state.pity_ledger = value
+var pack_opens: Array:
+	get:
+		return profile_state.pack_opens
+	set(value):
+		profile_state.pack_opens = value
+var test_merchant:
+	get:
+		return merchant_state.test_merchant
+	set(value):
+		merchant_state.test_merchant = value
+var black_market:
+	get:
+		return merchant_state.black_market
+	set(value):
+		merchant_state.black_market = value
 var heroes_by_id: Dictionary = {}
 var rng = RandomNumberGenerator.new()
-var stage = 1
-var renown = 0
-var owned: Array = []
-var class_kills: Dictionary = {}
-var slots_left = 0
-var campaign_complete = false
+var stage:
+	get:
+		return campaign_state.stage
+	set(value):
+		campaign_state.stage = value
+var renown:
+	get:
+		return profile_state.renown
+	set(value):
+		profile_state.renown = value
+var owned: Array:
+	get:
+		return profile_state.owned
+	set(value):
+		profile_state.owned = value
+var class_kills: Dictionary:
+	get:
+		return profile_state.class_kills
+	set(value):
+		profile_state.class_kills = value
+var slots_left:
+	get:
+		return merchant_state.slots_left
+	set(value):
+		merchant_state.slots_left = value
+var campaign_complete:
+	get:
+		return campaign_state.campaign_complete
+	set(value):
+		campaign_state.campaign_complete = value
 var verification_mode = false
 var simulation_mode = false
 var in_combat_tick = false
-var save_dirty = false
+var save_dirty:
+	get:
+		return profile_state.save_dirty
+	set(value):
+		profile_state.save_dirty = value
 var hud_clock = 0.0
-var entity_registry = preload("res://core/entity_registry.gd").new()
-var effect_registry = preload("res://core/effect_registry.gd").new()
-var enemy_index = preload("res://scripts/combat_index.gd").new()
-var hero_index = preload("res://scripts/combat_index.gd").new()
-var enemy_index_active = false
-var hero_index_active = false
-var coins = 0
-var tower_hp = 0.0
+var entity_registry:
+	get:
+		return combat_state.entity_registry
+	set(value):
+		combat_state.entity_registry = value
+var effect_registry:
+	get:
+		return combat_state.effect_registry
+	set(value):
+		combat_state.effect_registry = value
+var enemy_index:
+	get:
+		return combat_state.enemy_index
+	set(value):
+		combat_state.enemy_index = value
+var hero_index:
+	get:
+		return combat_state.hero_index
+	set(value):
+		combat_state.hero_index = value
+var enemy_index_active:
+	get:
+		return combat_state.enemy_index_active
+	set(value):
+		combat_state.enemy_index_active = value
+var hero_index_active:
+	get:
+		return combat_state.hero_index_active
+	set(value):
+		combat_state.hero_index_active = value
+var coins:
+	get:
+		return merchant_state.coins
+	set(value):
+		merchant_state.coins = value
+var tower_hp:
+	get:
+		return combat_state.tower_hp
+	set(value):
+		combat_state.tower_hp = value
 var mode = "prep"
 var paused = false
 var sandbox = false
-var queue: Array = []
-var heroes: Array = []
-var enemies: Array = []
-var shots: Array = []
-var traps: Array = []
-var hazards: Array = []
-var hit_scheduler = preload("res://combat/hit_scheduler.gd").new()
-var pending_hits: Array = []
-var elapsed = 0.0
-var totems: Array = []
-var next_uid = 1
-var necro_round_robin = 0
+var queue: Array:
+	get:
+		return merchant_state.queue
+	set(value):
+		merchant_state.queue = value
+var heroes: Array:
+	get:
+		return combat_state.heroes
+	set(value):
+		combat_state.heroes = value
+var enemies: Array:
+	get:
+		return combat_state.enemies
+	set(value):
+		combat_state.enemies = value
+var shots: Array:
+	get:
+		return combat_state.shots
+	set(value):
+		combat_state.shots = value
+var traps: Array:
+	get:
+		return combat_state.traps
+	set(value):
+		combat_state.traps = value
+var hazards: Array:
+	get:
+		return combat_state.hazards
+	set(value):
+		combat_state.hazards = value
+var hit_scheduler:
+	get:
+		return combat_state.hit_scheduler
+	set(value):
+		combat_state.hit_scheduler = value
+var pending_hits: Array:
+	get:
+		return combat_state.pending_hits
+	set(value):
+		combat_state.pending_hits = value
+var elapsed:
+	get:
+		return combat_state.elapsed
+	set(value):
+		combat_state.elapsed = value
+var totems: Array:
+	get:
+		return combat_state.totems
+	set(value):
+		combat_state.totems = value
+var next_uid:
+	get:
+		return combat_state.next_uid
+	set(value):
+		combat_state.next_uid = value
+var necro_round_robin:
+	get:
+		return combat_state.necro_round_robin
+	set(value):
+		combat_state.necro_round_robin = value
 var boss_rules = preload("res://scripts/boss_rules.gd").new()
 var actions = preload("res://scripts/battle_actions.gd").new()
 var spell_loadout: Array = []
 var test_spell_nodes: Array = []
-var tower_cycles = 0
-var boss_reward_pending = false
-var prestige = 0
-var attempted_stages: Array = []
+var tower_cycles:
+	get:
+		return combat_state.tower_cycles
+	set(value):
+		combat_state.tower_cycles = value
+var boss_reward_pending:
+	get:
+		return combat_state.boss_reward_pending
+	set(value):
+		combat_state.boss_reward_pending = value
+var prestige:
+	get:
+		return campaign_state.prestige
+	set(value):
+		campaign_state.prestige = value
+var attempted_stages: Array:
+	get:
+		return campaign_state.attempted_stages
+	set(value):
+		campaign_state.attempted_stages = value
 var test_prestige = 0
 var test_protected = false
-var campaign_stage_before_test = 1
-var wave_plan: Array = []
-var enemy_zones: Array = []
-var spawned = 0
-var kills = 0
-var boss_spawned = false
-var boss_wait = 0.0
-var spawn_clock = 0.0
-var shot_clock = 0.0
-var earned = 0
-var aim = Vector2.RIGHT
+var campaign_stage_before_test:
+	get:
+		return campaign_state.campaign_stage_before_test
+	set(value):
+		campaign_state.campaign_stage_before_test = value
+var wave_plan: Array:
+	get:
+		return combat_state.wave_plan
+	set(value):
+		combat_state.wave_plan = value
+var enemy_zones: Array:
+	get:
+		return combat_state.enemy_zones
+	set(value):
+		combat_state.enemy_zones = value
+var spawned:
+	get:
+		return combat_state.spawned
+	set(value):
+		combat_state.spawned = value
+var kills:
+	get:
+		return combat_state.kills
+	set(value):
+		combat_state.kills = value
+var boss_spawned:
+	get:
+		return combat_state.boss_spawned
+	set(value):
+		combat_state.boss_spawned = value
+var boss_wait:
+	get:
+		return combat_state.boss_wait
+	set(value):
+		combat_state.boss_wait = value
+var spawn_clock:
+	get:
+		return combat_state.spawn_clock
+	set(value):
+		combat_state.spawn_clock = value
+var shot_clock:
+	get:
+		return combat_state.shot_clock
+	set(value):
+		combat_state.shot_clock = value
+var earned:
+	get:
+		return combat_state.earned
+	set(value):
+		combat_state.earned = value
+var aim:
+	get:
+		return combat_state.aim
+	set(value):
+		combat_state.aim = value
 var last_message = ""
 
 const ProfileService = preload("res://services/profile_service.gd")

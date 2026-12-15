@@ -60,9 +60,9 @@ static func _hero_target(g, h):
 		if not target.is_empty() and target.hp>0:
 			return target
 	else:
-		for e in g.enemies:
-			if int(ActorFields.read_field(e,"uid",-2)) == committed and e.hp > 0:
-				return e
+		var target = g._enemy_by_uid(committed)
+		if not target.is_empty() and target.hp > 0:
+			return target
 	var best = {}
 	var distance = float(g.balance.combat.acquisitionRange)
 	for e in (g.enemy_index.radius(h.p,distance) if g.enemy_index_active else g.enemies):

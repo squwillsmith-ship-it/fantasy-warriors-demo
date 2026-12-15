@@ -66,6 +66,7 @@ static func _resolve_deaths(g):
 			e.last_kind = ""
 			e.bleeds = []
 			e.statuses = []
+			g.effect_registry.refresh(e)
 			e.direct_hits = {}
 			e.no_burn_burst = false
 			e.no_bleed_burst = false

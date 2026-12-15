@@ -86,6 +86,32 @@ func query(bounds: Rect2) -> Array:
 	result.sort_custom(func(a,b): return order[int(a.uid)]<order[int(b.uid)])
 	return result
 
+# Count only matching candidates up to a saturation cap. Unlike query(), no
+# result array or order sort is needed when only the count matters.
+func count_radius(p: Vector2,r: float,predicate: Callable,cap: int) -> int:
+	var extent = Vector2(r,r)
+	var first = cell(p-extent)
+	var last = cell(p+extent)
+	var count: int = 0
+	if not enabled or (last.x-first.x+1)*(last.y-first.y+1)>=cells.size()*3:
+		for actor in source:
+			if predicate.call(actor) and p.distance_to(actor.p)<=r:
+				count += 1
+				if count>=cap:
+					return count
+		return count
+	for y in range(first.y,last.y+1):
+		for x in range(first.x,last.x+1):
+			var key = Vector2i(x,y)
+			if not cells.has(key):
+				continue
+			for actor in cells[key]:
+				if predicate.call(actor) and p.distance_to(actor.p)<=r:
+					count += 1
+					if count>=cap:
+						return count
+	return count
+
 func radius(p: Vector2,r: float) -> Array:
 	var extent = Vector2(r,r)
 	return query(Rect2(p-extent,extent*2.0))

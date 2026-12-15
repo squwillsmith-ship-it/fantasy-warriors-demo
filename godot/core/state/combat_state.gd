@@ -1,0 +1,34 @@
+extends RefCounted
+# Authoritative combat storage. BattleWorld retains forwarding properties during migration.
+var heroes: Array = []
+var enemies: Array = []
+var shots: Array = []
+var traps: Array = []
+var hazards: Array = []
+var totems: Array = []
+var pending_hits: Array = []
+var elapsed = 0.0
+var next_uid = 1
+var necro_round_robin = 0
+var tower_hp = 0.0
+var tower_cycles = 0
+var boss_reward_pending = false
+var wave_plan: Array = []
+var enemy_zones: Array = []
+var spawned = 0
+var kills = 0
+var boss_spawned = false
+var boss_wait = 0.0
+var spawn_clock = 0.0
+var shot_clock = 0.0
+var earned = 0
+var aim = Vector2.RIGHT
+var faction_spawned = 0
+var faction_eligible = false
+var entity_registry = preload("res://core/entity_registry.gd").new()
+var effect_registry = preload("res://core/effect_registry.gd").new()
+var enemy_index = preload("res://scripts/combat_index.gd").new()
+var hero_index = preload("res://scripts/combat_index.gd").new()
+var hit_scheduler = preload("res://combat/hit_scheduler.gd").new()
+var enemy_index_active = false
+var hero_index_active = false

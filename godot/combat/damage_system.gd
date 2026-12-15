@@ -16,11 +16,14 @@ static func _damage(g, e: EnemyState, amount: float, hero_id: String, owner: int
 		return 0.0
 	if e.stage == 10 and not e.boss and not e.elite and not e.generated:
 		var count: int = 0
-		for a in (g.enemy_index.radius(e.p,1.7) if g.enemy_index_active else g.enemies):
-			if a != e and a.hp > 0 and a.stage == 10 and not a.boss and not a.elite and not a.generated and Vector2(a.p).distance_to(e.p) <= 1.7:
-				count += 1
-				if count >= 4:
-					break
+		if g.enemy_index_active:
+			count = g.enemy_index.count_radius(e.p,1.7,func(a): return a != e and a.hp > 0 and a.stage == 10 and not a.boss and not a.elite and not a.generated,4)
+		else:
+			for a in g.enemies:
+				if a != e and a.hp > 0 and a.stage == 10 and not a.boss and not a.elite and not a.generated and Vector2(a.p).distance_to(e.p) <= 1.7:
+					count += 1
+					if count >= 4:
+						break
 		amount *= 1.0-minf(0.4,0.1*count)
 	amount *= 1.0+g.design_rules.mark_value(g,e,"amp")
 	if e.bash_until>g.elapsed:
