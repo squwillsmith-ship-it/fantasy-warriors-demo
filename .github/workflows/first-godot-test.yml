@@ -1,0 +1,84 @@
+name: Fabled Company - Godot Test 001
+on:
+  push:
+    branches: [godot-first-test]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.3
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot-bin
+          sudo install /tmp/godot-bin/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
+      - name: Assemble and verify clean importable source
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/fabled-project /tmp/source-package
+          git archive HEAD godot | tar -x -C /tmp/fabled-project
+          mv /tmp/fabled-project/godot /tmp/source-package/Fabled-Company-Test-001
+          cd /tmp/source-package
+          zip -qr /tmp/Fabled-Company-Test-001-Godot-Project.zip Fabled-Company-Test-001
+          unzip -tq /tmp/Fabled-Company-Test-001-Godot-Project.zip
+          unzip -q /tmp/Fabled-Company-Test-001-Godot-Project.zip -d /tmp/clean-test
+          project=/tmp/clean-test/Fabled-Company-Test-001
+          godot --headless --path "$project" --editor --import 2>&1 | tee /tmp/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/import.log; then exit 1; fi
+          godot --headless --path "$project" --script res://tests/design_smoke.gd 2>&1 | tee /tmp/smoke.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/smoke.log; then exit 1; fi
+          godot --headless --path "$project" --quit-after 120 2>&1 | tee /tmp/launch.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/launch.log; then exit 1; fi
+          sha256sum /tmp/Fabled-Company-Test-001-Godot-Project.zip
+      - name: Publish importable Godot project
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fabled-Company-Test-001-Godot-Project
+          path: /tmp/Fabled-Company-Test-001-Godot-Project.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 90
+      - name: Install export templates
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o /tmp/templates.tpz
+          mkdir -p /tmp/templates "$HOME/.local/share/godot/export_templates/4.3.stable"
+          unzip -q /tmp/templates.tpz 'templates/windows_release_x86_64.exe' 'templates/linux_release.x86_64' -d /tmp/templates
+          cp /tmp/templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
+      - name: Export Windows and Linux test builds
+        run: |
+          set -euo pipefail
+          project=/tmp/clean-test/Fabled-Company-Test-001
+          mkdir -p /tmp/windows /tmp/linux
+          godot --headless --path "$project" --export-release "Windows Desktop" /tmp/windows/Fabled-Company.exe 2>&1 | tee /tmp/windows-export.log
+          godot --headless --path "$project" --export-release "Linux" /tmp/linux/Fabled-Company.x86_64 2>&1 | tee /tmp/linux-export.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/{windows,linux}-export.log; then exit 1; fi
+          test -s /tmp/windows/Fabled-Company.exe
+          test -s /tmp/windows/Fabled-Company.pck
+          test -s /tmp/linux/Fabled-Company.x86_64
+          test -s /tmp/linux/Fabled-Company.pck
+          chmod +x /tmp/linux/Fabled-Company.x86_64
+          (cd /tmp/linux && ./Fabled-Company.x86_64 --headless --quit-after 120) 2>&1 | tee /tmp/export-launch.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/export-launch.log; then exit 1; fi
+          cp "$project/FIRST_TEST.md" /tmp/windows/README.md
+          cp "$project/FIRST_TEST.md" /tmp/linux/README.md
+      - name: Publish Windows standalone test
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fabled-Company-Test-001-Windows-x64
+          path: /tmp/windows/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish Linux standalone test
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fabled-Company-Test-001-Linux-x64
+          path: /tmp/linux/
+          if-no-files-found: error
+          retention-days: 90
