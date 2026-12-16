@@ -1,19 +1,21 @@
 extends RefCounted
+const CombatState = preload("res://core/state/combat_state.gd")
 const ActorFields = preload("res://core/entities/actor_state.gd")
 # Scene-independent death system. The world owns authoritative state.
 
 static func _on_enemy_death(g, e):
+	var combat: CombatState = g.combat_state
 	g.design_rules.death(g,e)
 	if e.boss or bool(ActorFields.read_field(e,"generated",false)):
 		return
 	if int(ActorFields.read_field(e,"stage",0))==2 and not ActorFields.read_field(e,"elite",false):
-		g.enemy_zones.append({"p":e.p,"radius":1.0,"expires":g.elapsed+2.0,"dps":g._signature_scale()})
+		combat.enemy_zones.append({"p":e.p,"radius":1.0,"expires":combat.elapsed+2.0,"dps":g._signature_scale()})
 	if ActorFields.read_field(e,"last_kind","")=="spectral":
 		return
-	var necros = g.heroes.filter(func(h): return h.hp>0 and h.base.id=="necromancer" and h.summon=="")
+	var necros = combat.heroes.filter(func(h): return h.hp>0 and h.base.id=="necromancer" and h.summon=="")
 	if necros.is_empty():
 		return
-	var owner = necros[g.necro_round_robin%necros.size()]
+	var owner = necros[combat.necro_round_robin%necros.size()]
 	var number = 1
 	# Soul Harvest belongs to the living beam killer, not the round-robin recipient.
 	if g.design_rules.has(g,"necromancer",23) and ActorFields.read_field(e,"last_kind","")=="beam":
@@ -23,7 +25,7 @@ static func _on_enemy_death(g, e):
 				number = 2
 				break
 	if number==1:
-		g.necro_round_robin = (g.necro_round_robin+1)%necros.size()
+		combat.necro_round_robin = (combat.necro_round_robin+1)%necros.size()
 	var cap = int(g.progression.special(g,"necromancer").undeadCapacity)
 	for i in range(number):
 		g._spawn_summon(owner,"undead",e.p,cap)
@@ -33,25 +35,26 @@ static func _on_enemy_death(g, e):
 			g._spawn_summon(owner,"undead",e.p+Vector2.from_angle(i*TAU/12)*0.7,cap,true)
 
 static func _resolve_deaths(g):
+	var combat: CombatState = g.combat_state
 	# Transform before reward processing, even on a lethal hit.
-	for e in g.enemies.duplicate():
-		if e.boss and not ActorFields.read_field(e,"faction",false) and int(ActorFields.read_field(e,"stage",g.stage)) == 1 and e.hp <= float(e.max_hp)*0.5 and not g.boss_reward_pending:
-			g.boss_reward_pending = true
+	for e in combat.enemies.duplicate():
+		if e.boss and not ActorFields.read_field(e,"faction",false) and int(ActorFields.read_field(e,"stage",g.stage)) == 1 and e.hp <= float(e.max_hp)*0.5 and not combat.boss_reward_pending:
+			combat.boss_reward_pending = true
 			g._remove_enemy(e)
 			for i in range(4):
 				g._spawn_generated(e,g.balance.stages[0].basic,"king-split",Vector2.from_angle(TAU*i/4.0+0.4)*1.25)
 			break
-	for e in g.enemies.duplicate():
+	for e in combat.enemies.duplicate():
 		if e.hp > 0:
 			continue
 		if e.boss and not ActorFields.read_field(e,"faction",false) and int(ActorFields.read_field(e,"stage",g.stage)) == 10 and int(ActorFields.read_field(e,"phase",1)) < 3:
 			e.phase += 1
 			# No queued direct hits or target-specific control survive rebirth.
-			g.pending_hits = g.pending_hits.filter(func(hit): return hit.target.uid != e.uid)
-			g.hit_scheduler.invalidate()
+			combat.pending_hits = combat.pending_hits.filter(func(hit): return hit.target.uid != e.uid)
+			combat.hit_scheduler.invalidate()
 			for key in ["stun","bash_until","weak_until","weak_amount","priest_brand_until","beast_focus","ritual_until","ritual_at","vulnerable_until"]:
 				e.erase(key)
-			for h in g.heroes:
+			for h in combat.heroes:
 				if h.beam_target==e.uid:
 					g._beam(h,{},0.0)
 			var stats = g._scaled(g.campaign.boss_stats(g,10,int(e.phase)) if g._endless_active() else g.balance.stages[9].boss.phases[int(e.phase)-1])
@@ -66,7 +69,7 @@ static func _resolve_deaths(g):
 			e.last_kind = ""
 			e.bleeds = []
 			e.statuses = []
-			g.effect_registry.refresh(e)
+			combat.effect_registry.refresh(e)
 			e.direct_hits = {}
 			e.no_burn_burst = false
 			e.no_bleed_burst = false
@@ -92,7 +95,7 @@ static func _resolve_deaths(g):
 		if not ActorFields.read_field(e,"expired",false):
 			g._on_enemy_death(e)
 		if not ActorFields.read_field(e,"generated",false):
-			g.kills += 1
+			combat.kills += 1
 			if not e.boss:
 				g.scheduled_kills += 1
 			if not g.sandbox and (ActorFields.read_field(e,"mutated",false) or (e.boss and g._endless_active())):

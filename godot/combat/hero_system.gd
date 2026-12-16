@@ -1,4 +1,5 @@
 extends RefCounted
+const CombatState = preload("res://core/state/combat_state.gd")
 const Necromancer = preload("res://combat/heroes/necromancer.gd")
 const ActorFields = preload("res://core/entities/actor_state.gd")
 # Scene-independent hero system. The world owns authoritative state.
@@ -24,6 +25,7 @@ static func _beam(g,h,target,delta: float):
 	Necromancer.beam(g,h,target,delta)
 
 static func _basic_attack(g, h,target):
+	var combat: CombatState = g.combat_state
 	if target.hp <= 0:
 		return
 	h.basic_count = int(ActorFields.read_field(h,"basic_count",0))+1
@@ -55,29 +57,29 @@ static func _basic_attack(g, h,target):
 	var bonus = 0.0
 	if g._owns("R-G06") and h.summon=="":
 		var classes: Dictionary = {}
-		for a in g.heroes:
+		for a in combat.heroes:
 			if a.hp>0 and a.summon=="":
 				classes[a.base.id] = true
 		if classes.size()>=3:
 			bonus += 0.15
 	if target.boss or ActorFields.read_field(target,"elite",false):
 		bonus += g._sum("eliteBoss",id)+(0.25 if id=="hunter" else 0.0)
-	if h.invisible_until>g.elapsed:
+	if h.invisible_until>combat.elapsed:
 		bonus += g._sum("smokeDamage",id)
 	damage *= 1.0+bonus
-	if h.blessing_until>g.elapsed:
+	if h.blessing_until>combat.elapsed:
 		damage *= 1.0+float(g.progression.special(g,"priest").blessingDamageBonus)
 	g.design_rules.basic(g,h,target,damage)
 	var rate = float(h.base.speed)
-	if h.blessing_until>g.elapsed and g.design_rules.has(g,"priest",12):
+	if h.blessing_until>combat.elapsed and g.design_rules.has(g,"priest",12):
 		rate *= 1.25 if g.design_rules.has(g,"priest",18) else 1.15
-	if id=="druid" and h.bear_until>g.elapsed:
+	if id=="druid" and h.bear_until>combat.elapsed:
 		rate *= 0.8/0.65
-	if id=="barbarian" and h.frenzy_until>g.elapsed:
+	if id=="barbarian" and h.frenzy_until>combat.elapsed:
 		rate *= float(g.progression.special(g,"barbarian").frenzyAttackSpeedMultiplier)
 	if ActorFields.read_field(h,"werewolf",false) or ActorFields.read_field(h,"demon",false):
 		rate *= 1.5
-	if float(ActorFields.read_field(h,"enlightened_until",0))>g.elapsed:
+	if float(ActorFields.read_field(h,"enlightened_until",0))>combat.elapsed:
 		rate *= 2.0
 	h.cd = 1.0/maxf(0.01,rate)
 

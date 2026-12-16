@@ -1,13 +1,15 @@
 extends RefCounted
+const CombatState = preload("res://core/state/combat_state.gd")
 const ActorFields = preload("res://core/entities/actor_state.gd")
 const HeroState = preload("res://core/entities/hero_state.gd")
 const EnemyState = preload("res://core/entities/enemy_state.gd")
 # Scene-independent damage system. The world owns authoritative state.
 
 static func _damage(g, e: EnemyState, amount: float, hero_id: String, owner: int = -1, kind: String = "direct") -> float:
+	var combat: CombatState = g.combat_state
 	if e.hp <= 0 or amount <= 0:
 		return 0.0
-	if e.ethereal and e.vulnerable_until <= g.elapsed:
+	if e.ethereal and e.vulnerable_until <= combat.elapsed:
 		return 0.0
 	if e.first_shield:
 		e.first_shield = false
@@ -16,19 +18,19 @@ static func _damage(g, e: EnemyState, amount: float, hero_id: String, owner: int
 		return 0.0
 	if e.stage == 10 and not e.boss and not e.elite and not e.generated:
 		var count: int = 0
-		if g.enemy_index_active:
-			count = g.enemy_index.count_radius(e.p,1.7,func(a): return a != e and a.hp > 0 and a.stage == 10 and not a.boss and not a.elite and not a.generated,4)
+		if combat.enemy_index_active:
+			count = combat.enemy_index.count_radius(e.p,1.7,func(a): return a != e and a.hp > 0 and a.stage == 10 and not a.boss and not a.elite and not a.generated,4)
 		else:
-			for a in g.enemies:
+			for a in combat.enemies:
 				if a != e and a.hp > 0 and a.stage == 10 and not a.boss and not a.elite and not a.generated and Vector2(a.p).distance_to(e.p) <= 1.7:
 					count += 1
 					if count >= 4:
 						break
 		amount *= 1.0-minf(0.4,0.1*count)
 	amount *= 1.0+g.design_rules.mark_value(g,e,"amp")
-	if e.bash_until>g.elapsed:
+	if e.bash_until>combat.elapsed:
 		amount *= 1.25
-	if hero_id != "" and hero_id != "priest" and e.priest_brand_until>g.elapsed:
+	if hero_id != "" and hero_id != "priest" and e.priest_brand_until>combat.elapsed:
 		amount *= 1.25 if g.design_rules.has(g,"priest",19) else 1.15
 	var actual = minf(float(e.hp),amount)
 	e.hp -= amount
@@ -39,7 +41,7 @@ static func _damage(g, e: EnemyState, amount: float, hero_id: String, owner: int
 	e.last_kind = "spectral" if spectral else kind
 	if hero_id != "" and kind == "direct":
 		var hits: Dictionary = e.direct_hits
-		hits[owner if owner >= 0 else hero_id] = g.elapsed
+		hits[owner if owner >= 0 else hero_id] = combat.elapsed
 		e.direct_hits = hits
 	if not g.simulation_mode and g.visual_events_enabled and kind not in ["burn","poison","bleed","beam","status"]:
 		g.visual_event.emit("impact",e.p,{"hero":hero_id,"amount":actual})
@@ -58,12 +60,13 @@ static func _heal(g, h: HeroState, amount: float) -> float:
 	return actual
 
 static func _hit_hero(g, h: HeroState, amount: float, linked: bool = false, source = {}):
-	if h.hp <= 0 or amount <= 0 or h.rescue_until > g.elapsed:
+	var combat: CombatState = g.combat_state
+	if h.hp <= 0 or amount <= 0 or h.rescue_until > combat.elapsed:
 		return
 	amount = g.design_rules.incoming(g,h,amount,source)
-	if h.aegis_guard_until>g.elapsed:
+	if h.aegis_guard_until>combat.elapsed:
 		amount *= 0.75
-	if float(h.shield_until)<=g.elapsed:
+	if float(h.shield_until)<=combat.elapsed:
 		h.shield = 0.0
 		h.aegis_owner = -1
 		h.bash_shield = false
@@ -90,6 +93,7 @@ static func _hit_hero(g, h: HeroState, amount: float, linked: bool = false, sour
 		g.boss_rules.share(g,h,maxf(0.0,before-float(h.hp)))
 
 static func _tower_hit(g, amount: float):
+	var combat: CombatState = g.combat_state
 	amount = g.black_market.absorb(amount)
-	g.tower_hp = maxf(0.0,g.tower_hp-maxf(0.0,amount))
+	combat.tower_hp = maxf(0.0,combat.tower_hp-maxf(0.0,amount))
 

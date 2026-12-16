@@ -11,7 +11,8 @@ var visual_events_enabled: bool = false
 var profile_state = preload("res://core/state/profile_state.gd").new()
 var campaign_state = preload("res://core/state/campaign_state.gd").new()
 var merchant_state = preload("res://core/state/merchant_state.gd").new()
-var combat_state = preload("res://core/state/combat_state.gd").new()
+const CombatState = preload("res://core/state/combat_state.gd")
+var combat_state: CombatState = CombatState.new()
 
 const FIELD = Rect2(24, 108, 780, 520)
 const SCALE = 26.0
@@ -678,8 +679,8 @@ func _basic_attack(h,target):
 	HeroSystem._basic_attack(self,h,target)
 
 func _schedule_hit(at: float,target,damage: float,hero_id: String,owner: int) -> void:
-	pending_hits.append(preload("res://core/entities/delayed_hit.gd").new(at,target,damage,hero_id,owner))
-	hit_scheduler.invalidate()
+	combat_state.pending_hits.append(preload("res://core/entities/delayed_hit.gd").new(at,target,damage,hero_id,owner))
+	combat_state.hit_scheduler.invalidate()
 
 func _step_effects(delta: float):
 	StatusSystem._step_effects(self,delta)
@@ -692,72 +693,72 @@ func _resolve_deaths():
 
 func _hero_by_uid(uid: int):
 	if in_combat_tick:
-		return entity_registry.hero(uid)
-	for h in heroes:
+		return combat_state.entity_registry.hero(uid)
+	for h in combat_state.heroes:
 		if h.uid == uid:
 			return h
 	return {}
 
 func _enemy_by_uid(uid: int):
 	if in_combat_tick:
-		return entity_registry.enemy(uid)
-	for e in enemies:
+		return combat_state.entity_registry.enemy(uid)
+	for e in combat_state.enemies:
 		if e.uid == uid:
 			return e
 	return {}
 
 func _allocate_uid() -> int:
-	var uid: int = next_uid
-	next_uid += 1
+	var uid: int = combat_state.next_uid
+	combat_state.next_uid += 1
 	return uid
 
 func _add_hero(actor) -> void:
-	heroes.append(actor)
-	entity_registry.add_hero(actor)
+	combat_state.heroes.append(actor)
+	combat_state.entity_registry.add_hero(actor)
 
 func _add_enemy(actor) -> void:
-	enemies.append(actor)
-	entity_registry.add_enemy(actor)
-	effect_registry.refresh(actor)
+	combat_state.enemies.append(actor)
+	combat_state.entity_registry.add_enemy(actor)
+	combat_state.effect_registry.refresh(actor)
 
 func _remove_enemy(e):
-	entity_registry.remove_enemy(e.uid)
-	effect_registry.remove(e.uid)
-	enemies.erase(e)
+	combat_state.entity_registry.remove_enemy(e.uid)
+	combat_state.effect_registry.remove(e.uid)
+	combat_state.enemies.erase(e)
 
 func _prune_summons() -> void:
 	# Stable compaction: retain array identity and original update order.
 	var write: int = 0
-	for h in heroes:
+	for h in combat_state.heroes:
 		if h.summon != "" and h.hp <= 0:
-			entity_registry.remove_hero(h.uid)
+			combat_state.entity_registry.remove_hero(h.uid)
 		else:
-			heroes[write] = h
+			combat_state.heroes[write] = h
 			write += 1
-	heroes.resize(write)
+	combat_state.heroes.resize(write)
 
 func _reset_entities() -> void:
-	heroes.clear()
-	enemies.clear()
-	entity_registry.clear()
-	effect_registry.clear()
-	next_uid = 1
+	combat_state.heroes.clear()
+	combat_state.enemies.clear()
+	combat_state.entity_registry.clear()
+	combat_state.effect_registry.clear()
+	combat_state.next_uid = 1
 
 func _move_hero(actor,position: Vector2) -> void:
 	actor.p = position
-	if hero_index_active:
-		hero_index.moved(actor)
+	if combat_state.hero_index_active:
+		combat_state.hero_index.moved(actor)
 
 func _move_enemy(actor,position: Vector2) -> void:
 	actor.p = position
-	if enemy_index_active:
-		enemy_index.moved(actor)
+	if combat_state.enemy_index_active:
+		combat_state.enemy_index.moved(actor)
 
 func _status_targets() -> Array:
-	return effect_registry.active_statuses() if in_combat_tick else enemies
+	return combat_state.effect_registry.active_statuses() if in_combat_tick else combat_state.enemies
 
 func _bleed_targets() -> Array:
-	return effect_registry.active_bleeds() if in_combat_tick else enemies
+	return combat_state.effect_registry.active_bleeds() if in_combat_tick else combat_state.enemies
 
 func _physics_process(delta: float):
 	if not verification_mode:
@@ -767,14 +768,14 @@ func _physics_process(delta: float):
 	progression.begin_tick(self)
 	# Reconcile developer/verification fixtures that intentionally edit arrays.
 	if verification_mode and reconcile_test_arrays:
-		entity_registry.reconcile(heroes,enemies)
-		effect_registry.reconcile(enemies)
+		combat_state.entity_registry.reconcile(combat_state.heroes,combat_state.enemies)
+		combat_state.effect_registry.reconcile(combat_state.enemies)
 	in_combat_tick = true
 	_simulate_tick(delta)
 	in_combat_tick = false
 	progression.end_tick()
-	enemy_index_active = false
-	hero_index_active = false
+	combat_state.enemy_index_active = false
+	combat_state.hero_index_active = false
 	if save_dirty:
 		_flush_progress(true)
 	if not simulation_mode:
