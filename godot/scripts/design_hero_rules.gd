@@ -250,7 +250,8 @@ func tick(g,delta: float):
 			young.expires = INF
 			young.next_breath = combat.elapsed+10.0
 			g._add_hero(young)
-	eggs = eggs.filter(func(e): return e.hatch>combat.elapsed)
+	if not eggs.is_empty():
+		eggs = eggs.filter(func(e): return e.hatch>combat.elapsed)
 	for h in combat.heroes:
 		if h.hp>0 and h.summon=="young_dragon" and h.next_breath<=combat.elapsed:
 			var target = g._nearest(h.p,combat.enemies,2.5)
@@ -274,7 +275,8 @@ func tick(g,delta: float):
 			if not h.is_empty():
 				for e in g._nearby(c.p,1.5):
 					poison(g,h,e)
-	clouds = clouds.filter(func(c): return c.expires>combat.elapsed)
+	if not clouds.is_empty():
+		clouds = clouds.filter(func(c): return c.expires>combat.elapsed)
 	for t in combat.totems:
 		if t.hp>0 and t.expires>combat.elapsed and t.get("giant",false) and t.pulse<=combat.elapsed:
 			t.pulse += 2.0
@@ -293,12 +295,14 @@ func tick(g,delta: float):
 
 func sanctuary(g,delta: float):
 	var combat: CombatState = g.combat_state
-	var spec: Dictionary = g.progression.special(g,"nun")
+	var spec: Dictionary = {}
 	var heals: Dictionary = {}
 	var damage: Dictionary = {}
 	for h in combat.heroes:
 		if h.hp<=0 or h.sanctuary_until<=combat.elapsed-delta:
 			continue
+		if spec.is_empty():
+			spec = g.progression.special(g,"nun")
 		var active = minf(delta,maxf(0.0,float(h.sanctuary_until)-(combat.elapsed-delta)))
 		h.sanctuary_tick += active
 		var ticks = int(floor((float(h.sanctuary_tick)+0.000001)/float(spec.sanctuaryTickIntervalSeconds)))
@@ -313,9 +317,10 @@ func sanctuary(g,delta: float):
 				var key = ActorFields.read_field(e,"uid",e.p)
 				if not damage.has(key) or amount>float(damage[key].amount):
 					damage[key] = {"target":e,"amount":amount,"owner":h.uid}
-	for a in combat.heroes:
-		if heals.has(a.uid):
-			g._heal(a,float(heals[a.uid]))
+	if not heals.is_empty():
+		for a in combat.heroes:
+			if heals.has(a.uid):
+				g._heal(a,float(heals[a.uid]))
 	for hit in damage.values():
 		g._damage(hit.target,float(hit.amount),"nun",int(hit.owner),"derived")
 

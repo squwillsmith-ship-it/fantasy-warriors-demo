@@ -13,6 +13,8 @@ No changes to balance data, gameplay catalogue, save format or project identifie
 - 1.23.6: direct typed combat-state references in hot systems and typed targeting scans.
 - 1.23.7: remove idle zone scans, avoid death snapshots when no deaths occur, direct state references in shared rules and avoid redundant compaction writes.
 
+- 1.23.8: streamline externally edited fixture reconciliation, avoid empty effect allocation and lazy-load sanctuary modifiers.
+
 ## Acceptance
 Compare the same five deterministic combat traces against v1.22; scripted campaign equivalence; Godot import/start, gameplay/engine/save regressions, rendered visual review, crowd stress logs. Record results only after CI reports them.
 The state facade is transitional: storage is separated, not all service APIs. Continuous damage retains original per-tick timing. Spatial indexes still synchronize at phase boundaries, but movement is routed centrally. Actor-attached effects remain in the actor renderer for ordering; foreground effects and overlays are separate. Moving overlays above sprites changes visual compositing intentionally, not gameplay. Real GPU/device FPS, exhaustive hero interactions and prolonged organic campaigns are not certified. Stress fixture is synthetic and uses invulnerable targets to sustain load.

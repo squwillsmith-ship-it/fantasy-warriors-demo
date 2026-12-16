@@ -54,7 +54,9 @@ static func _step_effects(g, delta: float):
 		g._damage(record.target,float(record.amount),record.zone.hero,int(record.zone.get("owner",-1)),"status")
 		if record.target.hp <= 0 and record.zone.get("no_doom",false):
 			record.target.no_doom_proc = true
-	combat.hazards = combat.hazards.filter(func(z): return float(z.left) > 0.000001)
-	combat.traps = combat.traps.filter(func(t): return float(t.until) > combat.elapsed)
+	if not combat.hazards.is_empty():
+		combat.hazards = combat.hazards.filter(func(z): return float(z.left) > 0.000001)
+	if not combat.traps.is_empty():
+		combat.traps = combat.traps.filter(func(t): return float(t.until) > combat.elapsed)
 	g.design_rules.tick(g,delta)
 

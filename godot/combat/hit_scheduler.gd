@@ -4,6 +4,7 @@ extends RefCounted
 # Continuous damage and existing combat phase ordering are unchanged.
 var next_at: float = INF
 var known_size: int = -1
+var empty_due: Array = []
 
 func invalidate() -> void:
 	known_size = -1
@@ -22,9 +23,9 @@ func should_process(events: Array, now: float) -> bool:
 # Drain due events in reverse insertion order, exactly as the original loop.
 # Compact the remaining queue in place instead of repeatedly shifting it.
 func take_due(events: Array, now: float) -> Array:
-	var due: Array = []
 	if not should_process(events,now):
-		return due
+		return empty_due
+	var due: Array = []
 	var write: int = 0
 	for event in events:
 		if float(event.at) <= now:

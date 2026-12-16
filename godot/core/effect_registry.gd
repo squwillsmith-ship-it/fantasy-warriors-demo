@@ -1,4 +1,5 @@
 extends RefCounted
+const EnemyState = preload("res://core/entities/enemy_state.gd")
 # Ordered subsets of enemies carrying continuous effects.
 # Entity UIDs are allocated in append order; fixture reconciliation records
 # explicit array order so deterministic tests can reorder actors safely.
@@ -19,7 +20,7 @@ func clear() -> void:
 	cached_status = []
 	cached_bleed = []
 
-func refresh(actor) -> void:
+func refresh(actor: EnemyState) -> void:
 	if actor.statuses.is_empty():
 		if status_targets.erase(actor.uid):
 			status_dirty = true
@@ -42,10 +43,15 @@ func remove(uid: int) -> void:
 
 func reconcile(enemies: Array) -> void:
 	clear()
+	# Rebuild from externally edited fixtures. Avoid dispatching refresh/erase
+	# twice per actor when starting from empty sets.
 	for i in range(enemies.size()):
-		var actor = enemies[i]
+		var actor: EnemyState = enemies[i]
 		fixture_order[actor.uid] = i
-		refresh(actor)
+		if not actor.statuses.is_empty():
+			status_targets[actor.uid] = actor
+		if not actor.bleeds.is_empty():
+			bleed_targets[actor.uid] = actor
 
 func ordered(targets: Dictionary) -> Array:
 	var result = targets.values()
