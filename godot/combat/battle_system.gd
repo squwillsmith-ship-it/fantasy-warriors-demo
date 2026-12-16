@@ -14,8 +14,10 @@ static func _simulate_tick(g, delta: float):
 		for h in combat.heroes:
 			if h.hp > 0 and Vector2(h.p).distance_to(zone.p) <= float(zone.radius):
 				g._hit_hero(h,float(zone.dps)*active)
-	combat.enemy_zones = combat.enemy_zones.filter(func(z): return float(z.expires) > combat.elapsed)
-	combat.totems = combat.totems.filter(func(t): return t.hp > 0 and float(t.expires) > combat.elapsed)
+	if not combat.enemy_zones.is_empty():
+		combat.enemy_zones = combat.enemy_zones.filter(func(z): return float(z.expires) > combat.elapsed)
+	if not combat.totems.is_empty():
+		combat.totems = combat.totems.filter(func(t): return t.hp > 0 and float(t.expires) > combat.elapsed)
 	for h in combat.heroes:
 		if h.summon != "" and float(h.expires) <= combat.elapsed:
 			h.hp = 0.0

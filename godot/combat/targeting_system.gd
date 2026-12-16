@@ -54,6 +54,8 @@ static func _enemy_moved(g, e):
 
 static func _totem_target(g, origin: Vector2) -> Dictionary:
 	var combat: CombatState = g.combat_state
+	if combat.totems.is_empty():
+		return {}
 	var best = {}
 	var distance = INF
 	for t in combat.totems:

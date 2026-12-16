@@ -733,9 +733,11 @@ func _prune_summons() -> void:
 		if h.summon != "" and h.hp <= 0:
 			combat_state.entity_registry.remove_hero(h.uid)
 		else:
-			combat_state.heroes[write] = h
+			if combat_state.heroes[write] != h:
+				combat_state.heroes[write] = h
 			write += 1
-	combat_state.heroes.resize(write)
+	if write != combat_state.heroes.size():
+		combat_state.heroes.resize(write)
 
 func _reset_entities() -> void:
 	combat_state.heroes.clear()

@@ -1,6 +1,7 @@
 extends RefCounted
 const CombatState = preload("res://core/state/combat_state.gd")
 const ActorFields = preload("res://core/entities/actor_state.gd")
+const EnemyState = preload("res://core/entities/enemy_state.gd")
 # Scene-independent death system. The world owns authoritative state.
 
 static func _on_enemy_death(g, e):
@@ -36,14 +37,24 @@ static func _on_enemy_death(g, e):
 
 static func _resolve_deaths(g):
 	var combat: CombatState = g.combat_state
-	# Transform before reward processing, even on a lethal hit.
-	for e in combat.enemies.duplicate():
-		if e.boss and not ActorFields.read_field(e,"faction",false) and int(ActorFields.read_field(e,"stage",g.stage)) == 1 and e.hp <= float(e.max_hp)*0.5 and not combat.boss_reward_pending:
-			combat.boss_reward_pending = true
-			g._remove_enemy(e)
-			for i in range(4):
-				g._spawn_generated(e,g.balance.stages[0].basic,"king-split",Vector2.from_angle(TAU*i/4.0+0.4)*1.25)
+	# Find a split candidate and whether any death requires a mutable snapshot.
+	var has_dead: bool = false
+	var split = null
+	for candidate in combat.enemies:
+		var e: EnemyState = candidate
+		if e.hp <= 0.0:
+			has_dead = true
+		if e.boss and not e.faction and e.stage == 1 and e.hp <= e.max_hp*0.5 and not combat.boss_reward_pending:
+			split = e
 			break
+	if split != null:
+		var e: EnemyState = split
+		combat.boss_reward_pending = true
+		g._remove_enemy(e)
+		for i in range(4):
+			g._spawn_generated(e,g.balance.stages[0].basic,"king-split",Vector2.from_angle(TAU*i/4.0+0.4)*1.25)
+	elif not has_dead:
+		return
 	for e in combat.enemies.duplicate():
 		if e.hp > 0:
 			continue
