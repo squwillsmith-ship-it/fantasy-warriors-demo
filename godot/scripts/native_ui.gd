@@ -140,6 +140,7 @@ func build(game):
 	set_icon(g.prestige_button,"prestige")
 	set_icon(g.skin_button,"box")
 	for key in g.spell_buttons:
+		g.spell_buttons[key].clip_text = true
 		set_icon(g.spell_buttons[key],key)
 	var header = root.get_node("Header")
 	title_label = label(header,"FABLED COMPANY",23,GOLD)
@@ -700,8 +701,10 @@ func refresh():
 	var rail = sc.get_node("Rail")
 	side.position = Vector2(910,80) if in_combat else Vector2(818,108)
 	side.size = Vector2(230,668) if in_combat else Vector2(316,640)
+	rail.custom_minimum_size.x = side.size.x-38
+	rail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	sc.size = side.size-Vector2(20,20)
-	rail.custom_minimum_size.x = sc.size.x-18
 	g.status.position = Vector2(12,48) if in_combat else Vector2(24,59)
 	g.status.size = Vector2(1128,29) if in_combat else Vector2(1104,36)
 	g.message.position = Vector2(12,721) if in_combat else Vector2(24,653)
@@ -845,6 +848,7 @@ func refresh_portraits():
 			row.add_child(details)
 			var name = button(details,str(h.base.name),select_inspection.bind(h.uid))
 			name.custom_minimum_size.y = 25
+			name.clip_text = true
 			name.add_theme_font_size_override("font_size",13)
 			var health = ProgressBar.new()
 			health.custom_minimum_size.y = 7
