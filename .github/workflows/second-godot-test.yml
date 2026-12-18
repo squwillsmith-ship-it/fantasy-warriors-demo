@@ -51,7 +51,7 @@ jobs:
           set -euo pipefail
           project=/tmp/clean-test/Fabled-Company-Test-002
           mkdir -p /tmp/clean-test/visual-review
-          xvfb-run -a godot --path "$project" --rendering-method gl_compatibility --script res://tests/rendered_visual_review.gd 2>&1 | tee /tmp/rendered.log
+          xvfb-run -a godot --audio-driver Dummy --path "$project" --rendering-method gl_compatibility --script res://tests/rendered_visual_review.gd 2>&1 | tee /tmp/rendered.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR:' /tmp/rendered.log; then exit 1; fi
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
