@@ -168,7 +168,8 @@ static func separate(g,heroes: Array,enemies: Array,now: float) -> void:
 	var half: Vector2 = g.FIELD.size/g.SCALE/2.0
 	var space: float = float(g.balance.combat.personalSpace)
 	for group in [heroes,enemies]:
-		for a: Actor in group:
+		for item in group:
+			var a: Actor = item
 			if a.hp<=0:
 				continue
 			units.append(a)
@@ -176,7 +177,8 @@ static func separate(g,heroes: Array,enemies: Array,now: float) -> void:
 			if not grid.has(k):
 				grid[k] = []
 			grid[k].append(a)
-	for a: Actor in units:
+	for item in units:
+		var a: Actor = item
 		var cell = Vector2i(floori(a.p.x/CELL),floori(a.p.y/CELL))
 		var movable = can_push(a,now)
 		for y in range(-1,2):
@@ -184,7 +186,8 @@ static func separate(g,heroes: Array,enemies: Array,now: float) -> void:
 				var bucket = grid.get(cell+Vector2i(x,y))
 				if bucket==null:
 					continue
-				for b: Actor in bucket:
+				for candidate in bucket:
+					var b: Actor = candidate
 					if b.uid<=a.uid:
 						continue
 					var d = b.p-a.p
