@@ -5,6 +5,13 @@ offset_right = 1152.0
 offset_bottom = 768.0
 mouse_filter = 2
 
+[node name="Backdrop" type="ColorRect" parent="."]
+offset_right = 1152.0
+offset_bottom = 768.0
+mouse_filter = 2
+color = Color(0.063,0.078,0.11,1)
+show_behind_parent = true
+
 [node name="Header" type="HBoxContainer" parent="."]
 offset_left = 24.0
 offset_top = 12.0

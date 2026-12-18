@@ -1,4 +1,5 @@
 extends RefCounted
+const Movement = preload("res://combat/arcade_movement.gd")
 # Scene-independent campaign session. The world owns authoritative state.
 
 static func _prepare(g, persist: bool = true):
@@ -84,8 +85,9 @@ static func _start_or_continue(g):
 			g.discovered_heroes.append(id)
 		var base: Dictionary = g.progression.base(g,g.heroes_by_id[id])
 		base = g.black_market.apply_hero(g,base)
-		var angle = TAU * float(i) / float(deployed.size())
-		g._add_hero(g._new_actor(base,Vector2.from_angle(angle)*g.rng.randf_range(1.8,7.2)))
+		var actor = g._new_actor(base,Movement.deploy_position(g,id))
+		actor.cd = g.rng.randf_range(0.0,0.45)
+		g._add_hero(actor)
 	g.design_rules.start_eggs(g)
 	var protected = false if g._endless_active() else (g.test_protected if g.sandbox else not g.stage in g.attempted_stages)
 	g.wave_plan = g._plan_wave(g.stage,g._wave_slots(),g._effective_prestige(),protected)

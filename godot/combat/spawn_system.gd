@@ -1,4 +1,5 @@
 extends RefCounted
+const Movement = preload("res://combat/arcade_movement.gd")
 const HeroState = preload("res://core/entities/hero_state.gd")
 const EnemyState = preload("res://core/entities/enemy_state.gd")
 const ActorFields = preload("res://core/entities/actor_state.gd")
@@ -112,7 +113,7 @@ static func _spawn(g, boss: bool, kind: String = "basic") -> RefCounted:
 	elif boss and g.stage == 10:
 		raw = raw.phases[0]
 	var stats = g._scaled(raw,kind == "mutated")
-	var half = g.FIELD.size / g.SCALE / 2.0 - Vector2.ONE
+	var half = g.FIELD.size / g.SCALE / 2.0 - Vector2(0.85,0.85)
 	var p = Vector2.ZERO
 	if g.rng.randf() < 0.55:
 		p = Vector2(half.x * (-1 if g.rng.randf() < 0.5 else 1), g.rng.randf_range(-half.y, half.y))
@@ -147,12 +148,14 @@ static func _make_enemy(g, stats: Dictionary,p: Vector2,boss: bool,kind: String)
 	var generated = not kind in ["basic","elite","mutated","boss"]
 	var delay = [10.0,6.0,INF,12.0,9.0,11.0,INF,INF,9.0,10.0][g.stage-1] if elite else (10.0 if g.stage == 9 else INF)
 	var e = EnemyState.new(stats,p,boss,kind,g._allocate_uid(),g.stage,g.elapsed,delay,elite,generated)
+	e.cd = g.rng.randf_range(0.0,0.5)
 	g._add_enemy(e)
 	return e
 
 static func _spawn_generated(g, owner,raw: Dictionary,kind: String,offset: Vector2) -> RefCounted:
 	var half = g.FIELD.size/g.SCALE/2.0-Vector2.ONE
-	var e = g._make_enemy(g._scaled(raw),(Vector2(owner.p)+offset).clamp(-half,half),false,kind)
+	var p = Movement.safe_goal((Vector2(owner.p)+offset).clamp(-half,half),1.36)
+	var e = g._make_enemy(g._scaled(raw),p,false,kind)
 	e.owner = owner.uid
 	e.stage = owner.stage
 	return e

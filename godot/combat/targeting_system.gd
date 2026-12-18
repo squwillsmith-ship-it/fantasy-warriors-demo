@@ -78,17 +78,25 @@ static func _hero_target(g, h):
 		if not target.is_empty() and target.hp > 0:
 			return target
 	var best = {}
-	var distance = float(g.balance.combat.acquisitionRange)
+	var distance: float = g.FIELD.size.length()/g.SCALE/2.0
+	var limit: float = distance
+	var lure: Variant = {}
+	var lure_distance: float = 3.0
 	var now: float = combat.elapsed
 	var origin: Vector2 = h.p
-	for candidate in (combat.enemy_index.radius_reuse(origin,distance) if combat.enemy_index_active else combat.enemies):
+	for candidate in (combat.enemy_index.radius_reuse(origin,limit) if combat.enemy_index_active else combat.enemies):
 		var e: EnemyState = candidate
 		if e.hp <= 0 or (e.ethereal and e.vulnerable_until <= now):
 			continue
 		var d = origin.distance_to(e.p)
+		if d<=limit and (e.kind=="decoy" or (e.stage==8 and e.elite)) and d<=lure_distance:
+			lure = e
+			lure_distance = d
 		if d < distance:
 			best = e
 			distance = d
+	if not lure.is_empty():
+		best = lure
 	h.target_uid = int(ActorFields.read_field(best,"uid",-1))
 	return best
 
@@ -96,13 +104,16 @@ static func _summon_target(g, h):
 	var combat: CombatState = g.combat_state
 	var best = {}
 	var score = INF
+	var committed = g._enemy_by_uid(h.target_uid)
+	if not committed.is_empty() and committed.hp>0:
+		return committed
 	var limit = g.FIELD.size.length()/g.SCALE/2.0
 	var now: float = combat.elapsed
 	var origin: Vector2 = h.p
 	var hound: bool = h.summon == "hound"
 	for candidate in (combat.enemy_index.radius_reuse(origin,limit) if combat.enemy_index_active else combat.enemies):
 		var e: EnemyState = candidate
-		if e.hp <= 0:
+		if e.hp <= 0 or (e.ethereal and e.vulnerable_until<=now):
 			continue
 		var distance = origin.distance_to(e.p)
 		var rank = distance
@@ -111,6 +122,7 @@ static func _summon_target(g, h):
 		if distance <= limit and rank < score:
 			score = rank
 			best = e
+	h.target_uid = int(ActorFields.read_field(best,"uid",-1))
 	return best
 
 static func _slow_at(g, p: Vector2) -> float:

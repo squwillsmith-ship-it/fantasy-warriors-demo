@@ -96,4 +96,6 @@ static func _tower_hit(g, amount: float):
 	var combat: CombatState = g.combat_state
 	amount = g.black_market.absorb(amount)
 	combat.tower_hp = maxf(0.0,combat.tower_hp-maxf(0.0,amount))
+	if amount>0.0 and not g.simulation_mode and g.visual_events_enabled:
+		g.visual_event.emit("impact",Vector2.ZERO,{"amount":amount,"hero":"tower"})
 

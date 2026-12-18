@@ -1,5 +1,12 @@
 extends "res://core/entities/actor_state.gd"
 var base: Dictionary
+var windup: float = 0.0
+var windup_target: int = -1
+var patrol_active: bool = false
+var patrol_has_goal: bool = false
+var patrol_center: Vector2
+var patrol_goal: Vector2
+var patrol_phase: float = 0.0
 var charge: float = 0.0
 var combo: int = 0
 var shield: float = 0.0
@@ -59,6 +66,7 @@ const HERO_FIELDS = ["base","charge","combo","shield","shield_until","frenzy_unt
 
 func _init(definition: Dictionary,position: Vector2,identity: int):
 	base = definition
+	radius = 0.45 if str(base.id) in ["dragonkin","paladin","barbarian"] else 0.35
 	p = position
 	uid = identity
 	hp = float(base.hp)

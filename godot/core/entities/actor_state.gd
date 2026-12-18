@@ -6,7 +6,9 @@ var uid: int
 var p: Vector2
 var hp: float
 var cd: float
-const FIELDS = ["uid","p","hp","cd"]
+var radius: float = 0.35
+var velocity: Vector2 = Vector2.ZERO
+const FIELDS = ["uid","p","hp","cd","radius","velocity"]
 
 func has_core(key: String) -> bool:
 	return key in FIELDS

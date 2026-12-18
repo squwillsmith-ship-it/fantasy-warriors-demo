@@ -20,6 +20,28 @@ const SPECIAL = {"hound":33,"undead":34,"young_dragon":35,"bear":36,"werewolf":3
 const VARIANTS = {"alpha_hound":10,"death_knight":11,"wolf_form":12,"demon_form":13,"dragon_form":14,"primal_hound":15}
 const CELL = Vector2i(40,48)
 var textures: Dictionary = {}
+var browser_textures: Dictionary = {}
+var browser_art: bool = true
+const STAGE_TINTS = ["#00000000","#421c5d38","#866f2933","#56352955","#7b203d55","#8b321b65","#323c5655","#53365566","#1d215c77","#19132d88"]
+
+func load_browser_art():
+	browser_textures.clear()
+	var source = JSON.parse_string(FileAccess.get_file_as_string("res://data/interim_art.json"))
+	if source is Dictionary:
+		for key in source:
+			var buffer = Marshalls.base64_to_raw(str(source[key]).get_slice(",",1))
+			var img = Image.new()
+			if img.load_webp_from_buffer(buffer)==OK:
+				browser_textures[key] = ImageTexture.create_from_image(img)
+
+func menu_texture(key: String) -> Texture2D:
+	return browser_textures.get(key,textures.get(key)) if browser_art else textures.get(key)
+
+func inspection_texture(id: String) -> Texture2D:
+	return browser_textures.get("portrait_"+id,portrait(id)) if browser_art else portrait(id)
+
+func deal_texture() -> Texture2D:
+	return browser_textures.get("pack",icon("box")) if browser_art else icon("box")
 var hero_frames: Array = []
 var creature_frames: Array = []
 var terrain_frames: Array = []
@@ -37,7 +59,8 @@ func _cell(atlas: Texture2D, x: int, y: int, size: Vector2i) -> AtlasTexture:
 	return texture
 
 func load_art():
-	# All active artwork now loads as editable imported textures; legacy JSON is retained in source only.
+	# Restore the original browser assets alongside the newer editable sprite atlases.
+	load_browser_art()
 	textures.clear()
 	textures["title"] = _cell(MENU_ATLAS,0,0,Vector2i(390,260))
 	var map = AtlasTexture.new()
@@ -145,10 +168,22 @@ func portrait(id: String) -> Texture2D:
 
 func draw_actor(g,id: String,p: Vector2,scale: float=1.0,tint: Color=Color.WHITE,frame: int=0,rarity: int=0,facing: int=1):
 	var texture = sprite(id,frame,rarity)
+	if browser_art and browser_textures.has(id):
+		texture = browser_textures[id]
+		if rarity>0:
+			tint = tint.lerp(Color("#c5a0fa") if rarity==1 else Color("#f4d478"),0.23)
+		var size = Vector2(18.0,24.0)*(g.SCALE/25.0)*scale
+		var bob = 1.0 if frame in [2,4,5] else 0.0
+		var rect = Rect2(p-size/2.0-Vector2(0,bob),size)
+		if facing<0:
+			rect.position.x += size.x
+			rect.size.x = -size.x
+		g.draw_texture_rect(texture,rect,false,tint)
+		return
 	if texture == null:
 		return
-	var size = Vector2(40,48)*scale
-	var rect = Rect2(p-Vector2(size.x/2,size.y*0.88),size)
+	var size = Vector2(25,30)*scale*(g.SCALE/26.0)
+	var rect = Rect2(p-Vector2(size.x/2,size.y*0.66),size)
 	if facing < 0:
 		rect.position.x += size.x
 		rect.size.x = -size.x
@@ -156,7 +191,10 @@ func draw_actor(g,id: String,p: Vector2,scale: float=1.0,tint: Color=Color.WHITE
 
 func draw_terrain(g):
 	var field = g.FIELD
-	if not terrain_frames.is_empty():
+	if browser_art and browser_textures.has("field"):
+		g.draw_texture_rect(browser_textures["field"],field,false)
+		g.draw_rect(field,Color(STAGE_TINTS[clampi(g.stage-1,0,9)]))
+	elif not terrain_frames.is_empty():
 		g.draw_texture_rect(terrain_frames[clampi(g.stage-1,0,9)],field,false)
 	else:
 		g.draw_rect(field,Color("#263b34"))
@@ -164,10 +202,15 @@ func draw_terrain(g):
 
 func draw_tower(g):
 	var field = g.FIELD
-	if not tower_frames.is_empty():
+	if browser_art and browser_textures.has("tower"):
+		var size = Vector2(1.8,2.1)*g.SCALE
+		g.draw_texture_rect(browser_textures["tower"],Rect2(field.get_center()-size/2.0,size),false)
+		if g.world.tower_hp<35.0:
+			g.draw_arc(field.get_center(),26.0,0,TAU,32,Color("#ff716c99"),2.0)
+	elif not tower_frames.is_empty():
 		var ratio: float = clampf(float(g.world.tower_hp)/maxf(1.0,float(g.world._tower_max())),0.0,1.0)
 		var damage_row: int = mini(3,int((1.0-ratio)*4.0))
-		g.draw_texture_rect(tower_frames[damage_row][int(g.elapsed*4.0)%3],Rect2(field.get_center()-Vector2(36,65),Vector2(72,96)),false)
+		g.draw_texture_rect(tower_frames[damage_row][int(g.elapsed*4.0)%3],Rect2(field.get_center()-Vector2(28,34),Vector2(56,64)),false)
 	else:
 		g.draw_circle(field.get_center(),24,Color("#cab480"))
 
@@ -195,14 +238,18 @@ func draw_creature(g,row: int,p: Vector2,size: float,frame: int=0,facing: int=1,
 	var is_boss = row>=41 and row<54
 	var texture: Texture2D = variant_frames[clampi(row-54,0,9)][clampi(frame,0,7)] if row>=54 else (boss_frames[clampi(row-41,0,12)][clampi(frame,0,7)] if is_boss else creature_frames[clampi(row,0,40)][clampi(frame,0,7)])
 	var dimensions = Vector2(size,size if is_boss else size*1.2)
-	var rect = Rect2(p-Vector2(dimensions.x/2,dimensions.y*0.88),dimensions)
+	var rect = Rect2(p-Vector2(dimensions.x/2,dimensions.y*0.65),dimensions)
 	if facing < 0:
 		rect.position.x += dimensions.x
 		rect.size.x = -dimensions.x
 	g.draw_texture_rect(texture,rect,false,tint)
 
 func draw_enemy(g,e,p: Vector2,frame: int=0,facing: int=1,tint: Color=Color.WHITE):
-	var size = 58.0 if e.boss else (44.0 if e.elite else 34.0)
+	var size = 40.0 if e.boss else (28.0 if e.elite else 21.0)
+	if browser_art and e.stage==1 and not e.boss and not e.elite and not e.mutated and not e.faction and browser_textures.has("slime"):
+		var body_size = Vector2(0.37*2.15,0.37*1.85)*g.SCALE
+		g.draw_texture_rect(browser_textures["slime"],Rect2(p-body_size/2.0-Vector2(0,1.0 if frame==2 else 0.0),body_size),false,tint)
+		return
 	draw_creature(g,enemy_row(e),p,size,frame,facing,tint)
 	if e.mutated:
 		g.draw_arc(p,size*.56,0,TAU,24,Color("#d58bde"),2)

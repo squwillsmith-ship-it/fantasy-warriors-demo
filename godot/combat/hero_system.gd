@@ -70,6 +70,11 @@ static func _basic_attack(g, h,target):
 	if h.blessing_until>combat.elapsed:
 		damage *= 1.0+float(g.progression.special(g,"priest").blessingDamageBonus)
 	g.design_rules.basic(g,h,target,damage)
+	h.cd = _attack_cycle(g,h)
+
+static func _attack_cycle(g,h) -> float:
+	var id: String = h.base.id
+	var combat: CombatState = g.combat_state
 	var rate = float(h.base.speed)
 	if h.blessing_until>combat.elapsed and g.design_rules.has(g,"priest",12):
 		rate *= 1.25 if g.design_rules.has(g,"priest",18) else 1.15
@@ -81,5 +86,5 @@ static func _basic_attack(g, h,target):
 		rate *= 1.5
 	if float(ActorFields.read_field(h,"enlightened_until",0))>combat.elapsed:
 		rate *= 2.0
-	h.cd = 1.0/maxf(0.01,rate)
+	return 1.0/maxf(0.01,rate)
 

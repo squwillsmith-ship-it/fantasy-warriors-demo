@@ -1,6 +1,6 @@
 extends Node2D
 # Static CanvasItem draw commands persist until the terrain actually changes.
-const FIELD = Rect2(24,108,780,520)
+const FIELD = Rect2(12,80,888,592)
 const NativeArt = preload("res://scripts/native_art.gd")
 var native_art: NativeArt
 var stage: int = -1

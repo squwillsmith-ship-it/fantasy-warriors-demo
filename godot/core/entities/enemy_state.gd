@@ -1,5 +1,10 @@
 extends "res://core/entities/actor_state.gd"
 var max_hp: float
+var first_delay: float = 0.65
+var in_attack_range: bool = false
+var approach_axis: int = -1
+var approach_sign: float = 1.0
+var wraith_blocked_time: float = 0.0
 var damage: float
 var speed: float
 var period: float
@@ -56,7 +61,9 @@ func _init(stats: Dictionary,position: Vector2,is_boss: bool,enemy_kind: String,
 	damage = float(stats.damage)
 	speed = float(stats.speed)
 	period = float(stats.attackPeriod)
-	cd = float(stats.get("firstDelay",0.65))
+	first_delay = float(stats.get("firstDelay",0.65))
+	cd = first_delay
+	radius = 0.75 if is_boss else (0.48 if is_elite else 0.35)
 	boss = is_boss
 	stage = family
 	kind = "boss" if boss else enemy_kind

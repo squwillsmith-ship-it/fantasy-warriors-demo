@@ -118,6 +118,9 @@ static func _resolve_deaths(g):
 				if int(g.class_kills[id]) == goal and g._owns("R-E07"):
 					g._reward(1)
 			var multiplier = int(g.balance.economy.renownBossMultiplier) if e.boss else (int(g.balance.economy.get("renownEliteMultiplier",2)) if ActorFields.read_field(e,"elite",false) else 1)
+			var before: int = combat.earned
 			g._income_reward(int(g.balance.economy.renownByStage[g.stage-1])*multiplier)
+			if not g.simulation_mode and g.visual_events_enabled and combat.earned>before:
+				g.visual_event.emit("renown",e.p,{"amount":combat.earned-before})
 		g._remove_enemy(e)
 

@@ -1,7 +1,7 @@
 extends Node2D
 var world = preload("res://core/battle_world.gd").new()
-const FIELD = Rect2(24,108,780,520)
-const SCALE = 26.0
+const FIELD = Rect2(12,80,888,592)
+const SCALE = 592.0/19.5
 const ActorFields = preload("res://core/entities/actor_state.gd")
 # Godot scene and input adapter. Gameplay lives in res://core/.
 var native_art = preload("res://scripts/native_art.gd").new()
@@ -29,6 +29,11 @@ var message: Label
 var buy: Button
 var start: Button
 var pause_button: Button
+var speed_button: Button
+var abandon_button: Button
+var abandon_confirm: ConfirmationDialog
+var playback_speed: int = 1
+var abandon_was_paused: bool = false
 var test_toggle: CheckButton
 var hero_picker: OptionButton
 var add_test: Button
@@ -76,8 +81,15 @@ func _build_ui(shell):
 	shop.add_child(black_pack_picker)
 	for i in range(3):
 		black_product_buttons.append(_button(shop,"",_black_buy.bind(i)))
-	start = _button(common, "Start attempt", world._start_or_continue)
+	start = _button(common, "Start attempt", _start_clicked)
 	pause_button = _button(common, "Pause", world._toggle_pause)
+	speed_button = _button(common,"1× speed",_cycle_speed)
+	abandon_button = _button(common,"Abandon attempt",_ask_abandon)
+	abandon_confirm = ConfirmationDialog.new()
+	abandon_confirm.dialog_text = "Abandon this attempt? Earned Renown is retained; no completion reward is granted."
+	abandon_confirm.confirmed.connect(world._abandon)
+	abandon_confirm.canceled.connect(_cancel_abandon)
+	add_child(abandon_confirm)
 	prestige_button = _button(meta,"Prestige",_ask_prestige)
 	endless_button = _button(meta,"Enter Endless",world._toggle_endless)
 	skin_button = _button(meta,"Open skin box (1 Shard)",world._open_skin_box)
@@ -146,6 +158,46 @@ func _rebuild_shop():
 	buy = offer_buttons[0]
 	world.slots_left = world.merchant_rules.stock.offers.filter(func(o): return not o.sold).size()
 
+func _start_clicked():
+	if world.mode=="prep":
+		native_ui.known_before = world.discovered_heroes.duplicate()
+		playback_speed = 1
+	world._start_or_continue()
+
+func _cycle_speed():
+	if world.mode=="battle" and not native_ui.reveal_active:
+		playback_speed = 2 if playback_speed==1 else (4 if playback_speed==2 else 1)
+		speed_button.text = str(playback_speed)+"× speed"
+
+func _ask_abandon():
+	if world.mode=="battle" and not native_ui.reveal_active:
+		abandon_was_paused = world.paused
+		if not world.paused:
+			world._toggle_pause()
+		abandon_confirm.popup_centered()
+
+func _cancel_abandon():
+	if world.mode=="battle" and world.paused and not abandon_was_paused:
+		world._toggle_pause()
+
+func _unhandled_key_input(event):
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode==KEY_SPACE and world.mode=="battle" and not native_ui.reveal_active:
+		world._toggle_pause()
+		get_viewport().set_input_as_handled()
+	elif event.keycode==KEY_ENTER and world.mode=="prep" and native_ui.page in ["Merchant","Developer"] and not start.disabled:
+		_start_clicked()
+		get_viewport().set_input_as_handled()
+	elif event.keycode==KEY_ESCAPE and world.mode=="battle" and world.actions.armed!="":
+		world.actions.armed = ""
+		_refresh()
+		get_viewport().set_input_as_handled()
+
+func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(native_ui) and world.mode=="battle" and not world.paused and not native_ui.reveal_active:
+		world._toggle_pause()
+
 func _unhandled_input(event):
 	if world.mode != "battle" or world.paused:
 		return
@@ -157,12 +209,17 @@ func _unhandled_input(event):
 	if not FIELD.has_point(p):
 		return
 	var pressed = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed and not ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch",true))
-	if pressed and world.actions.pointer(world,(p-FIELD.get_center())/SCALE):
+	var point = (p-FIELD.get_center())/SCALE
+	if pressed or event is InputEventMouseMotion:
+		native_ui.inspect_point(point)
+		$Battlefield.pointer_world = point
+	if pressed and world.actions.pointer(world,point):
 		get_viewport().set_input_as_handled()
 		_refresh()
 		return
-	if world.actions.armed == "" and p.distance_to(FIELD.get_center()) > 1:
-		world.aim = (p-FIELD.get_center()).normalized()
+	if world.actions.armed == "" and point.length_squared()>0.001 and (pressed or event is InputEventMouseMotion):
+		world.aim = point.normalized()
+	$Battlefield.refresh_frame()
 
 func _refresh_combat_hud():
 	status.text = "Tower %d / %d HP   |   Renown earned %d   |   %d defeated" % [ceil(world.tower_hp),ceil(world._tower_max()),world.earned,world.kills]
@@ -262,7 +319,11 @@ func _toggle_test(on: bool):
 		test_merchant_toggle.set_pressed_no_signal(false)
 
 func _physics_process(delta):
-	world._physics_process(delta)
+	# Playback changes the count of fixed steps, never the individual step size.
+	for i in range(playback_speed if world.mode=="battle" and not world.paused else 1):
+		world._physics_process(delta)
+		if world.mode!="battle" or world.paused:
+			break
 
 func _exit_tree():
 	world.shutdown()

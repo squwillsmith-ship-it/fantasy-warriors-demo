@@ -28,6 +28,8 @@ func pose(actor,hero: bool,now: float,visual_serial: int) -> Dictionary:
 	var frame: int = int(now*3.0+actor.uid)%2
 	if now<moving_until:
 		frame = 2+int(now*8.0+actor.uid)%2 if hero else 2
+	if hero and actor.windup>0.0:
+		frame = 4
 	if now<attack_until:
 		frame = 4 if hero else 3
 	if hero and now<cast_until:

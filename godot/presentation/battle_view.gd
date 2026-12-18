@@ -2,8 +2,8 @@ extends Node2D
 # Renderer has no authority over combat; it reads the world and draws.
 const FX = preload("res://presentation/pixel_fx.gd")
 const ActorFields = preload("res://core/entities/actor_state.gd")
-const FIELD = Rect2(24,108,780,520)
-const SCALE = 26.0
+const FIELD = Rect2(12,80,888,592)
+const SCALE = 592.0/19.5
 const BattleWorld = preload("res://core/battle_world.gd")
 const NativeArt = preload("res://scripts/native_art.gd")
 var world: BattleWorld
@@ -17,7 +17,9 @@ var enemy_lookup: Dictionary = {}
 var visual_serial: int = 0
 var transient_fx: Array = []
 var effects_enabled: bool = true
-var floating_damage: bool = false
+var floating_damage: bool = true
+var pointer_world: Vector2 = Vector2(0,-5)
+var deployment_sealed: bool = false
 var last_visual_time: float = -1.0
 var last_visual_mode: String = ""
 var stage:
@@ -43,6 +45,7 @@ func configure(source: BattleWorld,art: NativeArt) -> void:
 
 func refresh_frame() -> void:
 	if world != null:
+		visible = world.mode!="prep"
 		$Terrain.sync(int(world.stage),not world.balance.is_empty())
 	queue_redraw()
 	$Overlays.queue_redraw()
@@ -52,11 +55,11 @@ func _screen(position_in_world: Vector2) -> Vector2:
 	return world._screen(position_in_world)
 
 func _visual_event(kind: String,p: Vector2,data: Dictionary):
-	if kind not in ["lightning","impact","critical","heal","block"] or world.mode!="battle":
+	if kind not in ["lightning","impact","critical","heal","block","renown"] or world.mode!="battle":
 		return
 	if transient_fx.size()>=96:
 		transient_fx.pop_front()
-	var duration: float = 0.55 if kind=="critical" else 0.35
+	var duration: float = 0.8 if kind=="renown" else (0.55 if kind=="critical" else 0.35)
 	transient_fx.append({"kind":kind,"p":p,"data":data,"until":world.elapsed+duration,"duration":duration})
 	$ForegroundFX.queue_redraw()
 
@@ -99,7 +102,17 @@ func _draw():
 	native_art.draw_tower(self)
 	if effects_enabled:
 		FX.atmosphere(self,FIELD,world.stage,world.elapsed)
-	draw_line(FIELD.get_center(),FIELD.get_center()+world.aim*35,Color.WHITE,2)
+	if world.mode=="battle" and not world.paused:
+		var p = _screen(pointer_world)
+		var r = 8.0
+		var color = Color("#ffefbcaa")
+		if world.actions.armed!="":
+			r = float(world.actions.values(world,world.actions.armed).radius)*SCALE
+			color = Color("#d8edff")
+		draw_arc(p,r,0,TAU,32,color,1.5,true)
+		if world.actions.armed=="":
+			for d in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
+				draw_line(p+d*(r-3),p+d*(r+5),color,1.5,true)
 	for trap in world.traps:
 		draw_circle(_screen(trap.p),float(trap.radius)*SCALE,Color("#cba95b"),false,2.0)
 	for zone in world.hazards:
@@ -115,6 +128,8 @@ func _draw():
 	for cloud in world.design_rules.clouds:
 		draw_circle(_screen(cloud.p),1.5*SCALE,Color(.42,.55,.44,.25))
 	for h in world.heroes:
+		if deployment_sealed:
+			continue
 		var c: Dictionary = ActorFields.read_field(h,"capture",{})
 		if h.hp > 0 or not c.is_empty():
 			if h.base.id == "necromancer" and h.beam_target != -1:
@@ -162,6 +177,12 @@ func _draw():
 			pose.sprite = sprite_id
 			pose.scale = actor_scale
 			pose.rarity = rarity
+			var radius = h.radius*SCALE
+			draw_circle(p+Vector2(0,3),radius+2.0,Color(0.03,0.08,0.10,0.5))
+			var color = Color(str(h.base.get("color","#e3d5b2")))
+			draw_arc(p,radius+2.0,0,TAU,24,Color(color,0.75),1.3,true)
+			if h.windup>0.0:
+				draw_arc(p,radius+5.0,0,TAU,24,Color("#fee8aeaa"),1.5,true)
 			native_art.draw_actor(self,sprite_id,p,actor_scale,tint,frame,rarity,int(pose.facing))
 			if world.elapsed<float(pose.cast_until):
 				var t = clampf((float(pose.cast_until)-world.elapsed)/0.35,0.0,1.0)
@@ -184,12 +205,12 @@ func _draw():
 				FX.telegraph(self,_screen(sig.p),float(sig.radius)*SCALE,world.elapsed,Color("#e78b9c"))
 		var pose = _pose(e,false)
 		var tint = Color.WHITE
-		if e.ethereal:
-			tint.a = 0.58
+		if e.ethereal and e.vulnerable_until<=world.elapsed:
+			tint.a = 0.45
 		if world.elapsed<float(pose.hurt_until):
 			tint = tint.lerp(Color(1.0,0.52,0.48,tint.a),0.5)
 		pose.sprite = native_art.enemy_row(e)
-		pose.scale = 58.0 if e.boss else (44.0 if e.elite else 34.0)
+		pose.scale = 40.0 if e.boss else (28.0 if e.elite else 21.0)
 		native_art.draw_enemy(self,e,_screen(e.p),int(pose.frame),int(pose.facing),tint)
 		if world.elapsed<float(pose.phase_until):
 			FX.telegraph(self,_screen(e.p),28.0+20.0*(1.0-clampf((float(pose.phase_until)-world.elapsed)/0.45,0.0,1.0)),world.elapsed,Color("#e6a6f0"))

@@ -14,8 +14,8 @@ var merchant_state = preload("res://core/state/merchant_state.gd").new()
 const CombatState = preload("res://core/state/combat_state.gd")
 var combat_state: CombatState = CombatState.new()
 
-const FIELD = Rect2(24, 108, 780, 520)
-const SCALE = 26.0
+const FIELD = Rect2(12, 80, 888, 592)
+const SCALE = 592.0/19.5
 const SAVE_PATH = "user://native_design_v121.json"
 var save_path:
 	get:
@@ -674,6 +674,9 @@ func _slow_at(p: Vector2) -> float:
 
 func _bleed(target, h):
 	StatusSystem._bleed(self,target,h)
+
+func _hero_attack_cycle(h) -> float:
+	return HeroSystem._attack_cycle(self,h)
 
 func _basic_attack(h,target):
 	HeroSystem._basic_attack(self,h,target)

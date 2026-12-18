@@ -41,6 +41,18 @@ var tree_selected = ""
 var map_selected = 1
 var reveal: Panel
 var reveal_active = false
+var known_before: Array = []
+var seen_appearances: Dictionary = {}
+var deployment_serial: int = 0
+var outcome_panel: Panel
+var selected_uid: int = -1
+var inspection_name: Label
+var inspection_details: Label
+var inspection_portrait: TextureRect
+var inspection_hp: ProgressBar
+var inspection_charge: ProgressBar
+var tower_meter: ProgressBar
+var combat_controls: HBoxContainer
 var theme: Theme
 var reduced_motion: bool = false
 var settings_dialog: AcceptDialog
@@ -130,19 +142,32 @@ func build(game):
 	for key in g.spell_buttons:
 		set_icon(g.spell_buttons[key],key)
 	var header = root.get_node("Header")
-	title_label = label(header,"FANTASY WARRIORS",23,GOLD)
+	title_label = label(header,"FABLED COMPANY",23,GOLD)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for name in ["Home","Campaign","Merchant","Skill tree","Collection","Developer"]:
 		nav[name] = button(header,name,show_page.bind(name))
 	var rail = root.get_node("SidePanel/Scroll/Rail")
 	right_common = rail.get_node("Common")
+	combat_controls = HBoxContainer.new()
+	combat_controls.position = Vector2(12,678)
+	combat_controls.size = Vector2(888,42)
+	combat_controls.add_theme_constant_override("separation",8)
+	root.add_child(combat_controls)
+	for b in [g.speed_button,g.pause_button,g.abandon_button]:
+		b.reparent(combat_controls,false)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	combat_controls.hide()
 	wave_label = label(right_common,"Preparation",19,GOLD)
 	wave_bar = ProgressBar.new()
 	wave_bar.custom_minimum_size.y = 14
 	wave_bar.show_percentage = false
 	right_common.add_child(wave_bar)
 	g.start.add_theme_stylebox_override("normal",style(Color("#655033"),GOLD))
-	button(right_common,"Abandon attempt",g.world._abandon)
+	tower_meter = ProgressBar.new()
+	tower_meter.custom_minimum_size.y = 12
+	tower_meter.show_percentage = false
+	right_common.add_child(tower_meter)
+	tower_meter.add_theme_stylebox_override("fill",style(Color("#75965b"),Color("#75965b")))
 	right_shop = rail.get_node("Shop")
 	label(right_shop,"MERCHANT",18,GOLD)
 	right_meta = rail.get_node("Progression")
@@ -150,6 +175,24 @@ func build(game):
 	right_battle = rail.get_node("Battle")
 	label(right_battle,"SPELLS",17,GOLD)
 	hero_status = label(right_battle,"",14)
+	inspection_name = label(right_battle,"Hero inspection",19,GOLD)
+	inspection_portrait = TextureRect.new()
+	inspection_portrait.custom_minimum_size.y = 184
+	inspection_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	inspection_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	right_battle.add_child(inspection_portrait)
+	inspection_details = label(right_battle,"",14)
+	inspection_hp = ProgressBar.new()
+	inspection_hp.max_value = 1.0
+	inspection_hp.show_percentage = false
+	inspection_hp.custom_minimum_size.y = 10
+	right_battle.add_child(inspection_hp)
+	inspection_charge = ProgressBar.new()
+	inspection_charge.max_value = 1.0
+	inspection_charge.show_percentage = false
+	inspection_charge.custom_minimum_size.y = 7
+	inspection_charge.add_theme_stylebox_override("fill",style(Color("#e8b867"),Color("#e8b867")))
+	right_battle.add_child(inspection_charge)
 	hero_portrait_list = VBoxContainer.new()
 	hero_portrait_list.add_theme_constant_override("separation",3)
 	right_battle.add_child(hero_portrait_list)
@@ -177,10 +220,12 @@ func clear_test():
 		g.world.tower_hp = g.world._tower_max()
 		g._refresh()
 func show_page(name: String):
-	if g.world.mode=="battle" and name!="Battle":
+	if g.world.mode!="prep" and name!="Battle":
 		return
 	var previous = page
 	page = name
+	if page=="Campaign":
+		map_selected = g.world.stage
 	last_key = ""
 	if is_instance_valid(overlay):
 		overlay.visible = name!="Battle"
@@ -210,18 +255,18 @@ func rebuild():
 		"Collection": build_collection()
 		"Developer": build_lab()
 func build_home():
-	body.get_node("Background").texture = g.native_art.textures.get("title")
+	body.get_node("Background").texture = g.native_art.menu_texture("title")
 	var menu = body.get_node("Menu")
 	clear(menu)
-	label(menu,"FANTASY WARRIORS",28,GOLD)
-	label(menu,"Native design v1.21 · visual candidate",14)
+	label(menu,"FABLED COMPANY",28,GOLD)
+	label(menu,"A kingdom under siege",14)
 	button(menu,"Continue campaign",show_page.bind("Campaign"))
 	button(menu,"Hero collection",show_page.bind("Collection"))
 	button(menu,"Settings",show_settings)
 	button(menu,"Developer lab",show_page.bind("Developer"))
 	label(menu,"Prestige %d · Stage %d · %d Renown"%[g.world.prestige,g.world.stage,g.world.renown],15)
 func build_map():
-	body.get_node("Background").texture = g.native_art.textures.get("map")
+	body.get_node("Background").texture = g.native_art.menu_texture("map")
 	var route = body.get_node("Route")
 	route.clear_points()
 	var pins = body.get_node("Pins")
@@ -230,6 +275,8 @@ func build_map():
 		var p = Vector2(780,380)*COORDS[i]
 		if i<g.world.stage or g.world.campaign_complete:
 			route.add_point(p)
+		if i+1>g.world.stage and not g.world.campaign_complete:
+			continue
 		var pin = button(pins,str(i+1),select_stage.bind(i+1))
 		pin.position = p-Vector2(23,20)
 		pin.size = Vector2(46,40)
@@ -247,9 +294,12 @@ func build_map():
 	button(info,"Prepare current stage",show_page.bind("Merchant"))
 func select_stage(i: int):
 	map_selected = i
-	rebuild()
+	if i==g.world.stage:
+		show_page("Merchant")
+	else:
+		rebuild()
 func build_merchant():
-	body.get_node("Background").texture = g.native_art.textures.get("merchant")
+	body.get_node("Background").texture = g.native_art.menu_texture("merchant")
 	var info = body.get_node("Info")
 	var active = g.world.black_market.active
 	var heading = info.get_node("Heading")
@@ -476,7 +526,7 @@ func select_collection(id: String):
 	collection_selected = id
 	rebuild()
 func build_lab():
-	body.get_node("Background").texture = g.native_art.textures.get("title")
+	body.get_node("Background").texture = g.native_art.menu_texture("title")
 	var info = body.get_node("Info")
 	clear(info)
 	label(info,"DEVELOPER LAB",28,GOLD)
@@ -485,92 +535,136 @@ func build_lab():
 	label(info,"Test upgrades: "+str(g.world.test_spell_nodes.size()),17)
 	button(info,"Return to campaign",show_page.bind("Campaign"))
 func open_reveal():
-	if g.world.verification_mode or g.world.sandbox or g.world.heroes.is_empty():
+	if g.world.verification_mode or g.world.sandbox or g.world.heroes.is_empty() or reduced_motion:
 		return
 	g.world.paused = true
 	reveal_active = true
+	deployment_serial += 1
+	var serial = deployment_serial
 	reveal = Panel.new()
 	reveal.position = g.FIELD.position
 	reveal.size = g.FIELD.size
+	reveal.mouse_filter = Control.MOUSE_FILTER_STOP
+	reveal.add_theme_stylebox_override("panel",style(Color(0.0,0.0,0.0,0.05),Color(0,0,0,0)))
 	root.add_child(reveal)
-	art(reveal,"merchant",Rect2(0,0,780,520),0.25)
-	var col = box(reveal,Vector2(20,18),Vector2(740,484))
-	label(col,"YOUR WARRIORS",25,GOLD)
-	var sc = ScrollContainer.new()
-	sc.custom_minimum_size.y = 365
-	col.add_child(sc)
-	var grid = GridContainer.new()
-	grid.columns = 5
-	sc.add_child(grid)
+	var novel: Array = []
 	for h in g.world.heroes:
-		var card = PanelContainer.new()
-		card.custom_minimum_size = Vector2(140,126)
-		grid.add_child(card)
-		var v = VBoxContainer.new()
-		card.add_child(v)
-		var pic = TextureRect.new()
-		pic.custom_minimum_size.y = 72
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.texture = g.native_art.sprite(h.base.id,0,g.native_art.skin_rank(str(h.base.get("skin",""))))
-		card.add_theme_stylebox_override("panel",style(Color("#202530"),RARITY_COLORS.get(str(h.base.get("rarity","Common")),GOLD)))
-		card.modulate.a = 0.0
-		var card_tween = card.create_tween()
-		card_tween.tween_interval(0.0 if reduced_motion else minf(0.35,float(grid.get_child_count()-1)*0.035))
-		card_tween.tween_property(card,"modulate:a",1.0,0.01 if reduced_motion else 0.2)
-		v.add_child(pic)
-		label(v,str(h.base.name),15,GOLD)
-		label(v,str(h.base.get("skin","default")).get_slice(":",1).capitalize(),12,MUTED)
-	button(col,"Begin battle",close_reveal)
-	reveal.modulate.a = 0
+		var key = str(h.base.id)+":"+str(h.base.get("skin",""))
+		if not h.base.id in known_before or (g.native_art.skin_rank(str(h.base.get("skin","")))>0 and not seen_appearances.has(key)):
+			if not novel.any(func(a): return a.base.id==h.base.id and a.base.get("skin","")==h.base.get("skin","")):
+				novel.append(h)
+		seen_appearances[key] = true
+		var marker = TextureRect.new()
+		marker.texture = g.native_art.deal_texture()
+		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		marker.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		marker.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		marker.size = Vector2(44,48)
+		marker.position = g.world._screen(h.p)-g.FIELD.position-marker.size/2.0
+		reveal.add_child(marker)
+		marker.modulate.a = 0.0
+		marker.create_tween().tween_property(marker,"modulate:a",1.0,0.22)
+	g.get_node("Battlefield").deployment_sealed = true
+	g.get_node("Battlefield").refresh_frame()
+	var timeline = reveal.create_tween()
+	timeline.tween_interval(1.2)
+	timeline.tween_callback(_reveal_burst.bind(serial,novel))
+
+func _reveal_burst(serial: int,novel: Array):
+	if serial!=deployment_serial or not is_instance_valid(reveal) or not reveal_active:
+		return
+	clear(reveal)
+	g.get_node("Battlefield").deployment_sealed = false
+	g.get_node("Battlefield").refresh_frame()
+	for h in g.world.heroes:
+		for i in range(6):
+			var spark = TextureRect.new()
+			spark.texture = g.native_art.icon("renown")
+			spark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			spark.size = Vector2(12,12)
+			spark.position = g.world._screen(h.p)-g.FIELD.position-Vector2(6,6)
+			reveal.add_child(spark)
+			var burst = spark.create_tween().set_parallel(true)
+			burst.tween_property(spark,"position",spark.position+Vector2.from_angle(i*TAU/6.0)*36.0,0.45)
+			burst.tween_property(spark,"modulate:a",0.0,0.45)
 	var tween = reveal.create_tween()
-	tween.tween_property(reveal,"modulate:a",1.0,0.01 if reduced_motion else 0.15)
-	for i in range(0 if reduced_motion else 10):
-		var spark = TextureRect.new()
-		spark.texture = g.native_art.icon("renown")
-		spark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		spark.position = Vector2(380,35)
-		spark.size = Vector2(14,14)
-		reveal.add_child(spark)
-		var motion = spark.create_tween().set_parallel(true)
-		motion.tween_property(spark,"position",spark.position+Vector2.from_angle(float(i)*TAU/10.0)*Vector2(105,33),0.4)
-		motion.tween_property(spark,"modulate:a",0.0,0.4)
-		motion.chain().tween_callback(spark.queue_free)
+	tween.tween_interval(0.45)
+	tween.tween_callback(_show_discovery.bind(serial,novel))
+
+func _show_discovery(serial: int,novel: Array):
+	if serial!=deployment_serial or not is_instance_valid(reveal) or not reveal_active:
+		return
+	if novel.is_empty():
+		close_reveal()
+		return
+	clear(reveal)
+	var h = novel.pop_front()
+	var panel = PanelContainer.new()
+	panel.position = reveal.size/2.0-Vector2(132,181)
+	panel.size = Vector2(264,362)
+	panel.add_theme_stylebox_override("panel",style(Color("#202530"),RARITY_COLORS.get(str(h.base.get("rarity","Common")),GOLD)))
+	reveal.add_child(panel)
+	var col = VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	panel.add_child(col)
+	var heading = label(col,"DISCOVERY",17,GOLD)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var pic = TextureRect.new()
+	pic.custom_minimum_size.y = 240
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.texture = g.native_art.inspection_texture(h.base.id)
+	col.add_child(pic)
+	var name = label(col,str(h.base.name),25,GOLD)
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var desc = label(col,str(h.base.get("rarity","Common"))+" · "+str(h.base.get("skin","")).get_slice(":",1).capitalize(),15,MUTED)
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var timeline = reveal.create_tween()
+	timeline.tween_interval(1.5)
+	timeline.tween_callback(_show_discovery.bind(serial,novel))
+
 func close_reveal():
+	deployment_serial += 1
 	if is_instance_valid(reveal):
 		reveal.queue_free()
 	reveal_active = false
+	g.get_node("Battlefield").deployment_sealed = false
 	if g.world.mode=="battle":
-		g.world.paused = false
+		g.world.paused = DisplayServer.get_name()!="headless" and not DisplayServer.window_is_focused()
 	g._refresh()
+
 func show_outcome(won: bool):
-	if g.world.verification_mode:
-		return
+	if is_instance_valid(outcome_panel):
+		outcome_panel.queue_free()
+	outcome_panel = Panel.new()
+	outcome_panel.position = g.FIELD.position
+	outcome_panel.size = g.FIELD.size
+	outcome_panel.add_theme_stylebox_override("panel",style(Color(0.035,0.045,0.06,0.85),Color(0.4,0.4,0.45)))
+	root.add_child(outcome_panel)
 	var panel = PanelContainer.new()
-	panel.position = g.FIELD.get_center()-Vector2(190,48)
-	panel.size = Vector2(380,96)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel",style(Color("#202530"),GOLD if won else Color("#b87878")))
-	root.add_child(panel)
-	var row = HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(row)
-	var pic = TextureRect.new()
-	pic.texture = g.native_art.icon("victory" if won else "defeat")
-	pic.custom_minimum_size = Vector2(64,64)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(pic)
-	var title = label(row,"VICTORY" if won else "DEFEAT",28,GOLD if won else Color("#e6a1a1"))
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.modulate.a = 0.0
-	var tween = panel.create_tween()
-	tween.tween_property(panel,"modulate:a",1.0,0.01 if reduced_motion else 0.15)
-	tween.tween_interval(0.4)
-	tween.tween_property(panel,"modulate:a",0.0,0.01 if reduced_motion else 0.2)
-	tween.tween_callback(panel.queue_free)
+	panel.size = Vector2(440,360)
+	panel.position = (outcome_panel.size-panel.size)/2.0
+	panel.add_theme_stylebox_override("panel",style(Color("#222228"),GOLD if won else Color("#b87878")))
+	outcome_panel.add_child(panel)
+	var col = VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation",12)
+	panel.add_child(col)
+	var heading = label(col,"Stage cleared!" if won else "Attempt ended",30,GOLD if won else Color("#e6a1a1"))
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var stats = label(col,"%d / %d minions defeated
++%d Renown earned
+Time: %02d:%02d"%[g.world.scheduled_kills,g.world._wave_slots(),g.world.earned,int(g.world.elapsed/60),int(g.world.elapsed)%60],20)
+	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var caption = label(col,"Your rewards are retained. Prepare a fresh company for the next battle." if won else "Spend your Renown on upgrades before retrying.",16,MUTED)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button(col,"Prepare next stage" if won else "Retry stage",g._start_clicked)
+	button(col,"Continue to upgrades",_outcome_upgrades)
+
+func _outcome_upgrades():
+	g._start_clicked()
+	show_page("Skill tree")
 
 func refresh():
 	if not is_instance_valid(overlay):
@@ -584,22 +678,63 @@ func refresh():
 			if is_instance_valid(reveal):
 				reveal.queue_free()
 			reveal_active = false
-		page = "Merchant"
-		overlay.show()
+		g.get_node("Battlefield").deployment_sealed = false
+		page = "Battle"
+		overlay.hide()
 		if g.world.mode in ["won","lost"]:
 			show_outcome(g.world.mode=="won")
 		last_key = ""
+	elif g.world.mode=="prep" and old_mode in ["won","lost"]:
+		if is_instance_valid(outcome_panel):
+			outcome_panel.queue_free()
+		map_selected = g.world.stage
+		page = "Campaign" if old_mode=="won" and not g.world.sandbox else ("Developer" if g.world.sandbox else "Merchant")
+		overlay.show()
+		selected_uid = -1
+		last_key = ""
 	old_mode = g.world.mode
+	var in_combat: bool = g.world.mode!="prep"
+	root.get_node("Backdrop").visible = not in_combat
+	var side = root.get_node("SidePanel")
+	var sc = side.get_node("Scroll")
+	var rail = sc.get_node("Rail")
+	side.position = Vector2(910,80) if in_combat else Vector2(818,108)
+	side.size = Vector2(230,668) if in_combat else Vector2(316,640)
+	sc.size = side.size-Vector2(20,20)
+	rail.custom_minimum_size.x = sc.size.x-18
+	g.status.position = Vector2(12,48) if in_combat else Vector2(24,59)
+	g.status.size = Vector2(1128,29) if in_combat else Vector2(1104,36)
+	g.message.position = Vector2(12,721) if in_combat else Vector2(24,653)
+	g.message.size = Vector2(888,39) if in_combat else Vector2(780,92)
+	combat_controls.visible = g.world.mode=="battle"
 	for name in nav:
-		nav[name].disabled = g.world.mode=="battle"
+		nav[name].disabled = g.world.mode!="prep"
+		nav[name].visible = g.world.mode=="prep"
 		nav[name].modulate = GOLD if name==page else Color.WHITE
 	right_shop.visible = page=="Merchant" and g.world.mode=="prep"
+	g.merchant_list.visible = "D-T2-3" in g.world.merchant_rules.stock.get("flags",[])
+	right_common.visible = page in ["Merchant","Developer","Battle"] or g.world.mode!="prep"
 	right_meta.visible = page in ["Campaign","Merchant","Collection"] and g.world.mode=="prep"
-	g.start.visible = g.world.mode!="prep" or page in ["Merchant","Developer"]
+	g.start.visible = g.world.mode=="prep" and page in ["Merchant","Developer"]
 	right_lab.visible = page=="Developer" and g.world.mode=="prep"
 	right_battle.visible = g.world.mode=="battle" or page=="Merchant"
 	g.pause_button.visible = g.world.mode=="battle"
 	g.pause_button.disabled = reveal_active or g.world.mode!="battle"
+	g.speed_button.visible = g.world.mode=="battle"
+	g.speed_button.disabled = reveal_active
+	g.speed_button.text = str(g.playback_speed)+"× speed"
+	g.abandon_button.visible = g.world.mode=="battle"
+	g.abandon_button.disabled = reveal_active
+	tower_meter.visible = g.world.mode!="prep"
+	wave_label.visible = g.world.mode!="prep"
+	wave_bar.visible = g.world.mode!="prep"
+	inspection_name.visible = g.world.mode=="battle"
+	inspection_portrait.visible = g.world.mode=="battle"
+	inspection_details.visible = g.world.mode=="battle"
+	inspection_hp.visible = g.world.mode=="battle"
+	inspection_charge.visible = g.world.mode=="battle"
+	for key in g.spell_buttons:
+		g.spell_buttons[key].visible = g.world.actions.known(g.world,key) and (g.world.mode=="prep" or key in g.world.actions.loadout(g.world))
 	wave_label.text = ("PAUSED" if g.world.paused else ("BATTLE" if g.world.mode=="battle" else g.world.mode.to_upper()))+"  ·  "+stage_name(g.world.stage)
 	wave_bar.max_value = maxf(1.0,float(g.world._wave_slots()))
 	wave_bar.value = g.world.scheduled_kills
@@ -617,16 +752,61 @@ func refresh():
 func refresh_battle_hud():
 	if not is_instance_valid(overlay) or g.world.mode!="battle":
 		return
-	wave_label.text = ("PAUSED" if g.world.paused else "BATTLE")+"  ·  "+stage_name(g.world.stage)
+	var phase = "PAUSED" if g.world.paused else ("BOSS" if g.world.boss_spawned else ("FINAL SURGE" if g.world.spawned>=g.world._wave_slots()*0.85 else ("MID-WAVE" if g.world.spawned>=g.world._wave_slots()*0.3 else "OPENING")))
+	wave_label.text = phase+" · "+stage_name(g.world.stage)
 	wave_bar.max_value = maxf(1.0,float(g.world._wave_slots()))
 	wave_bar.value = g.world.scheduled_kills
 	var alive = g.world.heroes.filter(func(h): return h.hp>0 and h.summon=="").size()
 	var captured = g.world.heroes.filter(func(h): return not ActorFields.read_field(h,"capture",{}).is_empty()).size()
-	hero_status.text = "Tower: %d / %d HP\nLiving warriors: %d\nCaptured: %d\nDefeated: %d / %d\nRenown earned: %d\nTime: %02d:%02d"%[ceil(g.world.tower_hp),ceil(g.world._tower_max()),alive,captured,g.world.scheduled_kills,g.world._wave_slots(),g.world.earned,int(g.world.elapsed/60),int(g.world.elapsed)%60]
+	tower_meter.max_value = g.world._tower_max()
+	tower_meter.value = g.world.tower_hp
+	hero_status.text = "%d / %d defeated · %02d:%02d\n%d living · %d captured"%[g.world.scheduled_kills,g.world._wave_slots(),int(g.world.elapsed/60),int(g.world.elapsed)%60,alive,captured]
 	for e in g.world.enemies:
 		if e.boss and e.hp>0:
 			hero_status.text += "\nBOSS · %d / %d HP"%[ceil(e.hp),ceil(e.max_hp)]
 	refresh_portraits()
+	refresh_inspection()
+
+func inspect_point(p: Vector2):
+	for h in g.world.heroes:
+		if h.summon=="" and (h.hp>0 or not h.capture.is_empty()) and h.p.distance_to(p)<0.65:
+			selected_uid = h.uid
+			refresh_inspection()
+			return
+
+func select_inspection(uid: int):
+	selected_uid = uid
+	refresh_inspection()
+
+func refresh_inspection():
+	var selected: Variant = {}
+	for h in g.world.heroes:
+		if h.summon!="" or (h.hp<=0 and h.capture.is_empty()):
+			continue
+		if selected.is_empty():
+			selected = h
+		if h.uid==selected_uid:
+			selected = h
+			break
+	inspection_portrait.visible = not selected.is_empty()
+	inspection_hp.visible = not selected.is_empty()
+	inspection_charge.visible = false
+	if selected.is_empty():
+		inspection_name.text = "No surviving heroes"
+		inspection_details.text = ""
+		return
+	selected_uid = selected.uid
+	inspection_name.text = str(selected.base.name)+" · "+str(selected.base.get("rarity","Common"))
+	inspection_portrait.texture = g.native_art.inspection_texture(str(selected.base.id))
+	inspection_hp.value = clampf(float(selected.hp)/float(selected.base.hp),0,1)
+	inspection_details.text = "%d / %d HP · %s"%[ceil(selected.hp),ceil(selected.base.hp),str(selected.base.get("role",""))]
+	if not selected.capture.is_empty():
+		inspection_details.text = "Captured · %d/%d taps · %.1fs"%[int(selected.capture.progress),int(selected.capture.required),maxf(0.0,float(selected.capture.expires)-g.world.elapsed)]
+		inspection_hp.value = float(selected.capture.progress)/maxf(1.0,float(selected.capture.required))
+	var spec = g.world.balance.abilities.get(selected.base.id,{})
+	if spec.get("trigger","")=="autoCharge":
+		inspection_charge.visible = true
+		inspection_charge.value = clampf(selected.charge/float(g.world.progression.special(g.world,selected.base.id).get("chargeSeconds",10)),0,1)
 
 func clear_portrait_rows():
 	if is_instance_valid(hero_portrait_list):
@@ -663,7 +843,9 @@ func refresh_portraits():
 			var details = VBoxContainer.new()
 			details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(details)
-			var name = label(details,str(h.base.name),13,GOLD)
+			var name = button(details,str(h.base.name),select_inspection.bind(h.uid))
+			name.custom_minimum_size.y = 25
+			name.add_theme_font_size_override("font_size",13)
 			var health = ProgressBar.new()
 			health.custom_minimum_size.y = 7
 			health.show_percentage = false
@@ -695,13 +877,15 @@ func load_visual_settings():
 	if cfg.load("user://visual_settings.cfg")==OK:
 		reduced_motion = bool(cfg.get_value("visual","reduced_motion",false))
 		g.get_node("Battlefield").effects_enabled = bool(cfg.get_value("visual","extra_effects",true))
-		g.get_node("Battlefield").floating_damage = bool(cfg.get_value("visual","damage_numbers",false))
+		g.get_node("Battlefield").floating_damage = bool(cfg.get_value("visual","damage_numbers",true))
+		g.native_art.browser_art = bool(cfg.get_value("visual","browser_art",true))
 
 func store_visual_settings():
 	var cfg = ConfigFile.new()
 	cfg.set_value("visual","reduced_motion",reduced_motion)
 	cfg.set_value("visual","extra_effects",g.get_node("Battlefield").effects_enabled)
 	cfg.set_value("visual","damage_numbers",g.get_node("Battlefield").floating_damage)
+	cfg.set_value("visual","browser_art",g.native_art.browser_art)
 	cfg.save("user://visual_settings.cfg")
 
 func _setting_toggle(on: bool,key: String):
@@ -709,6 +893,10 @@ func _setting_toggle(on: bool,key: String):
 		"motion": reduced_motion = on
 		"effects": g.get_node("Battlefield").effects_enabled = on
 		"numbers": g.get_node("Battlefield").floating_damage = on
+		"browser":
+			g.native_art.browser_art = on
+			g.get_node("Battlefield/Terrain").queue_redraw()
+			rebuild()
 	store_visual_settings()
 
 func show_settings():
@@ -721,7 +909,7 @@ func show_settings():
 		col.custom_minimum_size = Vector2(365,150)
 		settings_dialog.add_child(col)
 		label(col,"Presentation preferences",20,GOLD)
-		var options = [["Reduced interface motion","motion",reduced_motion],["Extra atmosphere and combat particles","effects",g.get_node("Battlefield").effects_enabled],["Floating damage and healing numbers","numbers",g.get_node("Battlefield").floating_damage]]
+		var options = [["Reduced interface motion","motion",reduced_motion],["Extra atmosphere and combat particles","effects",g.get_node("Battlefield").effects_enabled],["Floating damage and healing numbers","numbers",g.get_node("Battlefield").floating_damage],["Original browser artwork","browser",g.native_art.browser_art]]
 		for option in options:
 			var cb = CheckButton.new()
 			cb.text = str(option[0])
